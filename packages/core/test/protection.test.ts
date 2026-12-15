@@ -42,7 +42,12 @@ interface Parsed {
 
 async function parse(props: RenderableTest): Promise<Parsed> {
   const buffer = await renderToBuffer(createElement(TestDocument, props) as never)
-  const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.mjs')])
+  // The legacy build: `getMetadata` in the standard one needs
+  // `Map.getOrInsertComputed`, which the Node in CI does not have yet.
+  const [pdfjs, worker] = await Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.mjs'),
+  ])
   const global = globalThis as { pdfjsWorker?: unknown }
   global.pdfjsWorker ??= worker
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true }).promise
