@@ -107,15 +107,14 @@
   },
   "print": {
     "variantSuffix": ", varianta {{variant}}",
-    "printStudents": "Vytisknout zadání pro žáky{{suffix}}",
-    "printFilled": "Vytisknout vyplněnou pro mě{{suffix}}",
     "downloadStudents": "Stáhnout zadání pro žáky{{suffix}}",
     "downloadFilled": "Stáhnout vyplněnou pro mě{{suffix}}",
-    "preparingPrint": "Připravuji tisk…",
+    "downloadWord": "Stáhnout zadání ve Wordu{{suffix}}",
     "preparingPdf": "Připravuji PDF…",
-    "menu": "Tisk a PDF",
-    "saveFirst": "Neuložené změny se před tiskem uloží — tiskne se uložená podoba.",
-    "savedAndPrinting": "Změny jsou uložené, připravuji tisk."
+    "preparingWord": "Připravuji Word…",
+    "menu": "Stáhnout",
+    "saveFirst": "Neuložené změny se před stažením uloží — stáhne se uložená podoba.",
+    "savedAndPrinting": "Změny jsou uložené, připravuji soubor."
   },
   "variant": {
     "menu": "Verze testu",
@@ -317,7 +316,6 @@
     "page": {
       "metaTitle": "Tisk testu – TestMaker",
       "validUntil": "Odkaz platí do {{date}}.",
-      "print": "Vytisknout{{suffix}}",
       "download": "Stáhnout PDF{{suffix}}",
       "preparing": "Připravuji PDF…",
       "expiredTitle": "Odkaz už neplatí",

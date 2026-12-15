@@ -131,8 +131,8 @@ test.describe('screenshots', () => {
       await shot('8-varianta-b')
 
       // 7. Print — the menu is opened, the PDF itself is covered by print.spec.
-      await click(page.getByRole('button', { name: /Tisk/ }))
-      await expect(page.getByRole('menuitem', { name: /Vytisknout zadání pro žáky, varianta B/ })).toBeVisible()
+      await click(page.getByRole('button', { name: 'Stáhnout', exact: true }))
+      await expect(page.getByRole('menuitem', { name: /Stáhnout zadání pro žáky, varianta B/ })).toBeVisible()
       await shot('9-tisk')
       await page.keyboard.press('Escape')
 
