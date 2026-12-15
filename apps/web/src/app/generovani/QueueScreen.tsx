@@ -111,9 +111,8 @@ export function QueueScreen({
         duration: 12_000,
         // Library-wide draft review was removed — approving now happens in the
         // topic, and a bulk run touches several at once, so the link goes to the
-        // tiles of all classes (`?vse=1` — otherwise the home page would redirect
-        // to the last opened class), from where each topic is a click away.
-        action: created > 0 ? { label: t('generation:queue.review'), onClick: () => router.push('/?vse=1') } : undefined,
+        // tiles of all classes, from where each topic is a click away.
+        action: created > 0 ? { label: t('generation:queue.review'), onClick: () => router.push('/') } : undefined,
       })
     } catch (error) {
       toast.error(errorMessage(error, t('generation:queue.runStopped')))
@@ -242,7 +241,7 @@ export function QueueScreen({
           title={t('generation:queue.empty.title')}
           hint={t('generation:queue.empty.hint')}
           action={
-            <Link href="/?vse=1">
+            <Link href="/">
               <Button size="sm" variant="outline">
                 {t('generation:queue.empty.action')}
               </Button>

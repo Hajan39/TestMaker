@@ -34,7 +34,7 @@ export type Person = keyof typeof ACCOUNTS
 export default defineConfig({
   testDir: './e2e',
   testMatch:
-    /login\.(spec|setup)\.ts|role\.spec\.ts|management\.spec\.ts|ownership\.spec\.ts|administration\.spec\.ts|share\.spec\.ts/,
+    /login\.(spec|setup)\.ts|role\.spec\.ts|management\.spec\.ts|ownership\.spec\.ts|administration\.spec\.ts|share\.spec\.ts|pdf-protection\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],

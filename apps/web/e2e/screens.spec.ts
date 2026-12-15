@@ -56,4 +56,88 @@ test.describe('screenshots', () => {
       await page.screenshot({ path: `e2e/screenshots/${file}.png`, fullPage: true })
     })
   }
+
+  /**
+   * The everyday path a teacher takes: class → topic → pick questions → build
+   * the test → turn on variant B → check both → save → print. Screenshots of
+   * every step land in `e2e/screenshots/scenar-*` and each click is counted,
+   * so a layout change can be judged by the steps it saves, not by taste.
+   */
+  for (const width of [1440, 390]) {
+    test(`scenario: teacher prepares a test (${width})`, async ({ page, request }) => {
+      const shot = (name: string) => page.screenshot({ path: `e2e/screenshots/scenar-${width}-${name}.png`, fullPage: true })
+      let clicks = 0
+      const click = async (target: ReturnType<Page['getByRole']>) => {
+        clicks += 1
+        await target.click()
+      }
+      const topicPath = await testTopicPath(request)
+      await page.setViewportSize({ width, height: 900 })
+
+      // 1. Open the class — from home, as the teacher does every morning.
+      await page.goto('/')
+      await page.waitForLoadState('networkidle')
+      await shot('1-domu')
+      await click(page.getByRole('link', { name: /E2E ročník/ }).first())
+      await expect(page).toHaveURL(/\/tridy\//, { timeout: 30_000 })
+      await shot('2-trida')
+
+      // 2. Choose the topic.
+      await click(page.getByRole('link', { name: /Zkušební téma/ }).first())
+      await expect(page).toHaveURL(new RegExp(topicPath), { timeout: 30_000 })
+      await shot('3-tema')
+
+      // 3. Pick questions from the topic into the cart.
+      const pick = page.getByRole('checkbox', { name: 'Vybrat do testu' })
+      // Questions load after the page — counting before they arrive would pick none.
+      await expect(pick.first()).toBeVisible()
+      const pickCount = await pick.count()
+      for (let index = 0; index < pickCount; index += 1) await click(pick.nth(index))
+
+      // 4. Build the test.
+      await click(page.getByRole('button', { name: 'Vytvořit test' }))
+      // The first editor visit compiles the route in the dev server — give it time.
+      await expect(page).toHaveURL(/\/tests\/[^/]+/, { timeout: 30_000 })
+      await expect(page.getByRole('textbox', { name: 'Název testu' })).toBeVisible({ timeout: 30_000 })
+      // Top up from other topics so the page holds a realistic 10–15 questions.
+      if (width < 1024) await click(page.getByRole('tab', { name: 'Banka' }))
+      const grade = page.getByRole('combobox', { name: 'Ročník' })
+      await click(grade)
+      await click(page.getByRole('option', { name: 'Všechny ročníky' }))
+      const topicBoxes = page.getByRole('checkbox', { name: /^Vybrat všechny otázky tématu/ })
+      for (let index = 0; index < (await topicBoxes.count()); index += 1) {
+        if ((await page.getByTestId('question-used-count').count()) >= 12) break
+        if ((await topicBoxes.nth(index).getAttribute('data-state')) === 'unchecked') await click(topicBoxes.nth(index))
+      }
+      await shot('4-editor-banka')
+      if (width < 1024) await click(page.getByRole('tab', { name: /Stránka|Test/ }))
+      await shot('5-editor-stranka')
+
+      // 5. Turn on variant B.
+      await click(page.getByRole('button', { name: 'Nastavení testu' }))
+      const settings = page.getByRole('dialog', { name: 'Nastavení testu' })
+      await shot('6-nastaveni')
+      await click(settings.getByRole('combobox', { name: 'Varianty' }))
+      await click(page.getByRole('option', { name: 'A i B' }))
+      clicks += 1
+      await page.keyboard.press('Escape')
+
+      // 6. Save, then check both variants (B exists only after the first save).
+      await click(page.getByRole('button', { name: 'Uložit', exact: true }))
+      await expect(page.getByTestId('toast-saved')).toBeVisible()
+      await shot('7-varianta-a')
+      await click(page.getByRole('tab', { name: 'Varianta B' }))
+      await expect(page.getByRole('tab', { name: 'Varianta B' })).toHaveAttribute('aria-selected', 'true')
+      await shot('8-varianta-b')
+
+      // 7. Print — the menu is opened, the PDF itself is covered by print.spec.
+      await click(page.getByRole('button', { name: /Tisk/ }))
+      await expect(page.getByRole('menuitem', { name: /Vytisknout zadání pro žáky, varianta B/ })).toBeVisible()
+      await shot('9-tisk')
+      await page.keyboard.press('Escape')
+
+      test.info().annotations.push({ type: 'clicks', description: String(clicks) })
+      console.log(`scenario ${width}: ${clicks} clicks`)
+    })
+  }
 })

@@ -1,6 +1,7 @@
 {
   "appShell": {
-    "skipToContent": "Přeskočit na obsah"
+    "skipToContent": "Přeskočit na obsah",
+    "mainNav": "Hlavní navigace"
   },
   "dataTable": {
     "sort": "Seřadit"

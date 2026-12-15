@@ -1,7 +1,6 @@
-import { renderTestToBuffer } from '@testmaker/core/pdf/node'
 import { t } from '@testmaker/core/i18n'
-import { resolveShareToken } from '@/lib/share'
-import { loadRenderableTest } from '@/lib/tests'
+import { renderTestPdf } from '@/lib/editions'
+import { publicOrigin, resolveShareToken } from '@/lib/share'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
@@ -18,11 +17,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   if (!shared) return expired()
 
   const variant = new URL(request.url).searchParams.get('varianta') === 'B' ? 'B' : 'A'
-  const renderable = await loadRenderableTest(shared.scope, shared.testId, { variant, withKey: false, filled: false })
-  if (!renderable) return expired()
+  const pdf = await renderTestPdf(shared.scope, shared.testId, {
+    variant,
+    withKey: false,
+    filled: false,
+    origin: publicOrigin(request),
+  })
+  if (!pdf) return expired()
 
-  const buffer = await renderTestToBuffer(renderable)
-  const safeTitle = renderable.test.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'test'
+  const { buffer } = pdf
+  const safeTitle = pdf.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'test'
   const fileName = `${safeTitle} ${variant}.pdf`
   return new Response(new Uint8Array(buffer), {
     headers: {

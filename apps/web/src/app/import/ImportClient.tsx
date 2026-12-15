@@ -358,7 +358,7 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
                 </Button>
               ),
             )}
-            <Button size="sm" variant="ghost" onClick={() => router.push('/?vse=1')}>
+            <Button size="sm" variant="ghost" onClick={() => router.push('/')}>
               {t('library:import.allClasses')}
             </Button>
           </div>

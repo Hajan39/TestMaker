@@ -61,6 +61,17 @@
   --color-worksheet: #7048e8;
   --color-worksheet-bg: #f0ebff;
 
+  /* Subject tones — a quiet colour per subject (a dot and a tile edge), so
+     subjects tell apart at a glance. Accents only, never text or actions:
+     those stay brand green. Picked away from brand green, worksheet violet
+     and the amber draft status; each reaches 3:1 on surface (WCAG 1.4.11). */
+  --color-tone-1: #2f6fd6;
+  --color-tone-2: #c2416b;
+  --color-tone-3: #0e8197;
+  --color-tone-4: #c4561f;
+  --color-tone-5: #4f5bd5;
+  --color-tone-6: #8a6d0b;
+
   /* Draft status */
   --color-draft-bg: #fdefd6;
   --color-draft-fg: #8a5a06;
@@ -108,6 +119,13 @@
 
     --color-worksheet: #9c84ff;
     --color-worksheet-bg: #241c40;
+
+    --color-tone-1: #6aa0f0;
+    --color-tone-2: #e77fa0;
+    --color-tone-3: #4cc0d4;
+    --color-tone-4: #f08a5d;
+    --color-tone-5: #8c95f0;
+    --color-tone-6: #d9b54a;
 
     --color-draft-bg: #3a2c11;
     --color-draft-fg: #f0c579;

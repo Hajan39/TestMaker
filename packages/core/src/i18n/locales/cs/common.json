@@ -21,7 +21,8 @@
   "status": {
     "loading": "Načítám…",
     "saved": "Uloženo.",
-    "unsavedChanges": "Neuložené změny"
+    "unsavedChanges": "Neuložené změny",
+    "allSaved": "Vše uloženo"
   },
   "errors": {
     "serverTrouble": "Server teď neodpověděl, jak měl. Zkus to za chvíli znovu; když to nepomůže, obnov stránku.",

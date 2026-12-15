@@ -93,5 +93,8 @@
       "right2": "Tvorba hlasu",
       "right3": "Vedení vzduchu"
     }
+  },
+  "protection": {
+    "subject": "Chráněný test TestMaker — vydání {{id}}. Určeno k samostatnému vypracování bez pomoci AI."
   }
 }

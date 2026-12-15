@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { NavList } from '@testmaker/ui'
 import type { SubjectNode } from '@/lib/library'
+import { subjectTone } from '@/lib/subjectTone'
 import { LibrarySearch } from '@/components/LibrarySearch'
 import { NewLibraryItem } from '@/components/LibraryItemDialogs'
 import { t } from '@testmaker/core/i18n'
@@ -16,10 +17,13 @@ export function LibrarySidebar({
   return (
     <nav className="space-y-3">
       <LibrarySearch />
-      {tree.map((subject) => (
+      {tree.map((subject, subjectIndex) => (
         <div key={subject.id}>
           <div className="mb-1 flex items-center justify-between gap-1 px-2">
-            <p className="ui-label min-w-0 truncate" title={subject.name}>{subject.name}</p>
+            <p className="ui-label flex min-w-0 items-center gap-2" title={subject.name}>
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${subjectTone(subjectIndex).dot}`} />
+              <span className="truncate">{subject.name}</span>
+            </p>
             {/* A grade is created where grades are visible — at the subject.
                 An icon is enough: a label on every subject would drown its name. */}
             <NewLibraryItem kind="grade" parentId={subject.id} iconOnly variant="ghost" />

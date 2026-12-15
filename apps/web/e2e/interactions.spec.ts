@@ -71,9 +71,7 @@ test.describe('generation menu', () => {
       await expect(topicButton).toHaveCount(0)
     }
 
-    // `?vse=1`: the test opened a topic before, so `/` would otherwise silently
-    // redirect to its class instead of the tile home page.
-    await page.goto('/?vse=1')
+    await page.goto('/')
     if (configured) await expect(bulkButton).toBeVisible()
     else await expect(bulkButton).toHaveCount(0)
   })

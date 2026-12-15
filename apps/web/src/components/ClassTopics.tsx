@@ -10,8 +10,7 @@ import type { ClassInfo } from '@/lib/library'
 /**
  * Class page content: heading (subject and renamable grade), topics with
  * counts and generation state, adding a topic, bulk generation for the whole
- * class and deleting the grade. The "Všechny ročníky" link goes back home
- * without redirecting to the last opened class.
+ * class and deleting the grade. The "Všechny ročníky" link goes back home.
  */
 export function ClassTopics({
   classInfo,
@@ -24,7 +23,7 @@ export function ClassTopics({
 
   return (
     <div className="space-y-5">
-      <Link href="/?vse=1" className="text-sm text-fg-muted hover:text-brand">
+      <Link href="/" className="text-sm text-fg-muted hover:text-brand">
         ← {t('library:grade.allClasses')}
       </Link>
 

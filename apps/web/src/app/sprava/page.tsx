@@ -78,6 +78,7 @@ export default async function ManagementPage({
         name: schools.name,
         googleDomain: schools.googleDomain,
         googleAutoJoin: schools.googleAutoJoin,
+        pdfProtection: schools.pdfProtection,
         street: schools.street,
         city: schools.city,
         postalCode: schools.postalCode,
@@ -104,6 +105,7 @@ export default async function ManagementPage({
         school={school?.name ?? ''}
         googleDomain={school?.googleDomain ?? null}
         googleAutoJoin={school?.googleAutoJoin ?? false}
+        pdfProtection={school?.pdfProtection ?? false}
         schoolDetails={school ? detailsFromRow(school) : EMPTY_DETAILS}
         users={accounts.map((row) => ({
           id: row.id,

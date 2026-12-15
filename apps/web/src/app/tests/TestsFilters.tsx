@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  Button,
   Input,
   Label,
   Select,
@@ -128,6 +129,19 @@ export function TestsFilters({
           </SelectContent>
         </Select>
       </div>
+      {/* With results on screen the "no match" reset is not there — without
+          this the teacher had to undo each filter by hand. */}
+      {text.trim() || templateId || gradeId ? (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setText('')
+            apply({ search: '', templateId: '', gradeId: '' })
+          }}
+        >
+          {t('tests:overview.noMatch.clear')}
+        </Button>
+      ) : null}
       {navigating ? <p className="pb-2 text-sm text-fg-muted">{t('tests:filters.searching')}</p> : null}
     </div>
   )

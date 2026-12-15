@@ -392,3 +392,23 @@ it.runIf(process.env.RENDER_SAMPLES)('generates the playful worksheet templates'
   }
 })
 
+
+it.runIf(process.env.RENDER_SAMPLES)('prints protected variants A and B with the edition id', async () => {
+  mkdirSync(OUT, { recursive: true })
+  for (const [variant, editionId] of [['A', 'TM-7K4P-29QX'], ['B', 'TM-H3NW-8RDM']] as const) {
+    const path = resolve(OUT, `chraneny-${variant}.pdf`)
+    await renderToFile(
+      createElement(TestDocument, {
+        test: makeTest({ variants: 2 }),
+        template: makeTemplate('klasicka'),
+        items: makeItems(),
+        variant,
+        withKey: false,
+        assets: {},
+        protection: { editionId, schoolName: 'ZŠ Ukázková', verifyUrl: `https://testmaker.example/vydani/${editionId}` },
+      }) as never,
+      path,
+    )
+    await checkSample(path, [editionId, 'Kde probíhá výměna plynů v plicích?'])
+  }
+})
