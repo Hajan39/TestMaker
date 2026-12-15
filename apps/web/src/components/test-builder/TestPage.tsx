@@ -366,7 +366,7 @@ function InsertSlot({
           <Button
             size="sm"
             variant="ghost"
-            className="h-5 px-2 text-xs text-fg-muted opacity-35 transition-opacity hover:bg-surface hover:opacity-100 focus-visible:opacity-100 group-hover/slot:opacity-100"
+            className="h-5 px-2 text-xs text-fg-muted opacity-35 transition-opacity hover:bg-surface hover:opacity-100 focus-visible:opacity-100 group-hover/slot:opacity-100 [@media(hover:none)]:opacity-100"
             aria-label={label}
             title={t('tests:page.insertTitle', { label })}
           >

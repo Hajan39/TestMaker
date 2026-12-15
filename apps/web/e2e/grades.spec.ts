@@ -2,9 +2,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 /**
  * The home page as a hub of classes: tiles lead to `/tridy/[gradeId]`, the
- * last opened class is remembered in the browser and "Všechny ročníky"
- * (`/?vse=1`) suppresses the redirect to it. The class page can add and move
- * a topic.
+ * last opened class is remembered in the browser and offered on home as
+ * "continue" above the tiles. The class page can add and move a topic.
  *
  * The empty library (review item 5) is not checked e2e — all test accounts
  * share one seeded school, so none of them has an empty library, and setting
@@ -58,7 +57,7 @@ test.describe('class hub', () => {
     const GRADE = `5. ročník ${STAMP}`
     const { subjectId, gradeId } = await createGrade(page.request, `E2E TRIDY DLAZDICE ${STAMP}`, GRADE)
     try {
-      await page.goto('/?vse=1')
+      await page.goto('/')
       // The same link now also leads from the sidebar, not only from the tile —
       // so look only in the content area, otherwise two elements would match.
       const content = page.getByRole('region', { name: 'Ročníky' })
@@ -85,7 +84,7 @@ test.describe('class hub', () => {
     expect(topic.ok(), 'could not create the test topic').toBe(true)
 
     try {
-      await page.goto('/?vse=1')
+      await page.goto('/')
       const sidebar = page.getByRole('complementary', { name: 'Předměty a ročníky' })
       await sidebar.getByRole('link', { name: GRADE, exact: false }).click()
 
@@ -99,7 +98,7 @@ test.describe('class hub', () => {
     }
   })
 
-  test('after visiting a class, a new visit to the home page lands on it', async ({ page }) => {
+  test('after visiting a class, the home page offers to continue in it above the tiles', async ({ page }) => {
     const GRADE = `6. ročník ${STAMP}`
     const { subjectId, gradeId } = await createGrade(page.request, `E2E TRIDY PAMET ${STAMP}`, GRADE)
     try {
@@ -110,9 +109,14 @@ test.describe('class hub', () => {
       // would move on too early (WebKit does).
       await expect.poll(() => page.evaluate(() => Object.values(localStorage))).toContain(gradeId)
 
-      // A new visit to the home page without `?vse=1` redirects straight to the remembered class.
+      // Home stays home — the overview is shown and the class is offered on top of it.
       await page.goto('/')
-      await page.waitForURL(`/tridy/${gradeId}`)
+      const resume = page.getByTestId('continue-class')
+      await expect(resume).toContainText(GRADE)
+      await expect(page).toHaveURL('/')
+      await expect(page.getByRole('heading', { name: 'Ročníky', level: 1 })).toBeVisible()
+      await resume.click()
+      await expect(page).toHaveURL(`/tridy/${gradeId}`)
       await expect(page.getByRole('heading', { name: GRADE, exact: true })).toBeVisible()
     } finally {
       await deleteSubject(page.request, subjectId)
@@ -126,10 +130,9 @@ test.describe('class hub', () => {
       await page.goto(`/tridy/${gradeId}`)
       await expect(page.getByRole('heading', { name: GRADE, exact: true })).toBeVisible()
 
-      // Clicking "Ročníky" in the bar must not land back in the remembered class —
-      // it always leads to the tile overview (`/?vse=1`), like the "Všechny ročníky" link.
+      // Clicking "Ročníky" in the bar leads to the tile overview, not back into the class.
       await page.getByRole('link', { name: 'Ročníky', exact: true }).click()
-      await expect(page).toHaveURL('/?vse=1')
+      await expect(page).toHaveURL('/')
       await expect(page.getByText(GRADE, { exact: false }).first()).toBeVisible()
     } finally {
       await deleteSubject(page.request, subjectId)
@@ -143,9 +146,8 @@ test.describe('class hub', () => {
       await page.goto(`/tridy/${gradeId}`)
       await expect(page.getByRole('heading', { name: GRADE, exact: true })).toBeVisible()
 
-      await page.goto('/?vse=1')
-      // The redirect is suppressed — the tiles stay, not the class page.
-      await expect(page).toHaveURL('/?vse=1')
+      await page.getByRole('link', { name: /Všechny ročníky/ }).click()
+      await expect(page).toHaveURL('/')
       await expect(page.getByText(GRADE, { exact: false }).first()).toBeVisible()
     } finally {
       await deleteSubject(page.request, subjectId)
@@ -162,8 +164,10 @@ test.describe('class hub', () => {
     await deleteSubject(page.request, subjectId)
 
     await page.goto('/')
-    // No redirect to a 404: the home page drops the forgotten class and shows the tiles.
+    // No link to a 404: the home page drops the forgotten class and shows just the tiles.
     await expect(page).toHaveURL('/')
+    await expect(page.locator('a[href^="/tridy/"]').first()).toBeVisible()
+    await expect(page.getByTestId('continue-class')).toHaveCount(0)
     await expect(page.getByText(GRADE, { exact: false })).toHaveCount(0)
     await expect(page.locator('a[href^="/tridy/"]').first()).toBeVisible()
   })
@@ -176,7 +180,7 @@ test.describe('class hub', () => {
     const back = page.getByRole('link', { name: 'Všechny ročníky' })
     await expect(back).toBeVisible()
     await back.click()
-    await expect(page).toHaveURL('/?vse=1')
+    await expect(page).toHaveURL('/')
   })
 })
 

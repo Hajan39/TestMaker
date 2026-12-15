@@ -298,7 +298,7 @@ test.describe('a teacher deletes topics, but not subjects or grades', () => {
     const subject = await request.post('/api/library', { data: { kind: 'subject', name: subjectName } })
     expect(subject.ok(), 'zkušební předmět se nepodařilo založit').toBe(true)
 
-    await page.goto('/?vse=1')
+    await page.goto('/')
     // The subject name is now visible in the side panel too — so the search is
     // limited to the content area, where it is a section heading.
     await expect(page.getByRole('heading', { name: subjectName })).toBeVisible()

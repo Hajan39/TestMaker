@@ -15,17 +15,17 @@ import { pageAccount } from '@/lib/user'
 export const dynamic = 'force-dynamic'
 
 /**
- * Home: a signpost to classes, not the library tree. Whoever has the last
- * opened class remembered (`RememberClass`) is redirected straight to it —
- * the tiles show only for an empty library, the "All classes" path (`?vse=1`)
- * and for the moment before the client-side redirect kicks in.
+ * Home: a signpost to classes, not the library tree. The last opened class
+ * (`RememberClass`) is offered at the top as "continue", above the overview of
+ * all classes — the teacher always sees where she is and can go elsewhere.
+ * Old links with `?vse=1` (which used to suppress a redirect) simply land here.
  */
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ vse?: string; grade?: string }>
+  searchParams: Promise<{ grade?: string }>
 }) {
-  const { vse: all, grade } = await searchParams
+  const { grade } = await searchParams
   // The old library address with the grade in the query (`/?grade=<id>`)
   // leads to its new class page — otherwise old links from the UI and those
   // saved in the browser would break. The class page itself checks it exists.
@@ -56,7 +56,12 @@ export default async function HomePage({
     )
   }
 
-  const knownGradeIds = tree.flatMap((subject) => subject.grades.map((grade) => grade.id))
+  const classes = tree.flatMap((subject) =>
+    subject.grades.map((grade) => ({
+      id: grade.id,
+      label: `${subject.name} · ${grade.name || t('library:labels.noGrade')}`,
+    })),
+  )
   const totals = tree.reduce(
     (acc, subject) => {
       for (const grade of subject.grades) {
@@ -73,8 +78,6 @@ export default async function HomePage({
   return (
     <LibraryPanes tree={tree} grade={null} contentLabel={t('auth:home.title')}>
       <div className="space-y-5">
-        <RememberClass knownGradeIds={knownGradeIds} escape={all === '1'} userId={account.userId} />
-
         {/* Search across the whole library now lives in the sidebar (see
             `LibrarySidebar`) — two identical fields on one page would have a
             duplicated label and the second would target an invisible copy. */}
@@ -111,6 +114,8 @@ export default async function HomePage({
             ) : null}
           </div>
         </div>
+
+        <RememberClass classes={classes} userId={account.userId} />
 
         <ClassTiles tree={tree} />
       </div>

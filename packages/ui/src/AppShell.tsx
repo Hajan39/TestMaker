@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { t } from '@testmaker/core/i18n'
 import { cn } from './cn'
 import { Mark } from './Mark'
@@ -7,6 +7,11 @@ import { ThemeToggle } from './ThemeToggle'
 export interface NavItem {
   href: string
   label: string
+  /**
+   * A supporting tool (templates, management) rather than an area of daily
+   * work — set apart from the work areas by a divider.
+   */
+  tool?: boolean
 }
 
 /**
@@ -46,21 +51,30 @@ export function AppShell({
           TestMaker
         </span>
         {/* On a phone the nav takes its own scrolling second row, so the logo
-            and the toggle/user stay together on the first one. */}
-        <nav className="order-last flex w-full flex-nowrap items-center gap-1 overflow-x-auto text-sm sm:order-none sm:w-auto sm:flex-wrap">
-          {nav.map((item) => {
+            and the toggle/user stay together on the first one. The right edge
+            fades out there, so items cut off by the screen read as "scroll
+            for more"; the end padding lets the last item scroll clear of it and
+            the inner padding keeps the focus outline from being clipped. */}
+        <nav
+          aria-label={t('ui:appShell.mainNav')}
+          className="order-last flex w-full flex-nowrap items-center gap-1 overflow-x-auto p-1 pr-8 text-sm [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] sm:order-none sm:w-auto sm:flex-wrap sm:p-0 sm:[mask-image:none]"
+        >
+          {nav.map((item, index) => {
             const active = item.href === activeHref
+            const firstTool = item.tool && !nav[index - 1]?.tool && index > 0
             return (
-              // The padding sits on the link, so the whole pill is clickable.
-              <span
-                key={item.href}
-                className={cn(
-                  'flex shrink-0 whitespace-nowrap rounded-[var(--radius-inner)] [&>a]:rounded-[var(--radius-inner)] [&>a]:px-2.5 [&>a]:py-1.5',
-                  active ? 'bg-brand-bg font-semibold text-brand' : 'text-fg-muted hover:text-fg',
-                )}
-              >
-                {renderLink(item, active)}
-              </span>
+              <Fragment key={item.href}>
+                {firstTool ? <span aria-hidden="true" className="mx-1.5 h-4 w-px shrink-0 bg-line" /> : null}
+                {/* The padding sits on the link, so the whole pill is clickable. */}
+                <span
+                  className={cn(
+                    'flex shrink-0 whitespace-nowrap rounded-[var(--radius-inner)] [&>a]:rounded-[var(--radius-inner)] [&>a]:px-2.5 [&>a]:py-1.5',
+                    active ? 'bg-brand-bg font-semibold text-brand' : 'text-fg-muted hover:bg-accent hover:text-fg',
+                  )}
+                >
+                  {renderLink(item, active)}
+                </span>
+              </Fragment>
             )
           })}
         </nav>

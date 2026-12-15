@@ -72,7 +72,7 @@ export function TestSettings({
               value={String(value.variants)}
               onValueChange={(next) => onChange({ ...value, variants: next === '2' ? 2 : 1 })}
             >
-              <SelectTrigger id="test-variants" className="w-full">
+              <SelectTrigger id="test-variants" className="w-full" aria-describedby="test-variants-hint">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -80,6 +80,9 @@ export function TestSettings({
                 <SelectItem value="2">{t('tests:settings.variantsAB')}</SelectItem>
               </SelectContent>
             </Select>
+            <p id="test-variants-hint" className="mt-1 text-xs text-fg-muted">
+              {t('tests:settings.variantsHint')}
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -123,8 +126,11 @@ export function TestSettings({
 
           {/* The choice is not told by colour alone: the selected card is
               pressed for screen readers and carries a check mark. */}
-          <fieldset>
-            <legend className="mb-2 text-sm leading-none font-medium">{t('tests:settings.template')}</legend>
+          <fieldset aria-describedby="test-template-hint">
+            <legend className="text-sm leading-none font-medium">{t('tests:settings.template')}</legend>
+            <p id="test-template-hint" className="mt-1 mb-2 text-xs text-fg-muted">
+              {t('tests:settings.templateHint')}
+            </p>
             <div className="grid grid-cols-2 gap-3">
               {templatesFor(templates, worksheet ? 'pracovni_list' : 'pisemka', value.templateId).map((template) => {
                 const selected = template.id === value.templateId

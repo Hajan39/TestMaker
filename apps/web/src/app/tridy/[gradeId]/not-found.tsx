@@ -14,7 +14,7 @@ export default function ClassNotFound() {
         title={t('library:grade.notFoundTitle')}
         hint={t('library:grade.notFoundHint')}
         action={
-          <Link href="/?vse=1">
+          <Link href="/">
             <Button>{t('library:grade.allClasses')}</Button>
           </Link>
         }

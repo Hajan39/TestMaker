@@ -18,13 +18,13 @@ function navItems(): NavItem[] {
     { href: '/tests', label: t('auth:nav.tests') },
     { href: '/listy', label: t('auth:nav.worksheets') },
     { href: '/hlavolamy', label: t('auth:nav.puzzles') },
-    { href: '/templates', label: t('auth:nav.templates') },
+    { href: '/templates', label: t('auth:nav.templates'), tool: true },
   ]
 }
 
 /** Items for managers only — the school's accounts, events and backups. */
 function managerNavItems(): NavItem[] {
-  return [{ href: '/sprava', label: t('auth:nav.management') }]
+  return [{ href: '/sprava', label: t('auth:nav.management'), tool: true }]
 }
 
 /**
@@ -87,11 +87,8 @@ export function MainNav({
         </>
       }
       renderLink={(item, active) => (
-        // Classes in the bar always lead to the tile overview (`?vse=1`), even
-        // with a remembered class — otherwise the bar could not get back to the
-        // choice and the only way out would be the "All classes" link on that page.
         <Link
-          href={item.href === '/' ? '/?vse=1' : item.href}
+          href={item.href}
           aria-current={active ? 'page' : undefined}
           className="inline-flex items-center gap-1.5"
         >

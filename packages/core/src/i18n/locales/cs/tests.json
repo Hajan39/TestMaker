@@ -88,7 +88,9 @@
     "visibilitySchoolEdit": "Sdílený k úpravám",
     "visibilityPrivateHint": "Kolegyně ho neuvidí.",
     "visibilitySchoolHint": "Kolegyně ze školy ho uvidí, vytisknou a zkopírují, měnit ho nemohou.",
-    "visibilitySchoolEditHint": "Kolegyně ze školy ho mohou i upravovat. Smazat ho a změnit sdílení můžeš jen ty."
+    "visibilitySchoolEditHint": "Kolegyně ze školy ho mohou i upravovat. Smazat ho a změnit sdílení můžeš jen ty.",
+    "variantsHint": "Ve variantě B jsou stejné otázky v jiném pořadí, aby žáci v lavici neopisovali. Upravuješ jen A.",
+    "templateHint": "Šablona určuje vzhled vytištěného PDF — hlavičku, číslování otázek i barvy."
   },
   "overview": {
     "title": "Testy",
@@ -280,8 +282,10 @@
     "sharedReadOnly": "Sdílený test — pro úpravy si vytvoř kopii.",
     "colleagueEdit": "Upravuješ práci kolegyně, kterou sdílela k úpravám. Změny uvidí i ona; platí to, co se uloží naposled.",
     "tabBank": "Banka",
-    "tabPage": "Stránka ({{count}})",
-    "narrowHint": "Stránku pohodlněji upravíš na tabletu nebo počítači."
+    "tabPage": "Test ({{count}})",
+    "narrowHint": "Stránku pohodlněji upravíš na tabletu nebo počítači.",
+    "variantHintA": "A upravuješ tady. B má tytéž otázky v jiném pořadí.",
+    "variantHintB": "B je jen náhled — mění se přes variantu A a volby níže."
   },
   "share": {
     "menuItem": "Odkaz na tisk (7 dní)",

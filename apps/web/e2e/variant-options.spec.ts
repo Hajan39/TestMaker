@@ -1,9 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 /**
- * Variants A and B in the builder: a test with both variants gets an A/B bar
- * above the page with the B options, B is shown read-only from the current
- * draft, and the options are saved with the test.
+ * Variants A and B in the builder: a test with both variants gets an A/B
+ * switch above the page, the B options sit with the B preview, B is shown
+ * read-only from the current draft, and the options are saved with the test.
  */
 
 async function createTest(request: APIRequestContext): Promise<{ id: string; title: string; prompts: string[] }> {
@@ -54,7 +54,12 @@ test('A and B side by side: B follows the chosen order and the options persist',
   const tabB = page.getByRole('tab', { name: 'Varianta B' })
   await expect(tabA).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('heading', { name: `${title} A`, exact: true })).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: 'Varianta A' }).getByTestId('question-prompt')).toHaveText(prompts)
+  // The B options change nothing on A, so they sit only with B.
+  await expect(page.getByRole('combobox', { name: 'Pořadí ve variantě B' })).toHaveCount(0)
 
+  await tabB.click()
+  await expect(tabB).toHaveAttribute('aria-selected', 'true')
   const order = page.getByRole('combobox', { name: 'Pořadí ve variantě B' })
   const shuffleOptions = page.getByRole('checkbox', { name: 'Přemíchat i možnosti v otázkách' })
   await expect(order).toHaveText('Náhodně')
@@ -69,9 +74,6 @@ test('A and B side by side: B follows the chosen order and the options persist',
   await shuffleOptions.click()
   await expect(shuffleOptions).toHaveAttribute('aria-checked', 'false')
 
-  await expect(page.getByRole('tabpanel', { name: 'Varianta A' }).getByTestId('question-prompt')).toHaveText(prompts)
-  await tabB.click()
-  await expect(tabB).toHaveAttribute('aria-selected', 'true')
   const panelB = page.getByRole('tabpanel', { name: 'Varianta B' })
   await expect(panelB.getByRole('heading', { name: `${title} B`, exact: true })).toBeVisible()
   await expect(panelB.getByTestId('question-prompt')).toHaveText([...prompts].reverse())
@@ -80,7 +82,7 @@ test('A and B side by side: B follows the chosen order and the options persist',
   await expect(page.getByTestId('toast-saved')).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('tab', { name: 'Varianta B' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Varianta B' }).click()
   await expect(page.getByRole('combobox', { name: 'Pořadí ve variantě B' })).toHaveText('Opačně')
   await expect(page.getByRole('checkbox', { name: 'Přemíchat i možnosti v otázkách' })).toHaveAttribute(
     'aria-checked',

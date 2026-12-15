@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -733,25 +734,32 @@ export function TestBuilder({
   }, [twoVariants, savedId, draft, settings.variantOptions])
   const ignore = () => {}
   const variantSheet = twoVariants ? (
-    <Tabs value={variantTab} onValueChange={(next) => setVariantTab(next === 'B' ? 'B' : 'A')} className="h-full">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <TabsList aria-label={t('tests:builder.variantTabs')}>
-          <TabsTrigger value="A">{t('tests:builder.variantTab', { variant: 'A' })}</TabsTrigger>
-          <TabsTrigger value="B">{t('tests:builder.variantTab', { variant: 'B' })}</TabsTrigger>
+    // A compact switch right above the paper. The B options sit only with B —
+    // they change nothing on A, and next to A they pushed the page down by four
+    // rows on a phone. Switching never loses work: the draft lives in the
+    // builder, not in the panels.
+    <Tabs value={variantTab} onValueChange={(next) => setVariantTab(next === 'B' ? 'B' : 'A')} className="h-full gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <TabsList aria-label={t('tests:builder.variantTabs')} className="h-8">
+          <TabsTrigger value="A" className="px-3">{t('tests:builder.variantTab', { variant: 'A' })}</TabsTrigger>
+          <TabsTrigger value="B" className="px-3">{t('tests:builder.variantTab', { variant: 'B' })}</TabsTrigger>
         </TabsList>
+        <p className="text-xs text-fg-muted" data-testid="variant-hint">
+          {variantTab === 'A' ? t('tests:builder.variantHintA') : t('tests:builder.variantHintB')}
+        </p>
+      </div>
+      <TabsContent value="A" className="min-h-0">
+        {readOnly ? <fieldset disabled className="contents">{sheet}</fieldset> : sheet}
+      </TabsContent>
+      <TabsContent value="B" className="flex min-h-0 flex-col gap-2">
         <VariantOptionsFields
           value={settings.variantOptions}
           disabled={readOnly}
           onChange={(variantOptions) => setSettings({ ...settings, variantOptions })}
         />
-      </div>
-      <TabsContent value="A" className="min-h-0">
-        {readOnly ? <fieldset disabled className="contents">{sheet}</fieldset> : sheet}
-      </TabsContent>
-      <TabsContent value="B" className="min-h-0">
         {variantItems ? (
           // B is derived from A — it is changed through A and the options above, never directly.
-          <fieldset disabled className="contents">
+          <fieldset disabled className="min-h-0 min-w-0 flex-1">
             <TestPage
               items={variantItems}
               title={pageTitle('B')}
@@ -779,60 +787,57 @@ export function TestBuilder({
     ? (draft.find((item) => item.key === questionDialog.key)?.question ?? null)
     : null
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {/* The title is not just another setting: without it the test can't be
-            saved, so it belongs in plain sight in the header, not in a panel. */}
-        <div className="min-w-0 flex-1 basis-64">
-          <h1 className="ui-page-title flex items-center gap-2">
-            <KindMark kind={kind} />
-            {worksheet ? t('worksheets:builder.editTitle') : test ? t('tests:builder.editTitle') : t('tests:builder.newTitle')}
-          </h1>
-          {gradeLabel || backTopic ? (
-            <p className="mt-1 text-sm text-fg-muted">
-              {gradeLabel}
-              {gradeLabel && backTopic ? ' · ' : null}
-              {backTopic ? (
-                <Link href={`/topics/${backTopic.id}`} className="underline hover:no-underline">
-                  {t('tests:builder.backToTopic', { topic: backTopic.name })}
-                </Link>
-              ) : null}
-            </p>
-          ) : null}
-          <div className="mt-2 max-w-md">
-            <Label htmlFor="test-title">{worksheet ? t('worksheets:builder.titleLabel') : t('tests:builder.titleLabel')}</Label>
-            <Input
-              id="test-title"
-              ref={titleRef}
-              value={settings.title}
-              maxLength={200}
-              readOnly={readOnly}
-              placeholder={worksheet ? t('worksheets:builder.titlePlaceholder') : t('tests:builder.titlePlaceholder')}
-              aria-invalid={titleInvalid || undefined}
-              aria-describedby={titleInvalid ? 'test-title-error' : undefined}
-              onChange={(event) => {
-                setTitleInvalid(false)
-                setSettings({ ...settings, title: event.target.value })
-              }}
-            />
-          </div>
-        </div>
-        {/* Counts (questions, points, page estimate) are read in one place only —
-            the footer under the test page where they arise. The top bar used to
-            repeat them and both numbers had to be kept from contradicting. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <PrintMenu
-            testId={savedId}
-            variants={settings.variants}
-            unsaved={!readOnly && (dirty || !savedId)}
-            ensureSaved={savedForPrint}
-            share={mine ? share : undefined}
+    // Bottom room on a phone so the fixed Save/Print bar never covers the end of the page.
+    <div className="space-y-4 pb-14 sm:pb-0">
+      <div>
+        <h1 className="ui-page-title flex items-center gap-2">
+          <KindMark kind={kind} />
+          {worksheet ? t('worksheets:builder.editTitle') : test ? t('tests:builder.editTitle') : t('tests:builder.newTitle')}
+        </h1>
+        {gradeLabel || backTopic ? (
+          <p className="mt-1 text-sm text-fg-muted">
+            {gradeLabel}
+            {gradeLabel && backTopic ? ' · ' : null}
+            {backTopic ? (
+              <Link href={`/topics/${backTopic.id}`} className="underline hover:no-underline">
+                {t('tests:builder.backToTopic', { topic: backTopic.name })}
+              </Link>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
+
+      {/* From a tablet up the bar stays at the top while the bank or the page
+          scrolls — Save used to scroll away with them. The title is part of it:
+          without a title the test can't be saved, so it belongs in plain sight,
+          not in the settings panel. Secondary tools sit on the left; Save and
+          Print, where the work ends, on the right — on a phone they move to a
+          bar fixed at the bottom instead, because a sticky top bar with the
+          title would cover a fifth of the screen. Counts (questions, points,
+          page estimate) live only in the footer under the page, so two places
+          can never contradict each other. */}
+      <div
+        data-testid="builder-toolbar"
+        className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-line-soft bg-surface pb-3 sm:sticky sm:top-0 sm:z-20 sm:pt-3"
+      >
+        <div className="min-w-0 flex-1 basis-56 sm:max-w-md">
+          <Label htmlFor="test-title">{worksheet ? t('worksheets:builder.titleLabel') : t('tests:builder.titleLabel')}</Label>
+          <Input
+            id="test-title"
+            ref={titleRef}
+            value={settings.title}
+            maxLength={200}
+            readOnly={readOnly}
+            placeholder={worksheet ? t('worksheets:builder.titlePlaceholder') : t('tests:builder.titlePlaceholder')}
+            aria-invalid={titleInvalid || undefined}
+            aria-describedby={titleInvalid ? 'test-title-error' : undefined}
+            onChange={(event) => {
+              setTitleInvalid(false)
+              setSettings({ ...settings, title: event.target.value })
+            }}
           />
-          {readOnly ? (
-            <Button size="sm" disabled={copying} aria-busy={copying || undefined} onClick={() => savedId && copyMutation.mutate(savedId)}>
-              {copying ? t('tests:row.copying') : t('tests:row.copy')}
-            </Button>
-          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {/* A test version is made from the saved state — without a saved test
               (new test, preview role) the button has nothing to do. */}
           {savedId && role !== 'nahled' && !worksheet && !readOnly ? (
@@ -844,24 +849,53 @@ export function TestBuilder({
             />
           ) : null}
           {/* Random draw and bank belong to a written test — worksheet tasks don't come from the bank. */}
+          {readOnly || worksheet ? null : <RandomDialog topics={topics} hasDraft={draft.length > 0} onInsert={insertRandom} />}
           {readOnly ? null : (
-            <>
-              {worksheet ? null : <RandomDialog topics={topics} hasDraft={draft.length > 0} onInsert={insertRandom} />}
-              <TestSettings
-                value={settings}
-                templates={templates}
-                onChange={setSettings}
-                worksheet={worksheet}
-                visibilityLocked={colleagueEdit}
-              />
-              {dirty ? (
-                <span className="text-sm text-fg-muted" role="status">
-                  {t('common:status.unsavedChanges')}
-                </span>
-              ) : null}
-              <Button size="sm" disabled={saving} onClick={() => void save()}>{saving ? t('common:actions.saving') : t('common:actions.save')}</Button>
-            </>
+            <TestSettings
+              value={settings}
+              templates={templates}
+              onChange={setSettings}
+              worksheet={worksheet}
+              visibilityLocked={colleagueEdit}
+            />
           )}
+        </div>
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2 sm:static sm:z-auto sm:ml-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0">
+          {readOnly ? null : (
+            <span
+              role="status"
+              data-testid="save-state"
+              className={'inline-flex items-center gap-1 text-sm ' + (dirty ? 'text-draft-fg' : 'text-fg-muted')}
+            >
+              {dirty ? (
+                <>
+                  <span aria-hidden="true" className="size-2 rounded-full bg-draft-fg" />
+                  {t('common:status.unsavedChanges')}
+                </>
+              ) : savedId ? (
+                <>
+                  <Check aria-hidden="true" className="size-3.5" />
+                  {t('common:status.allSaved')}
+                </>
+              ) : null}
+            </span>
+          )}
+          {readOnly ? (
+            <Button size="sm" variant="outline" disabled={copying} aria-busy={copying || undefined} onClick={() => savedId && copyMutation.mutate(savedId)}>
+              {copying ? t('tests:row.copying') : t('tests:row.copy')}
+            </Button>
+          ) : (
+            <Button size="sm" disabled={saving} aria-busy={saving || undefined} onClick={() => void save()}>
+              {saving ? t('common:actions.saving') : t('common:actions.save')}
+            </Button>
+          )}
+          <PrintMenu
+            testId={savedId}
+            variants={settings.variants}
+            unsaved={!readOnly && (dirty || !savedId)}
+            ensureSaved={savedForPrint}
+            share={mine ? share : undefined}
+          />
         </div>
       </div>
 

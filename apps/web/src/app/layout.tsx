@@ -49,9 +49,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/*
           Toasts sit bottom right: the bar is at the top, navigation on the
           left and dialogs open in the middle — the bottom right corner covers
-          nothing. Colours come from tokens, so dark mode recolours them.
+          nothing. Colours come from tokens, so dark mode recolours them. On a
+          phone they sit above the bottom action bars (builder Save/Print,
+          question cart) instead of covering them.
         */}
-        <Toaster position="bottom-right" />
+        <Toaster position="bottom-right" mobileOffset={{ bottom: 72 }} />
       </body>
     </html>
   )

@@ -78,12 +78,11 @@ for (const size of WIDTHS) {
 test.describe('library columns', () => {
   // Three columns (subjects and grades · grade topics · content) are now on the
   // home page, the class page and the topic page — not only on the topic as
-  // before. The home page test uses `?vse=1` so a remembered class does not
-  // pre-empt it with a redirect.
+  // before.
   test('above 1280 px there are three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.goto('/?vse=1')
+    await page.goto('/')
     await expect(page.getByRole('link', { name: '6. ročník' }).first()).toBeVisible()
 
     await page.goto(await testGradeQuery(page.request))
@@ -97,7 +96,7 @@ test.describe('library columns', () => {
     await page.setViewportSize({ width: 900, height: 800 })
 
     for (const goto of [
-      () => page.goto('/?vse=1'),
+      () => page.goto('/'),
       async () => page.goto(await testGradeQuery(page.request)),
       async () => page.goto(await testTopicPath(page.request)),
     ]) {

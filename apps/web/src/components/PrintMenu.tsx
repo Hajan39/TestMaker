@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2, Printer } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -191,14 +191,19 @@ export function PrintMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" disabled={work !== null} aria-busy={work !== null || undefined}>
+          {/* Printing is where the work ends, so it is a primary action next to Save. */}
+          <Button size="sm" disabled={work !== null} aria-busy={work !== null || undefined}>
             {work ? (
               <>
                 <Loader2 className="size-3.5 animate-spin" />
                 {work}
               </>
             ) : (
-              t('tests:print.menu')
+              <>
+                <Printer aria-hidden="true" className="size-3.5" />
+                {t('tests:print.menu')}
+                <ChevronDown aria-hidden="true" className="size-3.5" />
+              </>
             )}
           </Button>
         </DropdownMenuTrigger>
