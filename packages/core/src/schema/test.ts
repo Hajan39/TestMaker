@@ -4,6 +4,7 @@ import { questionContentSchema, type Question, type QuestionContent } from './qu
 import { parsePuzzleSnapshot, toPuzzleSnapshot, type Puzzle, type PuzzleContent } from './puzzle'
 import type { Template } from './template'
 import type { GradeScale } from './gradeScale'
+import type { PdfProtection } from '../pdf/protection'
 
 /**
  * Test item — a test is not limited to a plain list of questions. The fifth
@@ -407,6 +408,11 @@ export interface RenderableTest {
   assets: Record<string, string>
   /** The school's grade scale for the key; the built-in one when absent. */
   gradeScale?: GradeScale
+  /**
+   * Protection layers of this PDF edition (watermark, background, microtext,
+   * QR, edition id). Absent = the PDF prints exactly as without protection.
+   */
+  protection?: PdfProtection
 }
 
 /** Total points of the test. */

@@ -33,7 +33,9 @@ export function AppChrome({
   // The bar has no business on the login page or during a forced password change.
   // A print link is opened by people without an account — the bar would only
   // offer them a sign-in they cannot use.
-  if (NO_NAVIGATION.includes(pathname) || pathname.startsWith('/tisk/')) return <>{children}</>
+  if (NO_NAVIGATION.includes(pathname) || pathname.startsWith('/tisk/') || pathname.startsWith('/vydani/')) {
+    return <>{children}</>
+  }
   return (
     <QueryProvider>
       <PermissionsProvider canEdit={canEdit} canManage={canManage}>

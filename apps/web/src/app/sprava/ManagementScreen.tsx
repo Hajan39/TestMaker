@@ -140,6 +140,7 @@ export function ManagementScreen({
   school,
   googleDomain,
   googleAutoJoin,
+  pdfProtection,
   schoolDetails,
   users,
   events,
@@ -158,6 +159,7 @@ export function ManagementScreen({
   school: string
   googleDomain: string | null
   googleAutoJoin: boolean
+  pdfProtection: boolean
   schoolDetails: SchoolDetails
   users: AccountRow[]
   events: EventRow[]
@@ -516,7 +518,7 @@ export function ManagementScreen({
               <CollapsibleContent>
                 <p className="mt-1 mb-3 max-w-3xl text-sm text-fg-soft">{t('admin:management.accounts.schoolHint')}</p>
                 <SchoolForm
-                  initial={{ name: school, googleDomain: googleDomain ?? '', googleAutoJoin, ...schoolDetails }}
+                  initial={{ name: school, googleDomain: googleDomain ?? '', googleAutoJoin, pdfProtection, ...schoolDetails }}
                   submitLabel={t('admin:management.accounts.saveSchool')}
                   onSave={saveSchool}
                 />

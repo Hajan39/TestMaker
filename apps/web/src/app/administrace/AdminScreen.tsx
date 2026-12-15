@@ -10,7 +10,7 @@ import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 import type { SchoolRow } from '@/lib/schools'
 import { EMPTY_DETAILS, detailsFromRow } from '@/lib/schoolDetails'
 
-const EMPTY: SchoolSettings = { name: '', googleDomain: '', googleAutoJoin: false, ...EMPTY_DETAILS }
+const EMPTY: SchoolSettings = { name: '', googleDomain: '', googleAutoJoin: false, pdfProtection: false, ...EMPTY_DETAILS }
 
 export function AdminScreen({
   schools,
@@ -101,6 +101,7 @@ export function AdminScreen({
                 name: school.name,
                 googleDomain: school.googleDomain ?? '',
                 googleAutoJoin: school.googleAutoJoin,
+                pdfProtection: school.pdfProtection,
                 ...detailsFromRow(school),
               }}
               submitLabel={t('actions.save')}

@@ -10,6 +10,8 @@ export type SchoolSettings = {
   name: string
   googleDomain: string
   googleAutoJoin: boolean
+  /** Protection layers on printed tests for the whole school (`lib/editions.ts`). */
+  pdfProtection: boolean
 } & SchoolDetails
 
 /**
@@ -69,6 +71,28 @@ export function SchoolForm({
           />
           {t('admin:schoolForm.autoJoin')}
         </label>
+      </div>
+
+      {/* A school-wide switch: teachers print exactly as before, the protection
+          rides along. Off by default — the hint says what it does and does not do. */}
+      <div>
+        <label className="flex items-center gap-2 text-sm text-fg">
+          <Controller
+            control={control}
+            name="pdfProtection"
+            render={({ field }) => (
+              <Checkbox
+                checked={field.value}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+                aria-describedby={`${id}-protection-hint`}
+              />
+            )}
+          />
+          {t('admin:schoolForm.pdfProtection')}
+        </label>
+        <p id={`${id}-protection-hint`} className="mt-1 max-w-3xl pl-6 text-xs text-fg-muted">
+          {t('admin:schoolForm.pdfProtectionHint')}
+        </p>
       </div>
 
       <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

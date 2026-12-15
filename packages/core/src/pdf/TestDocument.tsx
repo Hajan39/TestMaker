@@ -1,4 +1,5 @@
 import { Circle, Document, Page, Path, Svg, Text, View } from '@react-pdf/renderer'
+import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import type { Question } from '../schema/question'
 import { puzzleInstructions, type PuzzleContent } from '../schema/puzzle'
@@ -13,6 +14,8 @@ import { TableBlock, TextBlock } from './WorksheetBlocks'
 import { buildVariant } from './shuffle'
 import { pagePadding, questionLabel } from './styles'
 import { sanitizeText } from './text'
+import { qrModules } from './protection'
+import { ProtectionLayer } from './ProtectionLayer'
 
 const LIGHT = '0.6pt solid #999'
 
@@ -26,6 +29,7 @@ export function TestDocument({
   filled = false,
   assets,
   gradeScale,
+  protection,
 }: RenderableTest) {
   const config = template.config
   // A puzzle in variant B gets a different seed — grid and key then use the same one.
@@ -50,9 +54,19 @@ export function TestDocument({
     test.variants === 2 || variant === 'B' ? t('pdf:header.variantTitle', { title: test.title, variant }) : test.title
   const firstContent = ordered.findIndex((item) => item.kind !== 'page_break')
   const heading = { title: test.title, description: test.description }
+  // Drawn once per document and repeated on every page by `fixed`.
+  const protectionLayer = protection ? (
+    <ProtectionLayer protection={protection} title={test.title} qr={qrModules(protection.verifyUrl)} config={config} />
+  ) : null
 
   return (
-    <Document title={title} author={test.header.teacher || undefined}>
+    <Document
+      title={title}
+      author={test.header.teacher || undefined}
+      creator="TestMaker"
+      subject={protection ? t('pdf:protection.subject', { id: protection.editionId }) : undefined}
+      keywords={protection ? ['TestMaker', protection.editionId, protection.schoolName].filter(Boolean).join(', ') : undefined}
+    >
       <Page
         size="A4"
         style={{
@@ -63,6 +77,7 @@ export function TestDocument({
           color: '#111',
         }}
       >
+        {protectionLayer}
         <PageDecoration theme={config.theme} />
         {config.header.show ? (
           <Header test={test} title={title} config={config} totalPoints={total} />
@@ -167,7 +182,7 @@ export function TestDocument({
           return null
         })}
 
-        {config.footer ? <Footer title={title} /> : null}
+        {config.footer ? <Footer title={title} editionId={protection?.editionId} /> : null}
       </Page>
 
       {withKey ? (
@@ -179,6 +194,7 @@ export function TestDocument({
           title={title}
           totalPoints={total}
           gradeScale={gradeScale}
+          protectionLayer={protectionLayer}
         />
       ) : null}
     </Document>
@@ -425,6 +441,7 @@ function KeyPage({
   title,
   totalPoints,
   gradeScale,
+  protectionLayer,
 }: {
   test: RenderableTest['test']
   config: TemplateConfig
@@ -434,6 +451,8 @@ function KeyPage({
   title: string
   totalPoints: number
   gradeScale: RenderableTest['gradeScale']
+  /** The key leaks the answers — the most valuable page to trace, so it is protected too. */
+  protectionLayer: ReactNode
 }) {
   let index = -1
   return (
@@ -447,6 +466,7 @@ function KeyPage({
         color: '#111',
       }}
     >
+      {protectionLayer}
       <Text style={{ fontSize: 14, fontWeight: 'bold', marginBottom: 2 }}>
         {t('pdf:key.title', { title: sanitizeText(title) })}
       </Text>
@@ -519,7 +539,7 @@ function KeyPage({
   )
 }
 
-function Footer({ title }: { title: string }) {
+function Footer({ title, editionId }: { title: string; editionId?: string }) {
   return (
     <View
       fixed
@@ -542,6 +562,7 @@ function Footer({ title }: { title: string }) {
     >
       <Text style={{ fontSize: 8, color: '#777' }}>
         {sanitizeText(title)}
+        {editionId ? `  ·  ${editionId}` : ''}
       </Text>
       <Text
         style={{ fontSize: 8, color: '#777' }}
