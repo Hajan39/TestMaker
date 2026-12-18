@@ -52,7 +52,7 @@ export interface TestRowData {
  * questions. Delete is in it, in red and with confirmation; it cannot be hit by
  * accident.
  */
-export function TestActions({ row }: { row: TestRowData }) {
+export function TestActions({ row, pdfProtection = false }: { row: TestRowData; pdfProtection?: boolean }) {
   const router = useRouter()
   const [confirmOpen, setConfirmOpen] = useState(false)
   // What is happening to the test right now. The menu closes on click, so the
@@ -135,6 +135,7 @@ export function TestActions({ row }: { row: TestRowData }) {
         <PrintMenuItems
           testId={row.id}
           variants={row.variants}
+          pdfProtection={pdfProtection}
           onRun={(action) => void withPdfWork(action.busyLabel, action.run)}
         />
         {/* Only the author may delete — for a shared test the server would answer "not found". */}
@@ -214,7 +215,7 @@ export function TestBadges({ row }: { row: TestRowData }) {
  * column and the whole action menu would sit off screen and nothing could be
  * done with the test at all.
  */
-export function TestCard({ row }: { row: TestRowData }) {
+export function TestCard({ row, pdfProtection = false }: { row: TestRowData; pdfProtection?: boolean }) {
   return (
     <li
       className={
@@ -233,7 +234,7 @@ export function TestCard({ row }: { row: TestRowData }) {
           </Link>
           <TestBadges row={row} />
         </div>
-        <TestActions row={row} />
+        <TestActions row={row} pdfProtection={pdfProtection} />
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-fg-soft">
         {row.kind === 'pracovni_list' ? (

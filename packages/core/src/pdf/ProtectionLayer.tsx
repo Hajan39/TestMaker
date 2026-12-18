@@ -15,17 +15,7 @@ const INK = '#5b6f8a'
  * without protection. Order: guilloché background, watermark and microtext,
  * then (from the caller) the test content.
  */
-export function ProtectionLayer({
-  protection,
-  title,
-  qr,
-  config,
-}: {
-  protection: PdfProtection
-  title: string
-  qr: boolean[][] | null
-  config: TemplateConfig
-}) {
+export function ProtectionLayer({ protection, title }: { protection: PdfProtection; title: string }) {
   const watermark = sanitizeText(watermarkLine(protection, title))
   const micro = sanitizeText(microtextLine(protection))
   // Enough rows to cover the page once the square is turned by 30°.
@@ -115,26 +105,47 @@ export function ProtectionLayer({
           <Text style={{ fontSize: 3.6, lineHeight: 1, color: INK, opacity: 0.5, maxLines: 1 }}>{micro}</Text>
         </View>
       ))}
-
-      {qr ? <QrMark modules={qr} config={config} /> : null}
     </>
   )
 }
 
-/** QR in the top margin, right-aligned with the content edge — never over content. */
-function QrMark({ modules, config }: { modules: boolean[][]; config: TemplateConfig }) {
+/**
+ * QR in the top margin, right-aligned with the content edge — never over
+ * content. A plain paper patch under it keeps the background pattern and the
+ * watermark out of the code and gives it a quiet zone (up to the four modules
+ * a reader expects), still within the margin. Drawn last on the page, over
+ * the template's margin decorations — a wave or a star across the code made
+ * it unreadable.
+ */
+export function QrMark({ modules, config }: { modules: boolean[][]; config: TemplateConfig }) {
   const marginTop = mm(config.page.marginTopMm)
   const size = qrSize(marginTop)
   if (size === 0) return null
+  const top = (marginTop - size) / 2
+  const right = mm(config.page.marginRightMm)
+  const quiet = Math.min((4 * size) / modules.length, top, right)
   return (
-    <Svg
-      fixed
-      width={size}
-      height={size}
-      viewBox={`0 0 ${modules.length} ${modules.length}`}
-      style={{ position: 'absolute', top: (marginTop - size) / 2, right: mm(config.page.marginRightMm) }}
-    >
-      <Path d={qrPath(modules)} fill="#2b2f36" />
-    </Svg>
+    <>
+      <View
+        fixed
+        style={{
+          position: 'absolute',
+          top: top - quiet,
+          right: right - quiet,
+          width: size + 2 * quiet,
+          height: size + 2 * quiet,
+          backgroundColor: '#ffffff',
+        }}
+      />
+      <Svg
+        fixed
+        width={size}
+        height={size}
+        viewBox={`0 0 ${modules.length} ${modules.length}`}
+        style={{ position: 'absolute', top, right }}
+      >
+        <Path d={qrPath(modules)} fill="#2b2f36" />
+      </Svg>
+    </>
   )
 }

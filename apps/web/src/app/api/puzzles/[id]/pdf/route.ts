@@ -12,6 +12,11 @@ export const maxDuration = 120
  *
  * It prints along the same path as a test (`renderTestToBuffer`): a puzzle is
  * a test item, there is just nothing else in such a test.
+ *
+ * Deliberately without PDF protection (`renderTestPdf` in `lib/editions.ts`):
+ * the school switch protects tests and worksheets, papers worth leaking. A
+ * puzzle has nothing to leak, and an edition id per puzzle print would only
+ * fill `pdf_editions`.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withScope(async (account) => {

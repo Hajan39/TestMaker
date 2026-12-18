@@ -117,6 +117,17 @@ describe('PDF protection', () => {
     expect(row).toMatchObject({ testId: id, schoolId: TEST_SCHOOL_ID, variant: 'B' })
   })
 
+  it('a failed render leaves no edition behind', async () => {
+    await protectOn()
+    const id = await seedTest()
+    render.mockRejectedValueOnce(new Error('font missing'))
+
+    const response = await printPdf(req(`/api/tests/${id}/pdf?variant=A`), params({ id }))
+    expect(response.status).toBe(500)
+    expect(lastRendered().protection!.editionId).toMatch(EDITION_ID_PATTERN)
+    expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+
   it('a test the scope cannot see issues no edition', async () => {
     await protectOn()
     const response = await printPdf(req('/api/tests/neexistuje/pdf'), params({ id: 'neexistuje' }))

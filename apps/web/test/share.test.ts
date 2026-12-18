@@ -108,6 +108,18 @@ describe('print link token', () => {
     expect(publicOrigin(request, {})).toBe('https://testmaker.vercel.app')
     expect(publicOrigin(req('/x'), {})).toBe('http://localhost')
   })
+
+  it('on Vercel ignores a forged host and links to the domain Vercel reports', () => {
+    const forged = req('/api/tests/x/share', {
+      headers: { 'x-forwarded-host': 'utocnik.example', 'x-forwarded-proto': 'https', host: 'utocnik.example' },
+    })
+    const vercel = { VERCEL: '1', VERCEL_URL: 'testmaker-abc123.vercel.app', VERCEL_PROJECT_PRODUCTION_URL: 'testmaker.vercel.app' }
+    expect(publicOrigin(forged, { ...vercel, VERCEL_ENV: 'production' })).toBe('https://testmaker.vercel.app')
+    expect(publicOrigin(forged, { ...vercel, VERCEL_ENV: 'preview' })).toBe('https://testmaker-abc123.vercel.app')
+    expect(publicOrigin(forged, { ...vercel, VERCEL_ENV: 'production', APP_URL: 'https://testy.skola.cz' })).toBe(
+      'https://testy.skola.cz',
+    )
+  })
 })
 
 describe('issuing a print link', () => {

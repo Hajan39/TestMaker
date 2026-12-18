@@ -51,7 +51,8 @@
   },
   "templatePreview": {
     "loading": "Připravuji náhled šablony…",
-    "title": "Náhled šablony"
+    "title": "Náhled šablony",
+    "failed": "Náhled se nepodařilo zobrazit. Šablona funguje i tak — vzhled uvidíš ve staženém PDF."
   },
   "filters": {
     "search": "Hledat",
@@ -114,7 +115,11 @@
     "preparingWord": "Připravuji Word…",
     "menu": "Stáhnout",
     "saveFirst": "Neuložené změny se před stažením uloží — stáhne se uložená podoba.",
-    "savedAndPrinting": "Změny jsou uložené, připravuji soubor."
+    "savedAndPrinting": "Změny jsou uložené, připravuji soubor.",
+    "filePdf": "PDF",
+    "fileWord": "Word",
+    "protectionOn": "Ochrana PDF je zapnutá",
+    "wordUnprotected": "Bez ochrany PDF — vytištěný Word nebude chráněný."
   },
   "variant": {
     "menu": "Verze testu",

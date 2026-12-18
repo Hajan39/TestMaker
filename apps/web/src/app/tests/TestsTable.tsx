@@ -11,7 +11,7 @@ import { testPath } from './paths'
 import { TestActions, TestBadges, TestCard, type TestRowData } from './TestRow'
 
 /** Columns of the list; a worksheet has items instead of questions and points. */
-function columnsFor(kind: TestKind): ColumnDef<TestRowData>[] {
+function columnsFor(kind: TestKind, pdfProtection: boolean): ColumnDef<TestRowData>[] {
   const counts: ColumnDef<TestRowData>[] =
     kind === 'pracovni_list'
       ? [{ accessorKey: 'itemCount', header: () => t('tests:table.items'), meta: { numeric: true } }]
@@ -58,7 +58,7 @@ function columnsFor(kind: TestKind): ColumnDef<TestRowData>[] {
     {
       id: 'actions',
       header: () => t('tests:table.actions'),
-      cell: ({ row }) => <TestActions row={row.original} />,
+      cell: ({ row }) => <TestActions row={row.original} pdfProtection={pdfProtection} />,
       enableSorting: false,
       meta: { className: 'pr-0 text-right' },
     },
@@ -72,15 +72,24 @@ function columnsFor(kind: TestKind): ColumnDef<TestRowData>[] {
  * duplicated links and buttons for everything that walks the page, from
  * screen readers to tests.
  */
-export function TestsTable({ kind, rows }: { kind: TestKind; rows: TestRowData[] }) {
+export function TestsTable({
+  kind,
+  rows,
+  pdfProtection = false,
+}: {
+  kind: TestKind
+  rows: TestRowData[]
+  /** The school protects test PDFs — the download items say so. */
+  pdfProtection?: boolean
+}) {
   const phone = useMatchesMedia('(max-width: 639.98px)')
-  const columns = useMemo(() => columnsFor(kind), [kind])
+  const columns = useMemo(() => columnsFor(kind, pdfProtection), [kind, pdfProtection])
 
   if (phone) {
     return (
       <ul className="mt-3 space-y-2">
         {rows.map((row) => (
-          <TestCard key={row.id} row={row} />
+          <TestCard key={row.id} row={row} pdfProtection={pdfProtection} />
         ))}
       </ul>
     )

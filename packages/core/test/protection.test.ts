@@ -93,7 +93,11 @@ describe('edition id', () => {
   it('is opaque, readable and different every time', () => {
     const ids = new Set(Array.from({ length: 2000 }, () => newEditionId()))
     expect(ids.size).toBe(2000)
-    for (const id of ids) expect(id).toMatch(EDITION_ID_PATTERN)
+    for (const id of ids) {
+      expect(id).toMatch(EDITION_ID_PATTERN)
+      // Nothing a camera or OCR could mistake for another character.
+      expect(id.slice(3)).not.toMatch(/[01OQIL]/)
+    }
   })
 
   it('draws the same pattern for one edition and another for the next', () => {

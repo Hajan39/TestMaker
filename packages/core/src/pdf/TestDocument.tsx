@@ -14,7 +14,7 @@ import { TableBlock, TextBlock } from './WorksheetBlocks'
 import { pagePadding, questionLabel } from './styles'
 import { sanitizeText } from './text'
 import { qrModules } from './protection'
-import { ProtectionLayer } from './ProtectionLayer'
+import { ProtectionLayer, QrMark } from './ProtectionLayer'
 
 const LIGHT = '0.6pt solid #999'
 
@@ -47,9 +47,11 @@ export function TestDocument({
   const firstContent = ordered.findIndex((item) => item.kind !== 'page_break')
   const heading = { title: test.title, description: test.description }
   // Drawn once per document and repeated on every page by `fixed`.
-  const protectionLayer = protection ? (
-    <ProtectionLayer protection={protection} title={test.title} qr={qrModules(protection.verifyUrl)} config={config} />
-  ) : null
+  // The background layers go under everything; the QR over the margin
+  // decorations, so nothing crosses the code.
+  const protectionLayer = protection ? <ProtectionLayer protection={protection} title={test.title} /> : null
+  const qr = protection ? qrModules(protection.verifyUrl) : null
+  const qrMark = qr ? <QrMark modules={qr} config={config} /> : null
 
   return (
     <Document
@@ -175,6 +177,7 @@ export function TestDocument({
         })}
 
         {config.footer ? <Footer title={title} editionId={protection?.editionId} /> : null}
+        {qrMark}
       </Page>
 
       {withKey ? (
@@ -187,6 +190,7 @@ export function TestDocument({
           totalPoints={total}
           gradeScale={gradeScale}
           protectionLayer={protectionLayer}
+          qrMark={qrMark}
         />
       ) : null}
     </Document>
@@ -434,6 +438,7 @@ function KeyPage({
   totalPoints,
   gradeScale,
   protectionLayer,
+  qrMark,
 }: {
   test: RenderableTest['test']
   config: TemplateConfig
@@ -445,6 +450,7 @@ function KeyPage({
   gradeScale: RenderableTest['gradeScale']
   /** The key leaks the answers — the most valuable page to trace, so it is protected too. */
   protectionLayer: ReactNode
+  qrMark: ReactNode
 }) {
   let index = -1
   return (
@@ -527,6 +533,7 @@ function KeyPage({
           </View>
         )
       })}
+      {qrMark}
     </Page>
   )
 }

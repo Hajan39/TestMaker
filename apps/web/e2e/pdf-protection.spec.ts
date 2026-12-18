@@ -45,6 +45,57 @@ test('the switch is off by default, explains itself and is saved', async ({ page
   await expect(restored.getByRole('checkbox', { name: LABEL })).toHaveAttribute('aria-checked', 'false')
 })
 
+test('with protection on, the download menus say so and warn that Word is unprotected', async ({ page }) => {
+  const title = `Ochrana ve Wordu ${Date.now()}`
+  const created = await page.request.post('/api/tests', {
+    data: {
+      title,
+      description: null,
+      graded: true,
+      templateId: 'builtin-klasicka',
+      header: { school: '', subject: '', className: '', teacher: '', date: '', note: '' },
+      variants: 1,
+      showKey: true,
+      items: [],
+    },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+
+  try {
+    await setProtection(page, true)
+
+    // The editor's menu.
+    await page.goto(`/tests/${id}`)
+    await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
+    await expect(page.getByTestId('print-protection-on')).toHaveText('Ochrana PDF je zapnutá')
+    const word = page.getByRole('menuitem', { name: /ve Wordu/ })
+    await expect(word.getByTestId('print-word-unprotected')).toHaveText(/vytištěný Word nebude chráněný/)
+    // Only the Word item carries the warning, and it stays clickable.
+    await expect(page.getByTestId('print-word-unprotected')).toHaveCount(1)
+    await expect(word).not.toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Escape')
+
+    // The same menu in the test list.
+    await page.goto(`/tests?q=${encodeURIComponent(title)}`)
+    await page.getByRole('button', { name: `Akce u testu ${title}` }).click()
+    await expect(page.getByTestId('print-protection-on')).toHaveText('Ochrana PDF je zapnutá')
+    await expect(page.getByTestId('print-word-unprotected')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    // Off again: plain items, no label, no warning.
+    await setProtection(page, false)
+    await page.goto(`/tests/${id}`)
+    await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: /ve Wordu/ })).toHaveText(/^Stáhnout zadání ve WorduWord$/)
+    await expect(page.getByTestId('print-protection-on')).toHaveCount(0)
+    await expect(page.getByTestId('print-word-unprotected')).toHaveCount(0)
+  } finally {
+    await setProtection(page, false)
+    await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)
+  }
+})
+
 test('the notice page behind the QR asks AI assistants not to answer and reveals nothing', async ({ page }) => {
   const response = await page.goto('/vydani/TM-2222-2222')
   expect(response?.ok()).toBe(true)
