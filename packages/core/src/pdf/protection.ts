@@ -21,14 +21,17 @@ export interface PdfProtection {
   verifyUrl: string | null
 }
 
-/** No 0/O, 1/I/L — an id read off a photo must not be ambiguous. */
-const EDITION_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+/**
+ * No 0/O/Q, 1/I/L — an id read off a photo must not be ambiguous. Q went last:
+ * OCR on a photographed footer read it as 0.
+ */
+const EDITION_ALPHABET = '23456789ABCDEFGHJKMNPRSTUVWXYZ'
 
-/** Shape of an edition id; also guards the public notice route. */
+/** Shape of an edition id (Q still accepted: ids issued before it was dropped); also guards the public notice route. */
 export const EDITION_ID_PATTERN = /^TM-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/
 
 /**
- * A new random edition id: 8 characters of a 31-letter alphabet (~40 bits).
+ * A new random edition id: 8 characters of a 30-letter alphabet (~39 bits).
  * The caller stores it under a unique key and draws again on a clash.
  */
 export function newEditionId(random: (bytes: Uint8Array) => Uint8Array = (bytes) => crypto.getRandomValues(bytes)): string {

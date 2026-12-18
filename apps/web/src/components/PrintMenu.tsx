@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useState } from 'react'
-import { ChevronDown, Download, Loader2 } from 'lucide-react'
+import { ChevronDown, Download, Loader2, ShieldCheck } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -33,13 +33,17 @@ import { ShareLinkDialog, requestShareLink } from '@/components/ShareLinkDialog'
  * again.
  *
  * There is no separate "print" action: the file is downloaded and printed from
- * wherever the teacher opens it.
+ * wherever the teacher opens it. Each item names its file type, and with the
+ * school's PDF protection on the menu says so — and warns at the Word item
+ * that a Word file (meant for further editing) carries no protection.
  */
 
 /** One menu item: what happens, what it is called and what to show while waiting. */
 export interface PrintAction {
   key: string
   label: string
+  /** What comes out — shown next to the label so the teacher knows before clicking. */
+  file: 'pdf' | 'word'
   busyLabel: string
   run: () => Promise<void>
 }
@@ -64,12 +68,14 @@ export function printGroups(testId: string, variants: number): { variant: 'A' | 
         {
           key: `pdf-zadani-${variant}`,
           label: t('tests:print.downloadStudents', { suffix }),
+          file: 'pdf',
           busyLabel: t('tests:print.preparingPdf'),
           run: () => downloadPdf(pdfHref(testId, variant, false)),
         },
         {
           key: `pdf-vyplnena-${variant}`,
           label: t('tests:print.downloadFilled', { suffix }),
+          file: 'pdf',
           busyLabel: t('tests:print.preparingPdf'),
           run: () => downloadPdf(pdfHref(testId, variant, true)),
         },
@@ -77,6 +83,7 @@ export function printGroups(testId: string, variants: number): { variant: 'A' | 
           // Word is for editing the assignment further, so only the pupil version has it.
           key: `word-zadani-${variant}`,
           label: t('tests:print.downloadWord', { suffix }),
+          file: 'word',
           busyLabel: t('tests:print.preparingWord'),
           run: () => downloadPdf(`/api/tests/${testId}/docx?variant=${variant}`, 'test.docx'),
         },
@@ -94,22 +101,41 @@ export function PrintMenuItems({
   testId,
   variants,
   disabled = false,
+  pdfProtection = false,
   onRun,
 }: {
   testId: string
   variants: number
   disabled?: boolean
+  /** The school protects test PDFs (`schools.pdfProtection`). */
+  pdfProtection?: boolean
   onRun: (action: PrintAction) => void
 }) {
   const groups = printGroups(testId, variants)
   return (
     <>
+      {pdfProtection ? (
+        <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-fg-soft" data-testid="print-protection-on">
+          <ShieldCheck aria-hidden="true" className="size-3.5 text-brand" />
+          {t('tests:print.protectionOn')}
+        </DropdownMenuLabel>
+      ) : null}
       {groups.map((group, index) => (
         <Fragment key={group.variant}>
           {index > 0 ? <DropdownMenuSeparator /> : null}
           {group.actions.map((action) => (
-            <DropdownMenuItem key={action.key} disabled={disabled} onSelect={() => onRun(action)}>
-              {action.label}
+            <DropdownMenuItem key={action.key} disabled={disabled} className="items-start" onSelect={() => onRun(action)}>
+              <span className="min-w-0 flex-1">
+                {action.label}
+                {action.file === 'word' && pdfProtection ? (
+                  <span className="block text-xs text-fg-muted" data-testid="print-word-unprotected">
+                    {t('tests:print.wordUnprotected')}
+                  </span>
+                ) : null}
+              </span>
+              <span className="ml-3 shrink-0 pt-px text-xs text-fg-muted">
+                {action.file === 'word' ? t('tests:print.fileWord') : t('tests:print.filePdf')}
+              </span>
             </DropdownMenuItem>
           ))}
         </Fragment>
@@ -131,6 +157,7 @@ export function PrintMenu({
   unsaved = false,
   ensureSaved,
   share,
+  pdfProtection = false,
 }: {
   /** `null` for a test that was never saved. */
   testId: string | null
@@ -144,6 +171,8 @@ export function PrintMenu({
    * is false without `AUTH_SECRET`; `mail` says whether e-mail is configured.
    */
   share?: { available: boolean; mail: boolean }
+  /** The school protects test PDFs — shown in the menu, with a warning at Word. */
+  pdfProtection?: boolean
 }) {
   // Rendering the PDF takes seconds; without this the click seemed to do nothing.
   const [work, setWork] = useState<string | null>(null)
@@ -202,13 +231,18 @@ export function PrintMenu({
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className={unsaved ? 'max-w-xs' : undefined}>
+        <DropdownMenuContent align="end" className={unsaved || pdfProtection ? 'max-w-xs' : undefined}>
           {unsaved ? (
             <DropdownMenuLabel className="text-xs font-normal text-fg-soft" data-testid="print-save-first">
               {t('tests:print.saveFirst')}
             </DropdownMenuLabel>
           ) : null}
-          <PrintMenuItems testId={testId ?? ''} variants={variants} onRun={(action) => void run(action)} />
+          <PrintMenuItems
+            testId={testId ?? ''}
+            variants={variants}
+            pdfProtection={pdfProtection}
+            onRun={(action) => void run(action)}
+          />
           {share ? (
             <>
               <DropdownMenuSeparator />

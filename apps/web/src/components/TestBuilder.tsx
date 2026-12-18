@@ -71,6 +71,7 @@ export function TestBuilder({
   dropped = 0,
   mine = true,
   share,
+  pdfProtection = false,
 }: {
   topics: PickerTopic[]
   templates: Template[]
@@ -100,6 +101,8 @@ export function TestBuilder({
   mine?: boolean
   /** Print link settings from the server (`shareSecret()`, `isMailConfigured()`); offered only to the author. */
   share?: { available: boolean; mail: boolean }
+  /** The school protects test PDFs — the download menu says so. */
+  pdfProtection?: boolean
 }) {
   const router = useRouter()
   // A colleague's test shared for editing (`skola_uprava`) is edited like one's
@@ -790,12 +793,14 @@ export function TestBuilder({
     // Bottom room on a phone so the fixed Save/Print bar never covers the end of the page.
     <div className="space-y-4 pb-14 sm:pb-0">
       <div>
-        <h1 className="ui-page-title flex items-center gap-2">
+        {/* On a phone the heading only repeats the title field under it — it
+            stays for screen readers, the paper gets the room. */}
+        <h1 className="ui-page-title flex items-center gap-2 max-sm:sr-only">
           <KindMark kind={kind} />
           {worksheet ? t('worksheets:builder.editTitle') : test ? t('tests:builder.editTitle') : t('tests:builder.newTitle')}
         </h1>
         {gradeLabel || backTopic ? (
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted sm:mt-1">
             {gradeLabel}
             {gradeLabel && backTopic ? ' · ' : null}
             {backTopic ? (
@@ -837,7 +842,8 @@ export function TestBuilder({
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Tighter on a phone so the three tools fit one row instead of two. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:gap-1 max-sm:[&_button]:px-2 max-sm:[&_button]:text-[13px]">
           {/* A test version is made from the saved state — without a saved test
               (new test, preview role) the button has nothing to do. */}
           {savedId && role !== 'nahled' && !worksheet && !readOnly ? (
@@ -895,6 +901,7 @@ export function TestBuilder({
             unsaved={!readOnly && (dirty || !savedId)}
             ensureSaved={savedForPrint}
             share={mine ? share : undefined}
+            pdfProtection={pdfProtection}
           />
         </div>
       </div>

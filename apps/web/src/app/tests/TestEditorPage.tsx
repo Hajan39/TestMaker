@@ -7,6 +7,7 @@ import { loadPickerTopics } from '@/lib/questionPicker'
 import { loadTemplates, loadTest, loadTestItems } from '@/lib/tests'
 import { TestBuilder } from '@/components/TestBuilder'
 import { inSchool, pageAccount } from '@/lib/user'
+import { schoolProtectsPdf } from '@/lib/editions'
 import { aiStatus } from '@/lib/ai'
 import { isMailConfigured } from '@/lib/mail'
 import { shareSecret } from '@/lib/share'
@@ -79,6 +80,7 @@ export async function TestEditorPage({
         dropped={worksheet && dropped > 0 ? dropped : 0}
         mine={test.ownerId === account.userId}
         share={{ available: shareSecret() !== null, mail: isMailConfigured() }}
+        pdfProtection={await schoolProtectsPdf(account)}
       />
     </PageShell>
   )

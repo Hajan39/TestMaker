@@ -6,6 +6,7 @@ import { Button, Card, EmptyState, PageShell } from '@testmaker/ui'
 import { db, grades, questions, subjects, templates, testItems, tests, topics } from '@/db'
 import { loadTestGradeOptions, testConditions } from '@/lib/tests'
 import { inSchool, pageAccount } from '@/lib/user'
+import { schoolProtectsPdf } from '@/lib/editions'
 import { TestsTable } from './TestsTable'
 import { TestsFilters } from './TestsFilters'
 import { overviewPath } from './paths'
@@ -195,7 +196,7 @@ export async function TestsOverview({ kind, params }: { kind: TestKind; params: 
                 />
               </div>
             ) : (
-              <TestsTable kind={kind} rows={rows} />
+              <TestsTable kind={kind} rows={rows} pdfProtection={await schoolProtectsPdf(account)} />
             )}
 
             {total > rows.length ? (

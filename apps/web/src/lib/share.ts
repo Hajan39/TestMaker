@@ -132,13 +132,21 @@ export async function issueShareLink(
 }
 
 /**
- * Address the link starts with. `APP_URL` wins when set (a custom domain in
- * front of Vercel); otherwise the address the request came to — behind
- * Vercel's proxy that is `x-forwarded-host`/`x-forwarded-proto`, not the
- * internal URL the function sees.
+ * Address print links and the QR on protected PDFs start with. Never taken
+ * from a header when the platform says where the app lives — a forged
+ * `Host`/`x-forwarded-host` must not end up in a QR printed on paper:
+ *
+ * 1. `APP_URL` (a custom domain) wins when set.
+ * 2. On Vercel, the domain Vercel itself reports: the production domain in
+ *    production, the deployment's own address in a preview.
+ * 3. Elsewhere (local development, another host) the address the request
+ *    came to — behind a proxy `x-forwarded-host`/`x-forwarded-proto`. Such a
+ *    host should set `APP_URL`.
  */
 export function publicOrigin(request: Request, env: Record<string, string | undefined> = process.env): string {
   if (env.APP_URL) return env.APP_URL.replace(/\/+$/, '')
+  const vercelHost = env.VERCEL_ENV === 'production' ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL
+  if (env.VERCEL && vercelHost) return `https://${vercelHost}`
   const host = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
   if (host) {
     const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https'

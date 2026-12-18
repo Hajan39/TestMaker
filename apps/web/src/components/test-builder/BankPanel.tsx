@@ -100,8 +100,9 @@ export function BankPanel({
         {t('tests:bank.intro')}
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <div className="w-36">
+      {/* Two per row on a phone; stacked full-width they filled the first screen. */}
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="min-w-0 sm:w-36">
           <Label htmlFor="bank-subject-filter">{t('tests:bank.subject')}</Label>
           <Select
             value={filters.subject || 'vse'}
@@ -120,7 +121,7 @@ export function BankPanel({
             </SelectContent>
           </Select>
         </div>
-        <div className="w-48">
+        <div className="min-w-0 sm:w-48">
           <Label htmlFor="bank-grade-filter">{t('tests:bank.grade')}</Label>
           <Select
             value={filters.grade || 'vse'}
@@ -139,7 +140,7 @@ export function BankPanel({
             </SelectContent>
           </Select>
         </div>
-        <div className="w-40">
+        <div className="min-w-0 sm:w-40">
           <Label htmlFor="bank-type-filter">{t('tests:bank.type')}</Label>
           <Select
             value={filters.type || 'vse'}
@@ -158,7 +159,7 @@ export function BankPanel({
             </SelectContent>
           </Select>
         </div>
-        <div className="w-40">
+        <div className="min-w-0 sm:w-40">
           <Label htmlFor="bank-search-filter">{t('tests:filters.search')}</Label>
           <Input
             id="bank-search-filter"

@@ -61,11 +61,13 @@ test.describe('downloading the assignment and the key', () => {
 
     await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
     // Download only: two PDFs and the Word file, no separate print items.
+    // Each item names its file type; no protection warning while the school has it off.
     await expect(page.getByRole('menuitem', { name: /^Stáhnout/ })).toHaveText([
-      'Stáhnout zadání pro žáky',
-      'Stáhnout vyplněnou pro mě',
-      'Stáhnout zadání ve Wordu',
+      /^Stáhnout zadání pro žákyPDF$/,
+      /^Stáhnout vyplněnou pro měPDF$/,
+      /^Stáhnout zadání ve WorduWord$/,
     ])
+    await expect(page.getByTestId('print-word-unprotected')).toHaveCount(0)
     await expect(page.getByRole('menuitem', { name: /Vytisknout/ })).toHaveCount(0)
     const assignment = await fileNameAfterClick(page, testId, 'Stáhnout zadání pro žáky')
     expect(assignment).toBe(`${TITLE} A.pdf`)

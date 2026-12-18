@@ -12,6 +12,16 @@ export function editionPath(editionId: string): string {
   return `/vydani/${editionId}`
 }
 
+/** Whether the scope's school protects test PDFs — the download menu says so. */
+export async function schoolProtectsPdf(scope: Scope): Promise<boolean> {
+  const [school] = await db
+    .select({ on: schools.pdfProtection })
+    .from(schools)
+    .where(eq(schools.id, scope.schoolId))
+    .limit(1)
+  return school?.on ?? false
+}
+
 /**
  * Issues a new PDF edition when the school has protection turned on: stores
  * the bare minimum to trace a leaked copy (id, test, school, variant, time —
@@ -54,9 +64,18 @@ export async function renderTestPdf(
 ): Promise<{ buffer: Buffer; title: string } | null> {
   const renderable = await loadRenderableTest(scope, testId, options)
   if (!renderable) return null
+  // The id is stored before rendering because it is printed in the PDF; the
+  // primary key is what keeps it unique under concurrent prints. When the
+  // render fails no PDF exists, so its record goes too — a record must always
+  // stand for a file someone actually received.
   const protection = await issueEdition(scope, { testId, variant: options.variant, origin: options.origin })
-  const buffer = await renderTestToBuffer(protection ? { ...renderable, protection } : renderable)
-  return { buffer, title: renderable.test.title }
+  try {
+    const buffer = await renderTestToBuffer(protection ? { ...renderable, protection } : renderable)
+    return { buffer, title: renderable.test.title }
+  } catch (cause) {
+    if (protection) await db.delete(pdfEditions).where(eq(pdfEditions.id, protection.editionId))
+    throw cause
+  }
 }
 
 /**
