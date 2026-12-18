@@ -3,7 +3,7 @@ import type { ExtractedMaterial } from '../schema/material'
 import { extractDocx } from './docx'
 import { extractHtml } from './html'
 import { extractOdf } from './odf'
-import { extractPdf } from './pdf'
+import { extractPdf, renderPdfFirstPage } from './pdf'
 import { fileExtension, IMAGE_EXTENSIONS, parsePath, skipReason } from './paths'
 import { normalizeText, UnsupportedFileError, type ExtractionResult } from './types'
 
@@ -11,7 +11,7 @@ export * from './paths'
 export * from './similarity'
 export * from './grouping'
 export * from './types'
-export { extractDocx, extractHtml, extractOdf, extractPdf }
+export { extractDocx, extractHtml, extractOdf, extractPdf, renderPdfFirstPage }
 
 const MIME_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',

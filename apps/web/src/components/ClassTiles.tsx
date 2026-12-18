@@ -17,12 +17,14 @@ export function ClassTiles({ tree }: { tree: SubjectNode[] }) {
     <div className="space-y-5">
       {tree.map((subject, subjectIndex) => (
         <section key={subject.id}>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="ui-label flex items-center gap-2">
+          {/* The tools stay on the subject's line; a long name wraps instead of
+              pushing them onto a row of their own on a phone. */}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="ui-label flex min-w-0 items-center gap-2">
               <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${subjectTone(subjectIndex).dot}`} />
-              {subject.name}
+              <span className="min-w-0 break-words">{subject.name}</span>
             </h2>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <RenameLibraryItem kind="subject" id={subject.id} name={subject.name} iconOnly />
               <NewLibraryItem kind="grade" parentId={subject.id} iconOnly variant="ghost" />
               <DeleteFromLibrary kind="subject" id={subject.id} iconOnly />
