@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToBuffer } from '@react-pdf/renderer'
 import type { RenderableTest } from '../schema/test'
 import { FONT_FILES, registerFonts } from './fonts'
-import { TestDocument } from './TestDocument'
+import { CopiesDocument, TestDocument } from './TestDocument'
 
 /** Directory with the TTF files shipped with the package. */
 export const FONT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../assets/fonts')
@@ -28,4 +28,10 @@ export function registerServerFonts(fontDir = FONT_DIR): void {
 export async function renderTestToBuffer(renderable: RenderableTest): Promise<Buffer> {
   registerServerFonts()
   return renderToBuffer(createElement(TestDocument, renderable) as never)
+}
+
+/** Renders unique copies of a test into one PDF — each copy with its own edition. */
+export async function renderCopiesToBuffer(copies: RenderableTest[]): Promise<Buffer> {
+  registerServerFonts()
+  return renderToBuffer(createElement(CopiesDocument, { copies }) as never)
 }

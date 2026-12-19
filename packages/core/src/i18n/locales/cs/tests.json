@@ -37,7 +37,10 @@
   },
   "pdfFile": {
     "keySuffix": " + klíč",
-    "filledSuffix": " vyplněná"
+    "filledSuffix": " vyplněná",
+    "copiesSuffix_one": "– 1 unikátní kopie",
+    "copiesSuffix_few": "– {{count}} unikátní kopie",
+    "copiesSuffix_other": "– {{count}} unikátních kopií"
   },
   "table": {
     "name": "Název",
@@ -396,7 +399,25 @@
         "tablet": "tablet",
         "pocitac": "počítač",
         "neznamy": "nerozpoznáno"
-      }
+      },
+      "copy": "kopie {{number}} z {{total}}"
     }
+  },
+  "copies": {
+    "menuItem": "Unikátní kopie pro žáky…",
+    "title": "Unikátní kopie pro žáky",
+    "description": "Jeden soubor, ve kterém má každý papír vlastní číslo vydání a vlastní QR kód. Vytisknete ho najednou jako obvykle.",
+    "count": "Počet kopií",
+    "countHint": "1 až {{max}} — obvykle tolik, kolik je žáků ve třídě.",
+    "variants": "Varianty",
+    "variantA": "Všechny varianta A",
+    "variantB": "Všechny varianta B",
+    "alternate": "Střídat A a B (sousedé mají jinou variantu)",
+    "warning": "Když kopie rozdáte podle seznamu žáků, bude číslo kopie ukazovat na konkrétního žáka. Aplikace žádný seznam neukládá — je to na vás. Na veřejné stránce QR kódu se žák nic o sobě ani o testu nedozví.",
+    "download": "Stáhnout kopie",
+    "preparing": "Připravuji kopie…",
+    "countRange": "Počet kopií musí být 1 až {{max}}.",
+    "protectionOff": "Unikátní kopie potřebují zapnutou ochranu PDF ve škole. Zapne ji správce školy ve Správě.",
+    "tooBig": "Tolik kopií by bylo v jednom souboru příliš velké. Stáhněte je po menších dávkách, nejvýš po {{count}}."
   }
 }

@@ -275,6 +275,34 @@ describe('flood protection', () => {
   })
 })
 
+describe('flood protection in the database', () => {
+  it('an edition stops taking events at its total cap, whatever the in-memory counters say', async () => {
+    const edition = await seedEdition(await seedTest())
+    await db.insert(pdfEditionEvents).values(
+      Array.from({ length: ACCESS_SETTINGS.maxEventsPerEdition }, () => ({
+        id: newId(),
+        editionId: edition,
+        schoolId: TEST_SCHOOL_ID,
+        eventType: 'repeat_visit' as const,
+        source: 'browser' as const,
+        agent: 'mobil',
+      })),
+    )
+    const response = await confirmRequest(edition)
+    expect(response.status).toBe(429)
+    expect(await events()).toHaveLength(ACCESS_SETTINGS.maxEventsPerEdition)
+  })
+
+  it('a limited address does not reach the database at all', async () => {
+    const edition = await seedEdition(await seedTest())
+    for (let n = 0; n < ACCESS_SETTINGS.perAddressPerMinute; n += 1) await confirmRequest(edition)
+    await db.delete(pdfEditionEvents)
+    // Would be a fresh event if it got through.
+    expect((await confirmRequest(edition, { ua: DESKTOP })).status).toBe(429)
+    expect(await events()).toEqual([])
+  })
+})
+
 describe('retention', () => {
   it('drops events past retention and clears day-old dedup keys', async () => {
     const edition = await seedEdition(await seedTest())
@@ -302,6 +330,28 @@ describe('who sees the history', () => {
     expect((await loadTestEditions(colleague, shared))!.editions).toHaveLength(1)
     expect((await loadTestEditions(author, own))!.editions).toHaveLength(1)
     expect(await loadTestEditions(colleague, own)).toBeNull()
+  })
+
+  it('unique copies are listed together, newest export first, from copy 1 up', async () => {
+    const testId = await seedTest()
+    const plain = await seedEdition(testId)
+    await db.update(pdfEditions).set({ createdAt: '2026-12-01T08:00:00.000Z' }).where(eq(pdfEditions.id, plain))
+    const copies: string[] = []
+    for (const number of [1, 2, 3]) {
+      const id = await seedEdition(testId)
+      await db
+        .update(pdfEditions)
+        .set({ batchId: 'davka', copyNumber: number, copyTotal: 3, createdAt: `2026-12-02T08:00:00.00${number}Z` })
+        .where(eq(pdfEditions.id, id))
+      copies.push(id)
+    }
+    const history = (await loadTestEditions(author, testId))!
+    expect(history.editions.map((edition) => [edition.id, edition.copyNumber, edition.copyTotal])).toEqual([
+      [copies[0], 1, 3],
+      [copies[1], 2, 3],
+      [copies[2], 3, 3],
+      [plain, null, null],
+    ])
   })
 
   it('another school sees neither the test nor its editions', async () => {

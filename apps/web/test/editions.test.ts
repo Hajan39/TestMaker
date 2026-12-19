@@ -2,7 +2,9 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RenderableTest } from '@testmaker/core/schema'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
+import { MAX_UNIQUE_COPIES } from '@testmaker/core/pdf/protection'
 import { db, pdfEditions, schools, tests } from '@/db'
+import { MAX_COPIES_BYTES } from '@/lib/editions'
 import { newId } from '@/lib/ids'
 import { loadEditionNotice } from '@/lib/editions'
 import { signShareToken } from '@/lib/share'
@@ -25,7 +27,10 @@ vi.mock('next/headers', () => ({
 }))
 
 const render = vi.hoisted(() => vi.fn<(renderable: RenderableTest) => Promise<Buffer>>(async () => Buffer.from('%PDF-1.4 fake')))
-vi.mock('@testmaker/core/pdf/node', () => ({ renderTestToBuffer: render }))
+const renderCopies = vi.hoisted(() =>
+  vi.fn<(copies: RenderableTest[]) => Promise<Buffer>>(async () => Buffer.from('%PDF-1.4 copies')),
+)
+vi.mock('@testmaker/core/pdf/node', () => ({ renderTestToBuffer: render, renderCopiesToBuffer: renderCopies }))
 
 const { GET: printPdf } = await import('@/app/api/tests/[id]/pdf/route')
 const { GET: publicPdf } = await import('@/app/api/tisk/[token]/route')
@@ -52,6 +57,7 @@ beforeEach(async () => {
 afterEach(() => {
   cookie = undefined
   render.mockClear()
+  renderCopies.mockClear()
   vi.unstubAllEnvs()
 })
 
@@ -133,6 +139,80 @@ describe('PDF protection', () => {
     const response = await printPdf(req('/api/tests/neexistuje/pdf'), params({ id: 'neexistuje' }))
     expect(response.status).toBe(404)
     expect(render).not.toHaveBeenCalled()
+    expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+})
+
+describe('unique copies', () => {
+  const copiesReq = (id: string, query: string) => printPdf(req(`/api/tests/${id}/pdf?${query}`), params({ id }))
+  const lastCopies = () => renderCopies.mock.calls.at(-1)![0]
+
+  it('one file of N copies, each its own edition with a copy number, the variants alternating', async () => {
+    await protectOn()
+    const id = await seedTest()
+    const response = await copiesReq(id, 'kopie=5&varianty=stridat')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-disposition')).toContain(encodeURIComponent('5 unikátních kopií'))
+
+    const copies = lastCopies()
+    expect(copies).toHaveLength(5)
+    expect(copies.map((copy) => copy.variant)).toEqual(['A', 'B', 'A', 'B', 'A'])
+    expect(copies.map((copy) => copy.protection!.copy)).toEqual([1, 2, 3, 4, 5].map((number) => ({ number, total: 5 })))
+    // Only the pupil version: no key, nothing filled in.
+    expect(copies.every((copy) => !copy.withKey && !copy.filled)).toBe(true)
+    const ids = copies.map((copy) => copy.protection!.editionId)
+    expect(new Set(ids).size).toBe(5)
+
+    const rows = await db.select().from(pdfEditions)
+    expect(rows).toHaveLength(5)
+    expect(new Set(rows.map((row) => row.batchId)).size).toBe(1)
+    expect(rows.map((row) => [row.id, row.copyNumber, row.copyTotal, row.variant]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual(
+      ids.map((editionId, index) => [editionId, index + 1, 5, index % 2 ? 'B' : 'A']),
+    )
+  })
+
+  it('all copies in one chosen variant', async () => {
+    await protectOn()
+    const id = await seedTest()
+    await copiesReq(id, 'kopie=3&varianty=B')
+    expect(lastCopies().map((copy) => copy.variant)).toEqual(['B', 'B', 'B'])
+  })
+
+  it('without the school’s protection there are no unique copies — and no editions', async () => {
+    const id = await seedTest()
+    const response = await copiesReq(id, 'kopie=3')
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/zapnutou ochranu PDF/)
+    expect(renderCopies).not.toHaveBeenCalled()
+    expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+
+  it.each(['0', String(MAX_UNIQUE_COPIES + 1), 'nesmysl', '2.5'])('kopie=%s is refused', async (count) => {
+    await protectOn()
+    const id = await seedTest()
+    const response = await copiesReq(id, `kopie=${count}`)
+    expect(response.status).toBe(400)
+    expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+
+  it('a failed render or a file too big leaves no edition of the batch behind', async () => {
+    await protectOn()
+    const id = await seedTest()
+    renderCopies.mockRejectedValueOnce(new Error('font missing'))
+    expect((await copiesReq(id, 'kopie=4')).status).toBe(500)
+    expect(await db.select().from(pdfEditions)).toEqual([])
+
+    renderCopies.mockResolvedValueOnce(Buffer.alloc(MAX_COPIES_BYTES * 2))
+    const tooBig = await copiesReq(id, 'kopie=30')
+    expect(tooBig.status).toBe(413)
+    expect((await tooBig.json()).error).toMatch(/nejvýš po 15/)
+    expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+
+  it('a test the scope cannot see makes no copies', async () => {
+    await protectOn()
+    const response = await copiesReq('neexistuje', 'kopie=3')
+    expect(response.status).toBe(404)
     expect(await db.select().from(pdfEditions)).toEqual([])
   })
 })

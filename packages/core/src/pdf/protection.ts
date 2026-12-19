@@ -1,4 +1,5 @@
 import QRCode from 'qrcode'
+import { t } from '../i18n'
 import { PAGE_HEIGHT, PAGE_WIDTH } from './layout'
 import { hashSeed, seededRandom } from './shuffle'
 
@@ -19,6 +20,31 @@ export interface PdfProtection {
   schoolName: string
   /** Public notice page the QR leads to; `null` prints no QR. */
   verifyUrl: string | null
+  /** One of several unique copies printed at once: its number and how many there are. */
+  copy?: { number: number; total: number }
+}
+
+/** What the paper prints as its mark: the edition id, and the copy number for a unique copy. */
+export function editionMark(protection: PdfProtection): string {
+  return protection.copy
+    ? `${protection.editionId}  ·  ${t('pdf:protection.copy', { number: protection.copy.number, total: protection.copy.total })}`
+    : protection.editionId
+}
+
+/**
+ * Most unique copies in one export: a large class. Each copy is its own PDF
+ * pages (~100 kB a page), and the file must stay under the 4.5 MB response
+ * limit on Vercel — the server checks the real size too.
+ */
+export const MAX_UNIQUE_COPIES = 35
+
+/** How the variants go round the copies: all A, all B, or A, B, A, B… so neighbours differ. */
+export type CopiesVariant = 'A' | 'B' | 'stridat'
+
+/** Variant of copy `index` (0-based). */
+export function copyVariant(mode: CopiesVariant, index: number): 'A' | 'B' {
+  if (mode === 'stridat') return index % 2 === 0 ? 'A' : 'B'
+  return mode
 }
 
 /**

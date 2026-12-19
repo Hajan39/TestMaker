@@ -4,10 +4,12 @@ import { createElement } from 'react'
 import { renderToBuffer } from '@react-pdf/renderer'
 import QRCode from 'qrcode'
 import { describe, expect, it } from 'vitest'
-import { TestDocument } from '../src/pdf/TestDocument'
+import { CopiesDocument, TestDocument } from '../src/pdf/TestDocument'
 import { registerServerFonts } from '../src/pdf/node'
 import {
   EDITION_ID_PATTERN,
+  copyVariant,
+  editionMark,
   guillochePaths,
   newEditionId,
   qrModules,
@@ -40,8 +42,9 @@ interface Parsed {
   info: Record<string, unknown>
 }
 
-async function parse(props: RenderableTest): Promise<Parsed> {
-  const buffer = await renderToBuffer(createElement(TestDocument, props) as never)
+async function parse(props: RenderableTest | { copies: RenderableTest[] }): Promise<Parsed> {
+  const element = 'copies' in props ? createElement(CopiesDocument, props) : createElement(TestDocument, props)
+  const buffer = await renderToBuffer(element as never)
   // The legacy build: `getMetadata` in the standard one needs
   // `Map.getOrInsertComputed`, which the Node in CI does not have yet.
   const [pdfjs, worker] = await Promise.all([
@@ -205,5 +208,53 @@ describe('protected PDF', () => {
     const text = parsed.pages.flatMap((page) => page.items.map((item) => item.str)).join(' ')
     expect(text).not.toMatch(/TM-[2-9A-Z]{4}-[2-9A-Z]{4}/)
     expect(parsed.info.Subject ?? '').toBe('')
+  })
+})
+
+describe('unique copies', () => {
+  const copyOf = (number: number, total: number, id: string): PdfProtection => ({
+    editionId: id,
+    schoolName: 'ZŠ Ukázková',
+    verifyUrl: `https://testmaker.example/vydani/${id}`,
+    copy: { number, total },
+  })
+  const IDS = ['TM-2345-6789', 'TM-ABCD-EFGH', 'TM-JKMN-PRST']
+
+  it('the variants go A, B, A… when alternating, or stay as chosen', () => {
+    expect([0, 1, 2, 3].map((index) => copyVariant('stridat', index))).toEqual(['A', 'B', 'A', 'B'])
+    expect([0, 1].map((index) => copyVariant('B', index))).toEqual(['B', 'B'])
+  })
+
+  it('one file, each copy with its own id, QR mark and copy number — and each copy laid out like a single print', async () => {
+    const copies = IDS.map((id, index) =>
+      base({ variant: copyVariant('stridat', index), protection: copyOf(index + 1, IDS.length, id) }),
+    )
+    const all = await parse({ copies })
+    const single = await parse(base({ protection: PROTECTION }))
+    const perCopy = single.pages.length
+    expect(all.pages).toHaveLength(perCopy * IDS.length)
+
+    IDS.forEach((id, copy) => {
+      const pages = all.pages.slice(copy * perCopy, (copy + 1) * perCopy)
+      for (const page of pages) {
+        const ids = page.items.flatMap((item) => item.str.match(/TM-[2-9A-Z]{4}-[2-9A-Z]{4}/g) ?? [])
+        expect(new Set(ids)).toEqual(new Set([id]))
+      }
+      const footer = pages[0]!.items.find((item) => item.size === 8 && item.str.includes(id))
+      expect(footer?.str).toContain(`kopie ${copy + 1}/${IDS.length}`)
+    })
+
+    // Copy 1 is variant A like the single print: the same content in the same places.
+    const strip = (items: TextItem[]) =>
+      items.map((item) => ({ ...item, str: item.str.split(/\s*·\s*TM-/)[0]! })).filter((item) => !isProtectionText(item))
+    single.pages.forEach((page, index) => expect(strip(all.pages[index]!.items)).toEqual(strip(page.items)))
+    // Copy 2 is variant B — its title says so.
+    expect(all.pages[perCopy]!.items.some((item) => /\bB$/.test(item.str.trim()))).toBe(true)
+    expect(String(all.info.Subject)).toContain('3 unikátní kopie')
+  })
+
+  it('a plain edition prints no copy number', () => {
+    expect(editionMark(PROTECTION)).toBe(PROTECTION.editionId)
+    expect(editionMark(copyOf(3, 25, 'TM-2345-6789'))).toBe('TM-2345-6789  ·  kopie 3/25')
   })
 })

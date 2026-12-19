@@ -13,13 +13,59 @@ import { PuzzleBody } from './PuzzleBody'
 import { TableBlock, TextBlock } from './WorksheetBlocks'
 import { pagePadding, questionLabel } from './styles'
 import { sanitizeText } from './text'
-import { qrModules } from './protection'
+import { editionMark, qrModules } from './protection'
 import { ProtectionLayer, QrMark } from './ProtectionLayer'
 
 const LIGHT = '0.6pt solid #999'
 
 /** One generic document driven by `template.config` — no template is hard-coded. */
-export function TestDocument({
+export function TestDocument(props: RenderableTest) {
+  const { test, variant, protection } = props
+  return (
+    <Document
+      title={documentTitle(test, variant)}
+      author={test.header.teacher || undefined}
+      creator="TestMaker"
+      subject={protection ? t('pdf:protection.subject', { id: protection.editionId }) : undefined}
+      keywords={protection ? ['TestMaker', protection.editionId, protection.schoolName].filter(Boolean).join(', ') : undefined}
+    >
+      <TestPages {...props} />
+    </Document>
+  )
+}
+
+/**
+ * Unique copies in one file: the pages of each copy one after another, each
+ * with its own edition (id, QR, pattern) — one print job for the copier,
+ * yet every paper is told apart. Each copy is a complete renderable, so the
+ * variant may differ between copies.
+ */
+export function CopiesDocument({ copies }: { copies: RenderableTest[] }) {
+  const first = copies[0]
+  if (!first) return <Document />
+  const ids = copies.map((copy) => copy.protection?.editionId).filter(Boolean)
+  return (
+    <Document
+      title={first.test.title}
+      author={first.test.header.teacher || undefined}
+      creator="TestMaker"
+      subject={t('pdf:protection.subjectCopies', { count: copies.length })}
+      keywords={['TestMaker', first.protection?.schoolName, ...ids].filter(Boolean).join(', ')}
+    >
+      {copies.map((copy, index) => (
+        <TestPages key={copy.protection?.editionId ?? index} {...copy} />
+      ))}
+    </Document>
+  )
+}
+
+/** The title on the paper: with the variant letter when there are two to tell apart. */
+function documentTitle(test: RenderableTest['test'], variant: 'A' | 'B'): string {
+  return test.variants === 2 || variant === 'B' ? t('pdf:header.variantTitle', { title: test.title, variant }) : test.title
+}
+
+/** The pages of one test (and its key) — what one copy of the paper is. */
+function TestPages({
   test,
   template,
   items,
@@ -42,8 +88,7 @@ export function TestDocument({
   // The letter belongs to the title only when there is something to tell
   // apart: "Kostra A" / "Kostra B". A single-variant test, a worksheet or a
   // standalone puzzle (all `variants === 1`) prints its plain title.
-  const title =
-    test.variants === 2 || variant === 'B' ? t('pdf:header.variantTitle', { title: test.title, variant }) : test.title
+  const title = documentTitle(test, variant)
   const firstContent = ordered.findIndex((item) => item.kind !== 'page_break')
   const heading = { title: test.title, description: test.description }
   // Drawn once per document and repeated on every page by `fixed`.
@@ -53,17 +98,12 @@ export function TestDocument({
   const qr = protection ? qrModules(protection.verifyUrl) : null
   // Pages without a footer (the key, templates that turn it off) carry the
   // edition id next to the QR instead, so a photo of any page shows it.
-  const qrMark = qr ? <QrMark modules={qr} config={config} label={config.footer ? undefined : protection?.editionId} /> : null
-  const keyQrMark = qr ? <QrMark modules={qr} config={config} label={protection?.editionId} /> : null
+  const mark = protection ? editionMark(protection) : undefined
+  const qrMark = qr ? <QrMark modules={qr} config={config} label={config.footer ? undefined : mark} /> : null
+  const keyQrMark = qr ? <QrMark modules={qr} config={config} label={mark} /> : null
 
   return (
-    <Document
-      title={title}
-      author={test.header.teacher || undefined}
-      creator="TestMaker"
-      subject={protection ? t('pdf:protection.subject', { id: protection.editionId }) : undefined}
-      keywords={protection ? ['TestMaker', protection.editionId, protection.schoolName].filter(Boolean).join(', ') : undefined}
-    >
+    <>
       <Page
         size="A4"
         style={{
@@ -179,7 +219,7 @@ export function TestDocument({
           return null
         })}
 
-        {config.footer ? <Footer title={title} editionId={protection?.editionId} /> : null}
+        {config.footer ? <Footer title={title} editionId={mark} /> : null}
         {qrMark}
       </Page>
 
@@ -196,7 +236,7 @@ export function TestDocument({
           qrMark={keyQrMark}
         />
       ) : null}
-    </Document>
+    </>
   )
 }
 

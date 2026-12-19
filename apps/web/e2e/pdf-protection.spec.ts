@@ -206,3 +206,59 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)
   }
 })
+
+test('unique copies: an optional export where every paper has its own edition, listed for the teacher', async ({ page }) => {
+  const title = `Unikátní kopie ${Date.now()}`
+  const created = await page.request.post('/api/tests', {
+    data: {
+      title,
+      description: null,
+      graded: true,
+      templateId: 'builtin-klasicka',
+      header: { school: '', subject: '', className: '', teacher: '', date: '', note: '' },
+      variants: 2,
+      showKey: true,
+      items: [],
+    },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+
+  try {
+    // Off: the option is not offered at all.
+    await page.goto(`/tests/${id}`)
+    await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
+    await expect(page.getByRole('menuitem', { name: /Unikátní kopie/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await setProtection(page, true)
+    await page.goto(`/tests/${id}`)
+    await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Unikátní kopie pro žáky…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Unikátní kopie pro žáky' })
+    await expect(dialog.getByTestId('unique-copies-warning')).toHaveText(/podle seznamu žáků.*konkrétního žáka/)
+    await expect(dialog.getByRole('combobox', { name: 'Varianty' })).toHaveText(/Střídat A a B/)
+    await dialog.getByLabel('Počet kopií').fill('3')
+    const [response] = await Promise.all([
+      page.waitForResponse((candidate) => candidate.url().includes(`/api/tests/${id}/pdf?kopie=3&varianty=stridat`)),
+      page.waitForEvent('download'),
+      dialog.getByRole('button', { name: 'Stáhnout kopie' }).click(),
+    ])
+    expect(response.status()).toBe(200)
+    // The name the browser saves under. (The download's own suggested name is
+    // not checked: Chromium in some sandboxes drops non-ASCII names.)
+    expect(decodeURIComponent(response.headers()['content-disposition']!.split("''")[1]!)).toBe(
+      `${title} – 3 unikátní kopie.pdf`,
+    )
+    await expect(dialog).toHaveCount(0)
+
+    await page.goto(`/tests/${id}/vydani`)
+    const cards = page.getByTestId('edition-card')
+    await expect(cards).toHaveCount(3)
+    await expect(cards.getByTestId('edition-copy')).toHaveText(['kopie 1 z 3', 'kopie 2 z 3', 'kopie 3 z 3'])
+    await expect(cards.nth(1)).toContainText('Varianta B')
+  } finally {
+    await setProtection(page, false)
+    await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)
+  }
+})

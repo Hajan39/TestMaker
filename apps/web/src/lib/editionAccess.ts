@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { and, asc, desc, eq, gt, inArray, isNotNull, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, lt } from 'drizzle-orm'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
 import type { TestKind } from '@testmaker/core/schema'
 import { db, pdfEditionEvents, pdfEditions, schools } from '@/db'
@@ -42,6 +42,8 @@ export const ACCESS_SETTINGS = {
   perAddressPerMinute: 20,
   /** Events stored per edition per ten minutes — a whole class scanning at once fits. */
   perEditionPer10Minutes: 120,
+  /** Events kept per edition at all; further ones are turned away. */
+  maxEventsPerEdition: 1000,
   /** Clean up old events roughly once per this many writes. */
   cleanupEvery: 200,
 } as const
@@ -136,13 +138,15 @@ export async function recordEditionAccess({
   const { source, agent } = classifyAgent(userAgent)
   if (via === 'page' && source === 'browser') return NOT_RECORDED
 
+  // The limit comes before any query: a flood must not reach the database.
+  const where = address ?? 'bez-adresy'
+  if (!addressLimiter.hit(keyed(`addr|${where}`), now)) return { ...NOT_RECORDED, limited: true }
+
   const edition = await trackedEdition(editionId)
   if (!edition) return NOT_RECORDED
 
   const automated = source === 'automated' || via === 'page'
   const day = new Date(now).toISOString().slice(0, 10)
-  const where = address ?? 'bez-adresy'
-  if (!addressLimiter.hit(keyed(`addr|${where}`), now)) return { ...NOT_RECORDED, limited: true }
 
   // One key per place, device and edition for today; a robot and the page's
   // own confirmation are kept apart so a preview does not swallow the opening.
@@ -157,6 +161,14 @@ export async function recordEditionAccess({
   if (recent) return { recorded: true, repeated: recent.type === 'repeat_visit', at: recent.at, limited: false }
 
   if (!editionLimiter.hit(editionId, now)) return { ...NOT_RECORDED, limited: true }
+  // The counters above live in one server instance. This cap is in the
+  // database, so no amount of patience or instances can grow one edition's
+  // log without bound — past it the log says nothing new anyway.
+  const [{ stored } = { stored: 0 }] = await db
+    .select({ stored: count() })
+    .from(pdfEditionEvents)
+    .where(eq(pdfEditionEvents.editionId, editionId))
+  if (stored >= ACCESS_SETTINGS.maxEventsPerEdition) return { ...NOT_RECORDED, limited: true }
 
   let eventType: AccessEventType = 'automated_request'
   if (!automated) {
@@ -215,6 +227,11 @@ export interface EditionAccessSummary {
   id: string
   variant: 'A' | 'B'
   createdAt: string
+  /** Copy number and count for a unique copy; `null` for a plain print. */
+  copyNumber: number | null
+  copyTotal: number | null
+  /** Export the unique copy belongs to; `null` for a plain print. */
+  batchId: string | null
   /** Openings from a browser (first and repeated). */
   visits: number
   /** Openings whose user agent was not recognised. */
@@ -225,6 +242,24 @@ export interface EditionAccessSummary {
   lastVisitAt: string | null
   /** Newest first. */
   events: AccessEvent[]
+}
+
+/**
+ * Newest export first; the copies of one export together, from copy 1 up —
+ * they were stored one after another, so their own times differ slightly.
+ */
+function inPrintOrder<T extends { id: string; createdAt: string; batchId: string | null; copyNumber: number | null }>(
+  rows: T[],
+): T[] {
+  const started = new Map<string, string>()
+  for (const row of rows) if (row.batchId && !started.has(row.batchId)) started.set(row.batchId, row.createdAt)
+  const startOf = (row: T) => (row.batchId ? started.get(row.batchId)! : row.createdAt)
+  return [...rows].sort(
+    (a, b) =>
+      startOf(b).localeCompare(startOf(a)) ||
+      (a.batchId ?? a.id).localeCompare(b.batchId ?? b.id) ||
+      (a.copyNumber ?? 0) - (b.copyNumber ?? 0),
+  )
 }
 
 /** Events shown per edition; older ones still count in the numbers. */
@@ -241,10 +276,18 @@ export async function loadTestEditions(
   const test = await loadTest(scope, testId)
   if (!test) return null
   const editions = await db
-    .select({ id: pdfEditions.id, variant: pdfEditions.variant, createdAt: pdfEditions.createdAt })
+    .select({
+      id: pdfEditions.id,
+      variant: pdfEditions.variant,
+      createdAt: pdfEditions.createdAt,
+      copyNumber: pdfEditions.copyNumber,
+      copyTotal: pdfEditions.copyTotal,
+      batchId: pdfEditions.batchId,
+    })
     .from(pdfEditions)
     .where(and(eq(pdfEditions.schoolId, scope.schoolId), eq(pdfEditions.testId, testId)))
-    .orderBy(desc(pdfEditions.createdAt), asc(pdfEditions.id))
+    .orderBy(asc(pdfEditions.createdAt), asc(pdfEditions.id))
+    .then(inPrintOrder)
   const events = editions.length
     ? await db
         .select({

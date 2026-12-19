@@ -18,6 +18,7 @@ import {
   toast,
 } from '@testmaker/ui'
 import { PrintMenuItems } from '@/components/PrintMenu'
+import { UniqueCopiesDialog } from '@/components/UniqueCopiesDialog'
 import { RowActions } from '@/components/RowActions'
 import { errorMessage, requestJson } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
@@ -59,6 +60,7 @@ export function TestActions({ row, pdfProtection = false }: { row: TestRowData; 
   // state cannot show inside it — it replaces the three-dot button instead.
   const [pdfWork, setPdfWork] = useState<string | null>(null)
   const [pdfError, setPdfError] = useState<string | null>(null)
+  const [copiesOpen, setCopiesOpen] = useState(false)
 
   /** Rendering the PDF takes seconds; without this the click seemed to do nothing. */
   async function withPdfWork(label: string, work: () => Promise<void>) {
@@ -137,6 +139,7 @@ export function TestActions({ row, pdfProtection = false }: { row: TestRowData; 
           variants={row.variants}
           pdfProtection={pdfProtection}
           onRun={(action) => void withPdfWork(action.busyLabel, action.run)}
+          onUniqueCopies={() => setCopiesOpen(true)}
         />
         {/* Only the author may delete — for a shared test the server would answer "not found". */}
         {row.mine ? (
@@ -151,6 +154,14 @@ export function TestActions({ row, pdfProtection = false }: { row: TestRowData; 
           </DropdownMenuItem>
         ) : null}
       </RowActions>
+      {pdfProtection ? (
+        <UniqueCopiesDialog
+          open={copiesOpen}
+          onOpenChange={setCopiesOpen}
+          variants={row.variants}
+          resolveTestId={async () => row.id}
+        />
+      ) : null}
       {pdfError ? <p className="mt-1 text-sm text-danger">{pdfError}</p> : null}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

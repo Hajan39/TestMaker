@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Download, History, Loader2, ShieldCheck } from 'lucide-react'
+import { ChevronDown, Copy, Download, History, Loader2, ShieldCheck } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -18,6 +18,7 @@ import { t } from '@testmaker/core/i18n'
 import { useMutation } from '@tanstack/react-query'
 import { errorMessage } from '@/lib/requestJson'
 import { ShareLinkDialog, requestShareLink } from '@/components/ShareLinkDialog'
+import { UniqueCopiesDialog } from '@/components/UniqueCopiesDialog'
 
 /**
  * Downloading a test in one place.
@@ -104,6 +105,7 @@ export function PrintMenuItems({
   disabled = false,
   pdfProtection = false,
   onRun,
+  onUniqueCopies,
 }: {
   testId: string
   variants: number
@@ -111,6 +113,8 @@ export function PrintMenuItems({
   /** The school protects test PDFs (`schools.pdfProtection`). */
   pdfProtection?: boolean
   onRun: (action: PrintAction) => void
+  /** Opens the unique copies dialog (only offered with protection on). */
+  onUniqueCopies?: () => void
 }) {
   const groups = printGroups(testId, variants)
   return (
@@ -150,6 +154,15 @@ export function PrintMenuItems({
           ))}
         </Fragment>
       ))}
+      {pdfProtection && onUniqueCopies ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={disabled} onSelect={() => onUniqueCopies()}>
+            <Copy aria-hidden="true" className="size-3.5" />
+            {t('tests:copies.menuItem')}
+          </DropdownMenuItem>
+        </>
+      ) : null}
     </>
   )
 }
@@ -187,6 +200,7 @@ export function PrintMenu({
   // Rendering the PDF takes seconds; without this the click seemed to do nothing.
   const [work, setWork] = useState<string | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
+  const [copiesOpen, setCopiesOpen] = useState(false)
   const shareMutation = useMutation({ mutationFn: requestShareLink })
 
   /** The link points at the saved test, so unsaved changes are saved first. */
@@ -252,6 +266,7 @@ export function PrintMenu({
             variants={variants}
             pdfProtection={pdfProtection}
             onRun={(action) => void run(action)}
+            onUniqueCopies={() => setCopiesOpen(true)}
           />
           {share ? (
             <>
@@ -267,6 +282,15 @@ export function PrintMenu({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {pdfProtection ? (
+        <UniqueCopiesDialog
+          open={copiesOpen}
+          onOpenChange={setCopiesOpen}
+          variants={variants}
+          // The copies come from the saved test, so unsaved changes are saved first.
+          resolveTestId={async () => (unsaved || !testId ? ((await ensureSaved?.()) ?? null) : testId)}
+        />
+      ) : null}
       {share ? (
         <ShareLinkDialog
           open={shareOpen}

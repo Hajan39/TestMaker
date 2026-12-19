@@ -764,7 +764,8 @@ export const aiCalls = sqliteTable(
  * One issued PDF edition of a protected test: just enough to trace a leaked
  * copy back to the test, school, variant and time — no content, no names.
  * Every copy printed from one PDF shares the edition, it does not identify a
- * pupil. `testId` has no foreign key on purpose: tracing must outlive the test.
+ * pupil — unless the teacher asks for unique copies, where each paper is its
+ * own edition (`batchId`, `copyNumber`). `testId` has no foreign key on purpose: tracing must outlive the test.
  */
 export const pdfEditions = sqliteTable(
   'pdf_editions',
@@ -775,6 +776,14 @@ export const pdfEditions = sqliteTable(
     testId: text('test_id').notNull(),
     variant: text('variant').notNull().$type<'A' | 'B'>(),
     createdAt: text('created_at').notNull().default(now),
+    /**
+     * Unique copies printed in one go (`renderTestCopies`): the shared batch
+     * and this copy's number out of how many. Empty for a plain print, where
+     * every paper copied from the PDF shares the edition.
+     */
+    batchId: text('batch_id'),
+    copyNumber: integer('copy_number'),
+    copyTotal: integer('copy_total'),
   },
   (table) => [index('pdf_editions_school_idx').on(table.schoolId, table.createdAt)],
 )

@@ -88,6 +88,14 @@ function EditionCard({ edition, open }: { edition: EditionAccessSummary; open: b
           {t('tests:protection.access.issued', { date: formatDateTime(edition.createdAt) })}
           {' · '}
           {t('tests:protection.access.variant', { variant: edition.variant })}
+          {edition.copyNumber && edition.copyTotal ? (
+            <>
+              {' · '}
+              <span data-testid="edition-copy">
+                {t('tests:protection.access.copy', { number: edition.copyNumber, total: edition.copyTotal })}
+              </span>
+            </>
+          ) : null}
         </p>
       </div>
       <StatRow

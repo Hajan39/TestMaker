@@ -1,9 +1,18 @@
 import 'server-only'
 import { eq } from 'drizzle-orm'
 import { t } from '@testmaker/core/i18n'
-import { renderTestToBuffer } from '@testmaker/core/pdf/node'
-import { EDITION_ID_PATTERN, newEditionId, type PdfProtection } from '@testmaker/core/pdf/protection'
+import { renderCopiesToBuffer, renderTestToBuffer } from '@testmaker/core/pdf/node'
+import {
+  EDITION_ID_PATTERN,
+  MAX_UNIQUE_COPIES,
+  copyVariant,
+  newEditionId,
+  type CopiesVariant,
+  type PdfProtection,
+} from '@testmaker/core/pdf/protection'
+import type { RenderableTest } from '@testmaker/core/schema'
 import { db, pdfEditions, schools } from '@/db'
+import { newId } from './ids'
 import { loadRenderableTest } from './tests'
 import type { Scope } from './user'
 
@@ -32,22 +41,55 @@ export async function issueEdition(
   scope: Scope,
   { testId, variant, origin }: { testId: string; variant: 'A' | 'B'; origin: string },
 ): Promise<PdfProtection | null> {
+  const school = await protectingSchool(scope)
+  if (!school) return null
+  return storeEdition(scope, school.name, { testId, variant, origin })
+}
+
+/** The school's name when it protects PDFs; `null` with protection off. */
+async function protectingSchool(scope: Scope): Promise<{ name: string } | null> {
   const [school] = await db
     .select({ name: schools.name, on: schools.pdfProtection })
     .from(schools)
     .where(eq(schools.id, scope.schoolId))
     .limit(1)
-  if (!school?.on) return null
+  return school?.on ? { name: school.name } : null
+}
 
+async function storeEdition(
+  scope: Scope,
+  schoolName: string,
+  {
+    testId,
+    variant,
+    origin,
+    copy,
+  }: { testId: string; variant: 'A' | 'B'; origin: string; copy?: { batchId: string; number: number; total: number } },
+): Promise<PdfProtection> {
   // ~40 bits make a clash rare; the primary key catches it and we draw again.
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const id = newEditionId()
     const [stored] = await db
       .insert(pdfEditions)
-      .values({ id, schoolId: scope.schoolId, testId, variant })
+      .values({
+        id,
+        schoolId: scope.schoolId,
+        testId,
+        variant,
+        batchId: copy?.batchId ?? null,
+        copyNumber: copy?.number ?? null,
+        copyTotal: copy?.total ?? null,
+      })
       .onConflictDoNothing()
       .returning({ id: pdfEditions.id })
-    if (stored) return { editionId: id, schoolName: school.name, verifyUrl: `${origin}${editionPath(id)}` }
+    if (stored) {
+      return {
+        editionId: id,
+        schoolName,
+        verifyUrl: `${origin}${editionPath(id)}`,
+        ...(copy ? { copy: { number: copy.number, total: copy.total } } : {}),
+      }
+    }
   }
   throw new Error(t('tests:protection.idFailed'))
 }
@@ -74,6 +116,71 @@ export async function renderTestPdf(
     return { buffer, title: renderable.test.title }
   } catch (cause) {
     if (protection) await db.delete(pdfEditions).where(eq(pdfEditions.id, protection.editionId))
+    throw cause
+  }
+}
+
+/** Above this the file would not get through the response limit on Vercel (4.5 MB). */
+export const MAX_COPIES_BYTES = 4_300_000
+
+/** Why unique copies could not be made — each with a message for the teacher. */
+export class CopiesError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
+/**
+ * Unique copies: one PDF with `count` copies of the pupil version, each its
+ * own edition (id, QR, pattern, copy number) so every paper is told apart.
+ * Needs the school's protection on — without it there is nothing to tell the
+ * copies apart by. All editions of the export share a `batchId`; when the
+ * render fails or the file is too big, the whole batch goes, as with a single
+ * print. `null` when the test is not visible to the scope.
+ */
+export async function renderTestCopies(
+  scope: Scope,
+  testId: string,
+  options: { count: number; variant: CopiesVariant; origin: string },
+): Promise<{ buffer: Buffer; title: string } | null> {
+  const count = options.count
+  if (!(Number.isInteger(count) && count >= 1 && count <= MAX_UNIQUE_COPIES)) {
+    throw new CopiesError(t('tests:copies.countRange', { max: MAX_UNIQUE_COPIES }), 400)
+  }
+  const variants = Array.from({ length: count }, (_, index) => copyVariant(options.variant, index))
+  const renderables = new Map<'A' | 'B', RenderableTest>()
+  for (const variant of new Set(variants)) {
+    const renderable = await loadRenderableTest(scope, testId, { variant, withKey: false, filled: false })
+    if (!renderable) return null
+    renderables.set(variant, renderable)
+  }
+  const school = await protectingSchool(scope)
+  if (!school) throw new CopiesError(t('tests:copies.protectionOff'), 400)
+
+  const batchId = newId()
+  try {
+    const copies: RenderableTest[] = []
+    for (const [index, variant] of variants.entries()) {
+      const protection = await storeEdition(scope, school.name, {
+        testId,
+        variant,
+        origin: options.origin,
+        copy: { batchId, number: index + 1, total: count },
+      })
+      copies.push({ ...renderables.get(variant)!, protection })
+    }
+    const buffer = await renderCopiesToBuffer(copies)
+    if (buffer.length > MAX_COPIES_BYTES) {
+      const fits = Math.max(1, Math.floor((count * MAX_COPIES_BYTES) / buffer.length))
+      throw new CopiesError(t('tests:copies.tooBig', { count: fits }), 413)
+    }
+    return { buffer, title: copies[0]!.test.title }
+  } catch (cause) {
+    // A record must always stand for a paper someone actually received.
+    await db.delete(pdfEditions).where(eq(pdfEditions.batchId, batchId))
     throw cause
   }
 }

@@ -95,6 +95,10 @@
     }
   },
   "protection": {
-    "subject": "Chráněný test TestMaker — vydání {{id}}. Určeno k samostatnému vypracování bez pomoci AI."
+    "subject": "Chráněný test TestMaker — vydání {{id}}. Určeno k samostatnému vypracování bez pomoci AI.",
+    "copy": "kopie {{number}}/{{total}}",
+    "subjectCopies_one": "Chráněný test TestMaker — 1 unikátní kopie s vlastním číslem vydání. Určeno k samostatnému vypracování bez pomoci AI.",
+    "subjectCopies_few": "Chráněný test TestMaker — {{count}} unikátní kopie s vlastním číslem vydání. Určeno k samostatnému vypracování bez pomoci AI.",
+    "subjectCopies_other": "Chráněný test TestMaker — {{count}} unikátních kopií s vlastním číslem vydání. Určeno k samostatnému vypracování bez pomoci AI."
   }
 }
