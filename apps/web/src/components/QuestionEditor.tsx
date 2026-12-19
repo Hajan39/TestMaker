@@ -24,7 +24,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
   Select,
   SelectContent,
@@ -152,15 +151,11 @@ export function QuestionEditorForm({
 
   function changeType(next: QuestionType) {
     completion.reset()
-<<<<<<< HEAD
-    setValue('payload', switchPayload(getValues('type'), next, getValues('payload')))
-=======
     // What the teacher wrote survives a type change: shared fields go over and
     // switching back restores the earlier type's content.
     const current = getValues('payload')
     earlierPayloads.current.set(type, current)
     setValue('payload', switchPayload(type, current, next, earlierPayloads.current.get(next)))
->>>>>>> origin/main
     setValue('type', next)
     setValue('points', DEFAULT_POINTS[next])
   }
