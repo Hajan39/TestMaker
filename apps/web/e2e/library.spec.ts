@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 /**
  * Manual library management: a subject, grade and topic can be created and
@@ -17,6 +17,18 @@ const GRADE_SECOND = `3. ročník ${STAMP}`
 const TOPIC = `Vlastní téma ${STAMP}`
 const TOPIC_NEW = `Přepsané téma ${STAMP}`
 
+/**
+ * Clicks a button that opens a dialog. Right after a full page load the button
+ * is already drawn but not yet interactive (React attaches handlers a moment
+ * later), so a click that opened nothing is repeated.
+ */
+async function openDialog(page: Page, trigger: Locator) {
+  await expect(async () => {
+    if (!(await page.getByRole('dialog').isVisible())) await trigger.click()
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+}
+
 /** Fills in the open dialog and confirms it. */
 async function fillDialog(page: Page, field: string, value: string, submitLabel: string) {
   const dialog = page.getByRole('dialog')
@@ -34,7 +46,7 @@ test.describe('manual library management', () => {
       await page.goto('/')
 
       // --- New subject from the home page --------------------------------
-      await page.getByRole('button', { name: 'Založit předmět' }).click()
+      await openDialog(page, page.getByRole('button', { name: 'Založit předmět' }))
 
       const creation = page.waitForResponse(
         (response) => response.url().includes('/api/library') && response.request().method() === 'POST',
@@ -91,7 +103,7 @@ test.describe('manual library management', () => {
       const subjectHeadingAgain = page.getByRole('heading', { name: SUBJECT, exact: true })
       await expect(subjectHeadingAgain).toBeVisible()
       const sectionSecond = page.locator('section', { has: subjectHeadingAgain }).last()
-      await sectionSecond.getByRole('button', { name: 'Nový ročník' }).click()
+      await openDialog(page, sectionSecond.getByRole('button', { name: 'Nový ročník' }))
       await fillDialog(page, 'Název ročníku', GRADE_SECOND, 'Založit')
       await expect(page).toHaveURL(/\/tridy\//)
       await expect(page.getByRole('heading', { name: GRADE_SECOND, exact: true })).toBeVisible()
@@ -108,7 +120,7 @@ test.describe('manual library management', () => {
       // --- Renaming the subject --------------------------------------------
       await page.goto('/')
       const sectionAgain = page.locator('section', { has: subjectHeading }).last()
-      await sectionAgain.getByRole('button', { name: 'Přejmenovat předmět' }).click()
+      await openDialog(page, sectionAgain.getByRole('button', { name: 'Přejmenovat předmět' }))
       await fillDialog(page, 'Název předmětu', SUBJECT_NEW, 'Uložit')
 
       await expect(page.getByRole('heading', { name: SUBJECT_NEW, exact: true })).toBeVisible()

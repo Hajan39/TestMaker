@@ -175,9 +175,12 @@ export function NewLibraryItem({
         )
         // After creating, it helps to land right where work continues:
         // questions are written in a new topic, topics are created in a new grade.
+        // Refresh first, navigate second: `refresh()` re-renders the current
+        // route, so called after `push()` it could win over the navigation and
+        // leave the teacher where she was (seen with Next 16.3 in development).
+        router.refresh()
         if (kind === 'topic') router.push(`/topics/${id}`)
         else if (kind === 'grade') router.push(`/tridy/${id}`)
-        router.refresh()
       }}
     />
   )

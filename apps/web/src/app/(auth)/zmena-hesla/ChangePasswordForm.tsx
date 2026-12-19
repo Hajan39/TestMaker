@@ -49,8 +49,9 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
       // 401 here means a wrong current password, not an expired session — the server message wins.
       if (!response.ok) throw new Error(data.error ?? `${t('auth:changePassword.failed')} ${t('common:errors.serverTrouble')}`)
       toast.success(t('auth:changePassword.changed'))
-      router.push('/')
+      // Refresh first: after `push()` it could win over the navigation.
       router.refresh()
+      router.push('/')
     } catch (submitError) {
       setError('root', { message: errorMessage(submitError, t('auth:changePassword.failed')) })
     }

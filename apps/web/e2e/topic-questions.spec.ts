@@ -229,16 +229,18 @@ test.describe('topic questions', () => {
     const bar = page.getByTestId('selection-bar')
     await expect(bar).toBeVisible()
 
-    // Scroll whatever scrolls the list all the way down.
+    // Scroll whatever scrolls the list all the way down — on every attempt:
+    // with many cards the list is still growing when the first scroll lands,
+    // and a single scroll then stops short of the end.
     const last = rows.last()
-    await last.evaluate((element) => {
-      for (let node = element.parentElement; node; node = node.parentElement) {
-        if (node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== 'visible') {
-          node.scrollTop = node.scrollHeight
-        }
-      }
-    })
     await expect(async () => {
+      await last.evaluate((element) => {
+        for (let node = element.parentElement; node; node = node.parentElement) {
+          if (node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== 'visible') {
+            node.scrollTop = node.scrollHeight
+          }
+        }
+      })
       const lastBox = (await last.boundingBox())!
       const barBox = (await bar.locator('xpath=..').boundingBox())!
       expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y)

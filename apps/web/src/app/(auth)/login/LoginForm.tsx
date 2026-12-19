@@ -37,8 +37,9 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
       const data = await readJson<{ mustChangePassword: boolean }>(response)
       // 401 here means a wrong password, not an expired session — the server message wins.
       if (!response.ok) throw new Error(data.error ?? `${t('auth:login.failed')} ${t('common:errors.serverTrouble')}`)
-      router.push(data.mustChangePassword ? '/zmena-hesla' : next)
+      // Refresh first: after `push()` it could win over the navigation.
       router.refresh()
+      router.push(data.mustChangePassword ? '/zmena-hesla' : next)
     } catch (submitError) {
       setError('root', { message: errorMessage(submitError, t('auth:login.failed')) })
     }

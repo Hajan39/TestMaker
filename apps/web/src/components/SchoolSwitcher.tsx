@@ -39,8 +39,9 @@ export function SchoolSwitcher({
       requestJson('/api/administrace/skola', jsonBody('POST', { schoolId }), t('admin:errors.switchFailed')),
     onSuccess: () => {
       // An open topic or test does not exist in the other school — start from the home page.
-      router.push('/')
+      // Refresh first: after `push()` it could win over the navigation.
       router.refresh()
+      router.push('/')
     },
     onError: (error) => toast.error(errorMessage(error, t('admin:errors.switchFailed'))),
   })

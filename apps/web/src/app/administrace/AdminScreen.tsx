@@ -46,8 +46,9 @@ export function AdminScreen({
     mutationFn: (schoolId: string) =>
       requestJson('/api/administrace/skola', jsonBody('POST', { schoolId }), t('admin:errors.switchFailed')),
     onSuccess: () => {
-      router.push('/')
+      // Refresh first: after `push()` it could win over the navigation.
       router.refresh()
+      router.push('/')
     },
     onError: (error) => toast.error(errorMessage(error, t('admin:errors.switchFailed'))),
   })

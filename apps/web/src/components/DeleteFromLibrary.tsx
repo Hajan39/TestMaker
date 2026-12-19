@@ -82,8 +82,9 @@ export function DeleteFromLibrary({
         t('library:deleteFromLibrary.failed'),
       ),
     onSuccess: () => {
-      if (redirectTo) router.push(redirectTo)
+      // Refresh first: after `push()` it could win over the navigation.
       router.refresh()
+      if (redirectTo) router.push(redirectTo)
     },
     onError: (error) => toast.error(errorMessage(error, t('library:deleteFromLibrary.failed'))),
   })
