@@ -79,15 +79,17 @@ export async function renderTestPdf(
 }
 
 /**
- * What the public notice page may say about an edition: only that it exists
- * and when it was issued. Never the test, the school or the answers — the
- * page is open to anyone holding a photo of the paper.
+ * What the public notice page may say about an edition: only that it exists,
+ * when it was issued and whether its school records access now (protection
+ * on). Never the test, the school or the answers — the page is open to anyone
+ * holding a photo of the paper.
  */
-export async function loadEditionNotice(editionId: string): Promise<{ createdAt: string } | null> {
+export async function loadEditionNotice(editionId: string): Promise<{ createdAt: string; tracked: boolean } | null> {
   if (!EDITION_ID_PATTERN.test(editionId)) return null
   const [row] = await db
-    .select({ createdAt: pdfEditions.createdAt })
+    .select({ createdAt: pdfEditions.createdAt, tracked: schools.pdfProtection })
     .from(pdfEditions)
+    .innerJoin(schools, eq(schools.id, pdfEditions.schoolId))
     .where(eq(pdfEditions.id, editionId))
     .limit(1)
   return row ?? null

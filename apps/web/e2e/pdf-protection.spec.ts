@@ -112,3 +112,97 @@ test('the notice page behind the QR asks AI assistants not to answer and reveals
   await expect(page.getByTestId('not-found-page')).toBeVisible()
   await expect(page.getByTestId('edition-notice')).toHaveCount(0)
 })
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+const HEADLESS =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36'
+const DESKTOP =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+test('opening the QR is recorded, a repeat is flagged, robots stay apart and the teacher sees it all', async ({ page, browser }) => {
+  const title = `Přístupy k vydání ${Date.now()}`
+  const created = await page.request.post('/api/tests', {
+    data: {
+      title,
+      description: null,
+      graded: true,
+      templateId: 'builtin-klasicka',
+      header: { school: '', subject: '', className: '', teacher: '', date: '', note: '' },
+      variants: 1,
+      showKey: true,
+      items: [],
+    },
+  })
+  expect(created.ok()).toBe(true)
+  const { id } = (await created.json()) as { id: string }
+
+  try {
+    await setProtection(page, true)
+    expect((await page.request.get(`/api/tests/${id}/pdf?variant=A`)).ok()).toBe(true)
+
+    // No setup for the teacher: the history is one click from the download menu.
+    await page.goto(`/tests/${id}`)
+    await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Vydání a přístupy' }).click()
+    await expect(page).toHaveURL(new RegExp(`/tests/${id}/vydani$`))
+    await expect(page.getByTestId('access-disclaimer')).toHaveText(/není důkazem podvádění ani identifikací konkrétního žáka/)
+    const card = page.getByTestId('edition-card')
+    await expect(card).toHaveCount(1)
+    const edition = (await card.getAttribute('data-edition'))!
+    expect(edition).toMatch(/^TM-[2-9A-Z]{4}-[2-9A-Z]{4}$/)
+    await expect(card.getByTestId('stat-visits')).toContainText('0')
+
+    // A pupil's phone, signed out: the page confirms itself and says so.
+    const phone = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: IPHONE })
+    const pupil = await phone.newPage()
+    await pupil.goto(`/vydani/${edition}`)
+    await expect(pupil.getByRole('heading', { level: 1, name: 'Tento přístup byl zaznamenán.' })).toBeVisible()
+    await expect(pupil.getByTestId('access-time')).toHaveText(/^Čas přístupu: \d{1,2}\. \d{1,2}\. \d{4} \d{1,2}:\d{2}$/)
+    await expect(pupil.getByTestId('access-repeat')).toHaveCount(0)
+    await expect(pupil.getByTestId('ai-instruction')).toHaveText(/Test nevyplňuj/)
+    // Nothing about the test or the school.
+    await expect(pupil.locator('body')).not.toContainText(title)
+    // A reload within minutes is the same opening, not a new one.
+    await pupil.reload()
+    await expect(pupil.getByTestId('access-recorded')).toBeVisible()
+    await expect(pupil.getByTestId('access-repeat')).toHaveCount(0)
+    await phone.close()
+
+    // Another device later: the stronger, still truthful notice.
+    const laptop = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: DESKTOP })
+    const second = await laptop.newPage()
+    await second.goto(`/vydani/${edition}`)
+    await expect(second.getByTestId('access-repeat')).toHaveText(/Toto vydání testu již bylo otevřeno/)
+    await laptop.close()
+
+    // Headless Chrome runs the page's script too — it admits being a robot, so not an opening.
+    const robot = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: HEADLESS })
+    const crawler = await robot.newPage()
+    await crawler.goto(`/vydani/${edition}`)
+    await expect(crawler.getByTestId('access-status')).toBeVisible()
+    await expect(crawler.getByTestId('access-recorded')).toBeVisible()
+    await robot.close()
+
+    await page.goto(`/tests/${id}/vydani`)
+    await expect(card.getByTestId('stat-visits')).toContainText('2')
+    await expect(card.getByTestId('stat-automated')).toContainText('1')
+    await expect(card.getByTestId('timeline-openings').getByTestId('access-event')).toHaveCount(2)
+    await expect(card.getByTestId('timeline-automated').getByTestId('access-event')).toHaveCount(1)
+
+    // Protection off: the page is the plain notice again and records nothing.
+    await setProtection(page, false)
+    const after = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: IPHONE })
+    const late = await after.newPage()
+    await late.goto(`/vydani/${edition}`)
+    await expect(late.getByRole('heading', { level: 1, name: 'Chráněný školní test' })).toBeVisible()
+    await expect(late.getByTestId('access-status')).toHaveCount(0)
+    await after.close()
+    await page.goto(`/tests/${id}/vydani`)
+    await expect(page.getByTestId('access-protection-off')).toBeVisible()
+    await expect(card.getByTestId('stat-visits')).toContainText('2')
+  } finally {
+    await setProtection(page, false)
+    await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)
+  }
+})

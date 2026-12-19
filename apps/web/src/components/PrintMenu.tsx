@@ -1,7 +1,8 @@
 'use client'
 
 import { Fragment, useState } from 'react'
-import { ChevronDown, Download, Loader2, ShieldCheck } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronDown, Download, History, Loader2, ShieldCheck } from 'lucide-react'
 import {
   Button,
   DropdownMenu,
@@ -119,6 +120,15 @@ export function PrintMenuItems({
           <ShieldCheck aria-hidden="true" className="size-3.5 text-brand" />
           {t('tests:print.protectionOn')}
         </DropdownMenuLabel>
+      ) : null}
+      {pdfProtection && testId ? (
+        // Access history of the QR on this test's printed editions — no setup, just a look.
+        <DropdownMenuItem asChild>
+          <Link href={`/tests/${testId}/vydani`}>
+            <History aria-hidden="true" className="size-3.5" />
+            {t('tests:protection.access.menuItem')}
+          </Link>
+        </DropdownMenuItem>
       ) : null}
       {groups.map((group, index) => (
         <Fragment key={group.variant}>

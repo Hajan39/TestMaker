@@ -190,7 +190,9 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith('/api/tisk/') ||
     // Notice page behind the QR on a protected test: says only that the paper
     // is a test for independent work — the opaque edition id reveals nothing.
-    pathname.startsWith('/vydani/')
+    pathname.startsWith('/vydani/') ||
+    // The notice page confirms an opening; it checks the token its render signed.
+    pathname.startsWith('/api/vydani/')
   )
 }
 

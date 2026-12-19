@@ -1,5 +1,5 @@
 import type { QueueCounts, QueueJob } from '@/lib/jobs'
-import { requestJson } from '@/lib/requestJson'
+import { jsonBody, requestJson } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
 
 /**
@@ -52,4 +52,20 @@ export async function fetchMaterialText(id: string): Promise<string> {
     t('library:materialPreview.loadFailed'),
   )
   return data.text ?? ''
+}
+
+export interface EditionAccessAnswer {
+  recorded: boolean
+  repeated: boolean
+  at: string | null
+}
+
+/** The notice page behind the QR confirms an opening from a visible tab. */
+export async function confirmEditionAccess(editionId: string, token: string): Promise<EditionAccessAnswer> {
+  const data = await requestJson<EditionAccessAnswer>(
+    `/api/vydani/${encodeURIComponent(editionId)}/pristup`,
+    jsonBody('POST', { token }),
+    t('tests:protection.notice.notRecorded'),
+  )
+  return { recorded: data.recorded === true, repeated: data.repeated === true, at: data.at ?? null }
 }

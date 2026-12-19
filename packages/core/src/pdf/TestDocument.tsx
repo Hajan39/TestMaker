@@ -51,7 +51,10 @@ export function TestDocument({
   // decorations, so nothing crosses the code.
   const protectionLayer = protection ? <ProtectionLayer protection={protection} title={test.title} /> : null
   const qr = protection ? qrModules(protection.verifyUrl) : null
-  const qrMark = qr ? <QrMark modules={qr} config={config} /> : null
+  // Pages without a footer (the key, templates that turn it off) carry the
+  // edition id next to the QR instead, so a photo of any page shows it.
+  const qrMark = qr ? <QrMark modules={qr} config={config} label={config.footer ? undefined : protection?.editionId} /> : null
+  const keyQrMark = qr ? <QrMark modules={qr} config={config} label={protection?.editionId} /> : null
 
   return (
     <Document
@@ -190,7 +193,7 @@ export function TestDocument({
           totalPoints={total}
           gradeScale={gradeScale}
           protectionLayer={protectionLayer}
-          qrMark={qrMark}
+          qrMark={keyQrMark}
         />
       ) : null}
     </Document>

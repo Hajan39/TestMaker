@@ -139,6 +139,10 @@ describe('protected PDF', () => {
     { name: 'with the answer key', props: base({ withKey: true }) },
     { name: 'teacher copy', props: base({ filled: true }) },
     { name: 'worksheet', props: base({ test: makeTest({ kind: 'pracovni_list' }), template: makeTemplate('pracovni-list'), items: makeWorksheetItems() }) },
+    {
+      name: 'template without a footer',
+      props: base({ template: { ...makeTemplate('klasicka'), config: { ...makeTemplate('klasicka').config, footer: false } } }),
+    },
   ]) {
     it(`${scenario.name}: content keeps every position, size and page`, async () => {
       const plain = await parse(scenario.props)
@@ -167,10 +171,26 @@ describe('protected PDF', () => {
       const ids = page.items.flatMap((item) => item.str.match(/TM-[2-9A-Z]{4}-[2-9A-Z]{4}/g) ?? [])
       expect(new Set(ids)).toEqual(new Set([PROTECTION.editionId]))
     }
-    // The key page has no footer by design; the test pages do.
-    expect(parsed.pages[0]!.items.some((item) => item.size === 8 && item.str.includes(PROTECTION.editionId))).toBe(true)
+    // Readable on a photo of any page: the footer on test pages, beside the QR
+    // on the key page (no footer by design) — upright and at footer size.
+    for (const page of parsed.pages) {
+      expect(page.items.some((item) => !item.turned && item.size >= 8 && item.str.includes(PROTECTION.editionId))).toBe(true)
+    }
     expect(String(parsed.info.Subject)).toContain(PROTECTION.editionId)
     expect(String(parsed.info.Keywords)).toContain(PROTECTION.editionId)
+  })
+
+  it('a template without a footer prints the id beside the QR, inside the top margin', async () => {
+    const template = makeTemplate('klasicka')
+    const noFooter = { ...template, config: { ...template.config, footer: false } }
+    const parsed = await parse(base({ template: noFooter, protection: PROTECTION }))
+    const marginTop = noFooter.config.page.marginTopMm * (72 / 25.4)
+    for (const page of parsed.pages) {
+      const label = page.items.find((item) => !item.turned && item.size >= 8 && item.str.includes(PROTECTION.editionId))
+      expect(label).toBeDefined()
+      // pdf.js measures from the bottom: the label's baseline lies within the top margin.
+      expect(page.height - label!.y).toBeLessThan(marginTop)
+    }
   })
 
   it('leaves variants A and B and their order untouched', () => {

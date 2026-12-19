@@ -779,6 +779,44 @@ export const pdfEditions = sqliteTable(
   (table) => [index('pdf_editions_school_idx').on(table.schoolId, table.createdAt)],
 )
 
+/**
+ * One recorded access to the public notice page of an edition (the QR link) —
+ * `lib/editionAccess.ts`. Deliberately thin: no address, no raw user agent,
+ * no fingerprint. Nothing here can point at a pupil; it says only that the
+ * page of this edition was opened and roughly by what.
+ *
+ * - `page_view` / `repeat_visit`: the page confirmed itself from a browser
+ *   (its script ran in a visible tab) — first or a later opening of the edition.
+ * - `automated_request`: a known robot, link preview or AI tool fetched it.
+ */
+export const pdfEditionEvents = sqliteTable(
+  'pdf_edition_events',
+  {
+    id: text('id').primaryKey(),
+    editionId: text('edition_id')
+      .notNull()
+      .references(() => pdfEditions.id, { onDelete: 'cascade' }),
+    schoolId: schoolId(),
+    createdAt: text('created_at').notNull().default(now),
+    eventType: text('event_type').notNull().$type<'page_view' | 'repeat_visit' | 'automated_request'>(),
+    /** `browser` (a browser ran the page), `automated` (known robot), `unknown` (neither recognised). */
+    source: text('source').notNull().$type<'browser' | 'automated' | 'unknown'>(),
+    /** Coarse device or robot kind (`mobil`, `pocitac`, `nahled-odkazu`, `ai-asistent`…), never the raw user agent. */
+    agent: text('agent').notNull(),
+    /**
+     * Keyed hash of edition, address and user agent with a daily salt — only
+     * to fold a reload into one event. Cleared after a day, so it cannot link
+     * openings over time.
+     */
+    dedupKey: text('dedup_key'),
+  },
+  (table) => [
+    index('pdf_edition_events_edition_idx').on(table.editionId, table.createdAt),
+    index('pdf_edition_events_dedup_idx').on(table.dedupKey, table.createdAt),
+    index('pdf_edition_events_created_idx').on(table.createdAt),
+  ],
+)
+
 export type SubjectRow = typeof subjects.$inferSelect
 export type GradeRow = typeof grades.$inferSelect
 export type TopicRow = typeof topics.$inferSelect

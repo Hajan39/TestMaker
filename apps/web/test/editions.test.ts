@@ -145,7 +145,7 @@ describe('public notice page', () => {
     const { editionId } = lastRendered().protection!
 
     const notice = await loadEditionNotice(editionId)
-    expect(Object.keys(notice!)).toEqual(['createdAt'])
+    expect(Object.keys(notice!).sort()).toEqual(['createdAt', 'tracked'])
     expect(await loadEditionNotice('TM-2222-2222')).toBeNull()
     expect(await loadEditionNotice("TM-7K4P-29QX' or 1=1")).toBeNull()
   })

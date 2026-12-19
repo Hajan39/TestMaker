@@ -8,6 +8,9 @@ import { sanitizeText } from './text'
 /** Quiet blue-grey of security print: visible on a photo, invisible to a reader. */
 const INK = '#5b6f8a'
 
+/** Edition id beside the QR on pages without a footer — the footer's own size. */
+const ID_LABEL_SIZE = 8
+
 /**
  * The protection layers of one page, drawn first so the test prints over them.
  * Everything is `fixed` and absolutely positioned: it repeats on every page
@@ -115,9 +118,10 @@ export function ProtectionLayer({ protection, title }: { protection: PdfProtecti
  * watermark out of the code and gives it a quiet zone (up to the four modules
  * a reader expects), still within the margin. Drawn last on the page, over
  * the template's margin decorations — a wave or a star across the code made
- * it unreadable.
+ * it unreadable. On a page without a footer (`label`) the edition id sits
+ * beside the code, still in the margin, so a photo of that page shows it too.
  */
-export function QrMark({ modules, config }: { modules: boolean[][]; config: TemplateConfig }) {
+export function QrMark({ modules, config, label }: { modules: boolean[][]; config: TemplateConfig; label?: string }) {
   const marginTop = mm(config.page.marginTopMm)
   const size = qrSize(marginTop)
   if (size === 0) return null
@@ -146,6 +150,26 @@ export function QrMark({ modules, config }: { modules: boolean[][]; config: Temp
       >
         <Path d={qrPath(modules)} fill="#2b2f36" />
       </Svg>
+      {label ? (
+        // Bottom-aligned with the code, left of it, on its own paper patch so
+        // the pattern behind does not eat it on a photo.
+        <Text
+          fixed
+          style={{
+            position: 'absolute',
+            top: top + size - ID_LABEL_SIZE - 1,
+            right: right + size + quiet,
+            paddingHorizontal: 2,
+            fontSize: ID_LABEL_SIZE,
+            lineHeight: 1,
+            color: '#555',
+            backgroundColor: '#ffffff',
+            maxLines: 1,
+          }}
+        >
+          {label}
+        </Text>
+      ) : null}
     </>
   )
 }

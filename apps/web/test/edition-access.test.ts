@@ -1,0 +1,327 @@
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db, pdfEditionEvents, pdfEditions, schools, tests } from '@/db'
+import { classifyAgent } from '@/lib/agent'
+import {
+  ACCESS_SETTINGS,
+  cleanupEditionEvents,
+  issueVisitToken,
+  loadTestEditions,
+  recordEditionAccess,
+  resetAccessLimits,
+  verifyVisitToken,
+} from '@/lib/editionAccess'
+import { loadEditionNotice } from '@/lib/editions'
+import { newId } from '@/lib/ids'
+import { isPublicPath } from '@/lib/session'
+import { jsonReq, seedAccount, seedTemplate } from './helpers'
+import { TEST_SCHOOL_ID } from './setup'
+
+/**
+ * Access log of the public page behind the QR (`lib/editionAccess.ts`): what
+ * counts as an opening, what as a robot, folding of reloads, limits, privacy
+ * and who may read the history.
+ */
+
+const { POST: confirm } = await import('@/app/api/vydani/[id]/pristup/route')
+
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+const DESKTOP =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+const HEADLESS =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36'
+const PREVIEW = 'facebookexternalhit/1.1 Facebot Twitterbot/1.0'
+const ADDRESS = '203.0.113.7'
+const SECRET = 'tajemstvi-pro-pristupy'
+
+const FOREIGN_SCHOOL = 'skola-cizi-vydani'
+let templateId: string
+let author: Awaited<ReturnType<typeof seedAccount>>
+let colleague: Awaited<ReturnType<typeof seedAccount>>
+
+beforeAll(async () => {
+  templateId = await seedTemplate()
+  author = await seedAccount()
+  colleague = await seedAccount()
+  await db.insert(schools).values({ id: FOREIGN_SCHOOL, name: 'Cizí škola', slug: FOREIGN_SCHOOL }).onConflictDoNothing()
+})
+
+beforeEach(async () => {
+  vi.stubEnv('AUTH_SECRET', SECRET)
+  resetAccessLimits()
+  await db.delete(pdfEditionEvents)
+  await db.delete(pdfEditions)
+  await setProtection(true)
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+const setProtection = (on: boolean, schoolId = TEST_SCHOOL_ID) =>
+  db.update(schools).set({ pdfProtection: on }).where(eq(schools.id, schoolId))
+
+async function seedTest(visibility: 'skola' | 'soukrome' = 'skola'): Promise<string> {
+  const id = newId()
+  await db.insert(tests).values({
+    id,
+    schoolId: TEST_SCHOOL_ID,
+    ownerId: author.userId,
+    title: 'Dýchací soustava',
+    templateId,
+    header: { school: '', subject: '', className: '', teacher: '', date: '', note: '' },
+    variants: 2,
+    visibility,
+  })
+  return id
+}
+
+let editionCounter = 0
+async function seedEdition(testId: string, schoolId = TEST_SCHOOL_ID, variant: 'A' | 'B' = 'A'): Promise<string> {
+  editionCounter += 1
+  const id = `TM-${'ABCDEFGH'[editionCounter % 8]}${String(editionCounter).padStart(3, '2').replace(/[01]/g, '9')}-2345`
+  await db.insert(pdfEditions).values({ id, schoolId, testId, variant })
+  return id
+}
+
+function confirmRequest(editionId: string, { ua = IPHONE, address = ADDRESS, token }: { ua?: string; address?: string; token?: string } = {}) {
+  const request = jsonReq(`/api/vydani/${editionId}/pristup`, 'POST', { token: token ?? issueVisitToken(editionId) })
+  request.headers.set('user-agent', ua)
+  request.headers.set('x-forwarded-for', address)
+  return confirm(request, { params: Promise.resolve({ id: editionId }) })
+}
+
+const events = () => db.select().from(pdfEditionEvents)
+
+describe('classifying a user agent', () => {
+  it.each([
+    [IPHONE, 'browser', 'mobil'],
+    [DESKTOP, 'browser', 'pocitac'],
+    ['Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', 'browser', 'tablet'],
+    ['Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36', 'browser', 'mobil'],
+    // iMessage, WhatsApp, Telegram and Slack fetch a pasted link for a preview card.
+    [PREVIEW, 'automated', 'nahled-odkazu'],
+    ['WhatsApp/2.23.20.0', 'automated', 'nahled-odkazu'],
+    ['TelegramBot (like TwitterBot)', 'automated', 'nahled-odkazu'],
+    ['Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'automated', 'nahled-odkazu'],
+    ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot', 'automated', 'ai-asistent'],
+    ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'automated', 'ai-asistent'],
+    ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'automated', 'vyhledavac'],
+    [HEADLESS, 'automated', 'automaticky-nastroj'],
+    ['curl/8.5.0', 'automated', 'automaticky-nastroj'],
+    ['python-requests/2.32', 'automated', 'automaticky-nastroj'],
+    ['', 'unknown', 'neznamy'],
+    ['NějakýKlient/1.0', 'unknown', 'neznamy'],
+  ])('%s → %s / %s', (ua, source, agent) => {
+    expect(classifyAgent(ua)).toEqual({ source, agent })
+  })
+})
+
+describe('visit token', () => {
+  it('is valid only for its edition and for a limited time', () => {
+    const now = Date.now()
+    const token = issueVisitToken('TM-7K4P-29QX', now)
+    expect(verifyVisitToken('TM-7K4P-29QX', token, now + 1000)).toBe(true)
+    expect(verifyVisitToken('TM-H3NW-8RDM', token, now + 1000)).toBe(false)
+    expect(verifyVisitToken('TM-7K4P-29QX', token, now + ACCESS_SETTINGS.tokenTtlMs + 1)).toBe(false)
+    expect(verifyVisitToken('TM-7K4P-29QX', `${now + 5}.${token.split('.')[1]}`, now + 1000)).toBe(false)
+    expect(verifyVisitToken('TM-7K4P-29QX', 'nesmysl', now)).toBe(false)
+    expect(verifyVisitToken('TM-7K4P-29QX', undefined, now)).toBe(false)
+  })
+
+  it('without a valid token the endpoint records nothing', async () => {
+    const edition = await seedEdition(await seedTest())
+    const response = await confirmRequest(edition, { token: issueVisitToken('TM-H3NW-8RDM') })
+    expect(response.status).toBe(400)
+    expect(await events()).toEqual([])
+  })
+})
+
+describe('recording access', () => {
+  it('a browser opening is stored against the right edition and school, without address or user agent', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
+    const other = await seedEdition(testId, TEST_SCHOOL_ID, 'B')
+
+    const response = await confirmRequest(edition)
+    expect(response.status).toBe(200)
+    const body = await response.json()
+    expect(body).toMatchObject({ recorded: true, repeated: false })
+    expect(Object.keys(body).sort()).toEqual(['at', 'recorded', 'repeated'])
+
+    const rows = await events()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ editionId: edition, schoolId: TEST_SCHOOL_ID, eventType: 'page_view', source: 'browser', agent: 'mobil' })
+    expect(rows[0]!.createdAt).toBe(body.at)
+    expect(rows.some((row) => row.editionId === other)).toBe(false)
+    // Privacy: neither the address nor the user agent can be read from the row.
+    const stored = JSON.stringify(rows[0])
+    expect(stored).not.toContain(ADDRESS)
+    expect(stored).not.toContain('iPhone')
+  })
+
+  it('a plain page load from a browser is not an opening — only the page’s confirmation is', async () => {
+    const edition = await seedEdition(await seedTest())
+    const result = await recordEditionAccess({ editionId: edition, via: 'page', userAgent: IPHONE, address: ADDRESS })
+    expect(result.recorded).toBe(false)
+    expect(await events()).toEqual([])
+  })
+
+  it('a link preview fetching the page is an automated request, never an opening', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
+    const result = await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    expect(result).toMatchObject({ recorded: true, repeated: false })
+    // A headless browser that runs the script and confirms stays a robot too.
+    await confirmRequest(edition, { ua: HEADLESS, address: '198.51.100.1' })
+
+    const rows = await events()
+    expect(rows.map((row) => [row.eventType, row.source]).sort()).toEqual([
+      ['automated_request', 'automated'],
+      ['automated_request', 'automated'],
+    ])
+    const history = await loadTestEditions(author, testId)
+    const summary = history!.editions[0]!
+    expect(summary).toMatchObject({ visits: 0, unknown: 0, automated: 2, lastVisitAt: null })
+  })
+
+  it('a request without a recognisable user agent is kept as unknown, apart from openings', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
+    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: null, address: ADDRESS })
+    const [row] = await events()
+    expect(row).toMatchObject({ eventType: 'automated_request', source: 'unknown', agent: 'neznamy' })
+    const summary = (await loadTestEditions(author, testId))!.editions[0]!
+    expect(summary.visits).toBe(0)
+  })
+
+  it('reloads from the same place fold into one event; a later opening is a repeat', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
+    const start = Date.parse('2026-12-01T08:00:00.000Z')
+    const at = (minutes: number) =>
+      recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: ADDRESS, now: start + minutes * 60_000 })
+
+    const first = await at(0)
+    const reload = await at(2)
+    expect(reload).toEqual(first)
+    expect(await events()).toHaveLength(1)
+
+    const later = await at(ACCESS_SETTINGS.dedupWindowMs / 60_000 + 5)
+    expect(later).toMatchObject({ recorded: true, repeated: true })
+    const rows = await events()
+    expect(rows.map((row) => row.eventType).sort()).toEqual(['page_view', 'repeat_visit'])
+
+    const summary = (await loadTestEditions(author, testId))!.editions[0]!
+    expect(summary).toMatchObject({ visits: 2, automated: 0, lastVisitAt: later.at })
+    expect(summary.events.map((event) => event.type)).toEqual(['repeat_visit', 'page_view'])
+  })
+
+  it('another device opening the same edition sees that it was opened before', async () => {
+    const edition = await seedEdition(await seedTest())
+    expect(await (await confirmRequest(edition)).json()).toMatchObject({ repeated: false })
+    expect(await (await confirmRequest(edition, { ua: DESKTOP, address: '198.51.100.9' })).json()).toMatchObject({
+      recorded: true,
+      repeated: true,
+    })
+  })
+
+  it('a preview before the opening does not make the opening a repeat', async () => {
+    const edition = await seedEdition(await seedTest())
+    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
+  })
+
+  it('protection off: nothing is recorded and the answer says so', async () => {
+    const edition = await seedEdition(await seedTest())
+    await setProtection(false)
+    expect(await (await confirmRequest(edition)).json()).toEqual({ recorded: false, repeated: false, at: null })
+    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    expect(await events()).toEqual([])
+    expect((await loadEditionNotice(edition))?.tracked).toBe(false)
+  })
+
+  it('an unknown edition answers like a disabled one', async () => {
+    expect(await (await confirmRequest('TM-2222-2222')).json()).toEqual({ recorded: false, repeated: false, at: null })
+    expect(await events()).toEqual([])
+  })
+})
+
+describe('flood protection', () => {
+  it('one address gets a 429 after the per-minute limit and nothing more is stored', async () => {
+    const edition = await seedEdition(await seedTest())
+    const statuses: number[] = []
+    for (let n = 0; n < ACCESS_SETTINGS.perAddressPerMinute + 3; n += 1) {
+      statuses.push((await confirmRequest(edition)).status)
+    }
+    expect(statuses.slice(0, ACCESS_SETTINGS.perAddressPerMinute).every((status) => status === 200)).toBe(true)
+    expect(statuses.slice(ACCESS_SETTINGS.perAddressPerMinute)).toEqual([429, 429, 429])
+    // Folded reloads: still just one event.
+    expect(await events()).toHaveLength(1)
+  })
+
+  it('one edition stores at most its cap per ten minutes, however many addresses ask', async () => {
+    const edition = await seedEdition(await seedTest())
+    const cap = ACCESS_SETTINGS.perEditionPer10Minutes
+    const now = Date.now()
+    let limited = 0
+    for (let n = 0; n < cap + 5; n += 1) {
+      const result = await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: `10.0.${n >> 8}.${n & 255}`, now })
+      if (result.limited) limited += 1
+    }
+    expect(limited).toBe(5)
+    expect(await events()).toHaveLength(cap)
+  })
+})
+
+describe('retention', () => {
+  it('drops events past retention and clears day-old dedup keys', async () => {
+    const edition = await seedEdition(await seedTest())
+    const now = Date.parse('2026-12-19T10:00:00.000Z')
+    const daysAgo = (days: number) => now - days * 24 * 60 * 60 * 1000
+    for (const [days, address] of [[ACCESS_SETTINGS.retentionDays + 1, '10.0.0.1'], [2, '10.0.0.2'], [0, '10.0.0.3']] as const) {
+      await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address, now: daysAgo(days) })
+    }
+    expect(await cleanupEditionEvents(now)).toBe(1)
+    const rows = (await events()).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.dedupKey).toBeNull()
+    expect(rows[1]!.dedupKey).not.toBeNull()
+  })
+})
+
+describe('who sees the history', () => {
+  it('the author and colleagues who may see the test; nobody for a private test of someone else', async () => {
+    const shared = await seedTest('skola')
+    const own = await seedTest('soukrome')
+    await seedEdition(shared)
+    await seedEdition(own)
+
+    expect((await loadTestEditions(author, shared))!.editions).toHaveLength(1)
+    expect((await loadTestEditions(colleague, shared))!.editions).toHaveLength(1)
+    expect((await loadTestEditions(author, own))!.editions).toHaveLength(1)
+    expect(await loadTestEditions(colleague, own)).toBeNull()
+  })
+
+  it('another school sees neither the test nor its editions', async () => {
+    const testId = await seedTest()
+    await seedEdition(testId)
+    const foreign = { ...author, schoolId: FOREIGN_SCHOOL }
+    expect(await loadTestEditions(foreign, testId)).toBeNull()
+  })
+
+  it('editions of another school under the same test id never leak into the list', async () => {
+    const testId = await seedTest()
+    await setProtection(true, FOREIGN_SCHOOL)
+    const foreignEdition = await seedEdition(testId, FOREIGN_SCHOOL)
+    await confirmRequest(foreignEdition)
+    const history = await loadTestEditions(author, testId)
+    expect(history!.editions).toEqual([])
+  })
+
+  it('the confirm endpoint is public, the history is not', () => {
+    expect(isPublicPath('/api/vydani/TM-7K4P-29QX/pristup')).toBe(true)
+    expect(isPublicPath('/tests/abc/vydani')).toBe(false)
+  })
+})
