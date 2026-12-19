@@ -4,6 +4,11 @@ packages:
 
 overrides:
   '@testmaker/ui>react-dom': ^19.3.0
+  # Security floors for packages that only come in through others (pnpm audit);
+  # a line can go once the parent itself asks for a fixed version.
+  vite: ^8.3.8
+  '@vercel/cli-config>zod': ^4.6.7
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
 
 allowBuilds:
   '@tailwindcss/oxide': true
