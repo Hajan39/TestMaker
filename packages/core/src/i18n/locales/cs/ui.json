@@ -1,6 +1,7 @@
 {
   "appShell": {
-    "skipToContent": "Přeskočit na obsah"
+    "skipToContent": "Přeskočit na obsah",
+    "mainNav": "Hlavní navigace"
   },
   "dataTable": {
     "sort": "Seřadit"
@@ -20,7 +21,7 @@
   },
   "print": {
     "preparing": "Připravuji tisk…",
-    "failed": "PDF se nepodařilo připravit.",
+    "failed": "Soubor se nepodařilo připravit.",
     "retry": "Zkus to za chvíli znovu; když to nepomůže, obnov stránku."
   },
   "threePane": {
@@ -37,7 +38,6 @@
     },
     "header": {
       "titlePlaceholder": "Název písemky",
-      "variantB": "(varianta B)",
       "points": "Body: ______ / {{total}}",
       "grade": "Známka: ______",
       "teacher": "Vyučující: {{teacher}}",

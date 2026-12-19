@@ -14,7 +14,7 @@ export default function TopicNotFound() {
         title={t('library:topicPage.notFoundTitle')}
         hint={t('library:topicPage.notFoundHint')}
         action={
-          <Link href="/?vse=1">
+          <Link href="/">
             <Button>{t('library:topicPage.allClasses')}</Button>
           </Link>
         }

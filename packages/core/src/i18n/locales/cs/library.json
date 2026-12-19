@@ -494,5 +494,9 @@
     "alphabeticalHint": "Témata jsou podle abecedy. Přeskládáš je přetažením za úchyt.",
     "sortAlphabetically": "Seřadit podle abecedy",
     "handleLabel": "Přesunout téma {{name}}"
+  },
+  "continueClass": {
+    "label": "Naposledy otevřený ročník",
+    "action": "Pokračovat"
   }
 }

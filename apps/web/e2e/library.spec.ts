@@ -83,7 +83,7 @@ test.describe('manual library management', () => {
 
       // The change shows in the home page tile too. The sidebar link now carries
       // the same name, so look only in the content area.
-      await page.goto('/?vse=1')
+      await page.goto('/')
       const introContent = page.getByRole('region', { name: 'Ročníky' })
       await expect(introContent.getByText(GRADE_NEW, { exact: false })).toBeVisible()
 
@@ -106,8 +106,7 @@ test.describe('manual library management', () => {
       await expect(page.getByRole('heading', { name: GRADE_SECOND, exact: true })).toBeVisible()
 
       // --- Renaming the subject --------------------------------------------
-      // `?vse=1`, otherwise the home page would redirect to the last opened class.
-      await page.goto('/?vse=1')
+      await page.goto('/')
       const sectionAgain = page.locator('section', { has: subjectHeading }).last()
       await sectionAgain.getByRole('button', { name: 'Přejmenovat předmět' }).click()
       await fillDialog(page, 'Název předmětu', SUBJECT_NEW, 'Uložit')

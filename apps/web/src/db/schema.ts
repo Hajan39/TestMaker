@@ -18,6 +18,8 @@ import type {
   RegenerateReason,
   TemplateConfig,
   TestHeaderConfig,
+  TestVisibility,
+  VariantOptions,
 } from '@testmaker/core/schema'
 import type { Role, UserStatus } from '../lib/role'
 
@@ -59,6 +61,12 @@ export const schools = sqliteTable(
     principal: text('principal'),
     /** The school's grade scale for the key (`GradeScale`); empty means the built-in one. */
     gradeScale: text('grade_scale', { mode: 'json' }).$type<GradeScale>(),
+    /**
+     * Protection layers on printed tests (watermark, background, microtext,
+     * QR, edition id — `lib/editions.ts`). The manager turns it on for the
+     * whole school; teachers print exactly as before. Off by default.
+     */
+    pdfProtection: integer('pdf_protection', { mode: 'boolean' }).notNull().default(false),
     createdAt: text('created_at').notNull().default(now),
   },
   (table) => [
@@ -602,10 +610,11 @@ export const tests = sqliteTable(
     /**
      * `soukrome` is visible only to the author, `skola` to colleagues too —
      * when someone falls ill, their test must be printable without composing
-     * it again. The app creates tests as `skola` explicitly; the column default
-     * stays `soukrome` because changing it would rebuild the table in SQLite.
+     * it again; `skola_uprava` lets colleagues edit it as well. The app creates
+     * tests as `skola` explicitly; the column default stays `soukrome` because
+     * changing it would rebuild the table in SQLite.
      */
-    visibility: text('visibility').notNull().default('soukrome').$type<'soukrome' | 'skola'>(),
+    visibility: text('visibility').notNull().default('soukrome').$type<TestVisibility>(),
     /**
      * A test or a worksheet. A worksheet shares the editor, templates and
      * printing with tests, but has its own tab and always prints without
@@ -640,6 +649,8 @@ export const tests = sqliteTable(
     gradeId: text('grade_id').references(() => grades.id, { onDelete: 'set null' }),
     header: text('header', { mode: 'json' }).notNull().$type<TestHeaderConfig>(),
     variants: integer('variants').notNull().default(1),
+    /** How variant B is built (`variantOptionsSchema`); `null` = defaults. */
+    variantOptions: text('variant_options', { mode: 'json' }).$type<VariantOptions>(),
     showKey: integer('show_key', { mode: 'boolean' }).notNull().default(true),
     createdAt: text('created_at').notNull().default(now),
     updatedAt: text('updated_at').notNull().default(now),
@@ -747,6 +758,25 @@ export const aiCalls = sqliteTable(
     index('ai_calls_created_idx').on(table.createdAt),
     index('ai_calls_school_idx').on(table.schoolId, table.createdAt),
   ],
+)
+
+/**
+ * One issued PDF edition of a protected test: just enough to trace a leaked
+ * copy back to the test, school, variant and time — no content, no names.
+ * Every copy printed from one PDF shares the edition, it does not identify a
+ * pupil. `testId` has no foreign key on purpose: tracing must outlive the test.
+ */
+export const pdfEditions = sqliteTable(
+  'pdf_editions',
+  {
+    /** `TM-XXXX-XXXX` — printed on the paper and in the QR link. */
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    testId: text('test_id').notNull(),
+    variant: text('variant').notNull().$type<'A' | 'B'>(),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (table) => [index('pdf_editions_school_idx').on(table.schoolId, table.createdAt)],
 )
 
 export type SubjectRow = typeof subjects.$inferSelect

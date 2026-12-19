@@ -61,7 +61,7 @@ export function RowActions({
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+      <DropdownMenuContent align="end" className="max-w-xs">{children}</DropdownMenuContent>
     </DropdownMenu>
   )
 }

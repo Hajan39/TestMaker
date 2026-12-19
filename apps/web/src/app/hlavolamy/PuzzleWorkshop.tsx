@@ -46,7 +46,7 @@ import {
   LoadingLines,
   PaperPuzzle,
   PaperSheet,
-  printPdf,
+  downloadPdf,
   Select,
   SelectContent,
   SelectItem,
@@ -311,6 +311,7 @@ interface TestOption {
   title: string
   updatedAt?: string
   mine?: boolean | number
+  visibility?: string
 }
 
 interface Confirmation {
@@ -595,7 +596,7 @@ export function PuzzleWorkshop({
     return save({ quiet: true })
   }
 
-  /** Printing always goes from the saved puzzle, so the paper matches the library. */
+  /** The PDF always comes from the saved puzzle, so the paper matches the library. */
   async function print(withKey: boolean): Promise<void> {
     if (blockedReason) {
       toast.error(blockedReason)
@@ -607,7 +608,7 @@ export function PuzzleWorkshop({
       const id = await savedId()
       if (!id) return
       if (wasDirty) toast.success(t('puzzles:workshop.print.savedAndPrinting'))
-      await printPdf(`/api/puzzles/${id}/pdf${withKey ? '?key=1' : ''}`)
+      await downloadPdf(`/api/puzzles/${id}/pdf${withKey ? '?key=1' : ''}`)
     } catch (error) {
       toast.error(errorMessage(error, t('puzzles:workshop.print.failed')))
     } finally {
@@ -625,8 +626,12 @@ export function PuzzleWorkshop({
     setTests('loading')
     try {
       const data = await requestJson<{ tests: TestOption[] }>('/api/tests', undefined, t('puzzles:workshop.tests.loadFailed'))
-      // Only own tests can be added to; tests shared by colleagues are read-only.
-      setTests((data.tests ?? []).filter((test) => test.mine === undefined || Boolean(test.mine)))
+      // Only own tests and those shared for editing can be added to; others are read-only.
+      setTests(
+        (data.tests ?? []).filter(
+          (test) => test.mine === undefined || Boolean(test.mine) || test.visibility === 'skola_uprava',
+        ),
+      )
     } catch (error) {
       setTests(null)
       toast.error(errorMessage(error, t('puzzles:workshop.tests.loadFailed')))
@@ -768,20 +773,26 @@ export function PuzzleWorkshop({
           ) : (
             <ul className="mt-3 divide-y divide-line" data-slot="puzzle-list">
               {list.map((puzzle) => (
-                <li key={puzzle.id} className="flex flex-wrap items-center gap-2 py-2">
-                  <button
-                    type="button"
-                    disabled={opening !== null}
-                    className="min-w-0 flex-1 text-left text-sm text-fg hover:underline disabled:opacity-60"
-                    onClick={() => unlessDirty(t('puzzles:workshop.discard.actionOpen'), () => openPuzzle(puzzle.id))}
-                  >
-                    {opening === puzzle.id ? t('puzzles:workshop.openingShort') : puzzle.title}
-                  </button>
-                  <Badge variant="secondary">{t(`puzzles:kinds.${puzzle.kind}`)}</Badge>
-                  <span className="text-sm text-fg-muted">
-                    {puzzle.topicName ?? t('puzzles:workshop.saved.noTopic')} ·{' '}
-                    {t('puzzles:words', { count: puzzle.entryCount })}
-                  </span>
+                <li key={puzzle.id} className="flex items-start gap-2 py-2">
+                  {/* Title on its own line, kind and topic under it: side by side in
+                      a narrow column the title broke after every word. */}
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      disabled={opening !== null}
+                      className="text-left text-sm break-words text-fg hover:underline disabled:opacity-60"
+                      onClick={() => unlessDirty(t('puzzles:workshop.discard.actionOpen'), () => openPuzzle(puzzle.id))}
+                    >
+                      {opening === puzzle.id ? t('puzzles:workshop.openingShort') : puzzle.title}
+                    </button>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary">{t(`puzzles:kinds.${puzzle.kind}`)}</Badge>
+                      <span className="text-sm text-fg-muted">
+                        {puzzle.topicName ?? t('puzzles:workshop.saved.noTopic')} ·{' '}
+                        {t('puzzles:words', { count: puzzle.entryCount })}
+                      </span>
+                    </div>
+                  </div>
                   <RowActions label={t('puzzles:workshop.saved.actions', { title: puzzle.title })}>
                     <DropdownMenuItem
                       onSelect={() => unlessDirty(t('puzzles:workshop.discard.actionOpen'), () => openPuzzle(puzzle.id))}
@@ -1111,7 +1122,7 @@ export function PuzzleWorkshop({
                 aria-describedby={showBlocked ? 'puzzle-blocked' : undefined}
                 onClick={() => void print(false)}
               >
-                {t('common:actions.print')}
+                {t('common:actions.download')}
               </BusyButton>
               <BusyButton
                 variant="outline"

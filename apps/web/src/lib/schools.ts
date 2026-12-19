@@ -23,6 +23,7 @@ export type SchoolRow = {
   slug: string
   googleDomain: string | null
   googleAutoJoin: boolean
+  pdfProtection: boolean
   accountCount: number
 } & { [K in SchoolDetailKey]: string | null }
 
@@ -30,6 +31,7 @@ export type SchoolChanges = {
   name?: string
   googleDomain?: string | null
   googleAutoJoin?: boolean
+  pdfProtection?: boolean
 } & { [K in SchoolDetailKey]?: string | null }
 
 const detailsSchema = z.object(
@@ -44,6 +46,7 @@ export const schoolChangesSchema = z
     name: z.string().max(200).optional(),
     googleDomain: z.string().max(200).nullable().optional(),
     googleAutoJoin: z.boolean().optional(),
+    pdfProtection: z.boolean().optional(),
   })
   .extend(detailsSchema.shape)
 
@@ -73,6 +76,7 @@ export async function listSchools(scope: Scope): Promise<SchoolRow[] | null> {
       slug: schools.slug,
       googleDomain: schools.googleDomain,
       googleAutoJoin: schools.googleAutoJoin,
+      pdfProtection: schools.pdfProtection,
       street: schools.street,
       city: schools.city,
       postalCode: schools.postalCode,
@@ -106,6 +110,7 @@ export async function createSchool(scope: Scope, input: SchoolChanges): Promise<
     slug: await freeSlug(slugFromName(name)),
     googleDomain,
     googleAutoJoin: input.googleAutoJoin ?? false,
+    pdfProtection: input.pdfProtection ?? false,
     ...detailsToStore(input),
   })
   await seedTemplates(db, id)
@@ -139,6 +144,7 @@ export async function updateSchool(
     patch.googleDomain = googleDomain
   }
   if (changes.googleAutoJoin !== undefined) patch.googleAutoJoin = changes.googleAutoJoin
+  if (changes.pdfProtection !== undefined) patch.pdfProtection = changes.pdfProtection
 
   if (Object.keys(patch).length > 0) {
     await db.update(schools).set(patch).where(eq(schools.id, schoolId))

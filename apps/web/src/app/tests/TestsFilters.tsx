@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  Button,
   Input,
   Label,
   Select,
@@ -76,8 +77,10 @@ export function TestsFilters({
   }, [text, search, templateId, gradeId, apply])
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <div className="w-56">
+    // On a phone the search spans the row and the two selects share the next
+    // one — stacked full-width they pushed the list a screen down.
+    <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+      <div className="col-span-2 sm:w-56">
         <Label htmlFor="test-search">{t('tests:filters.search')}</Label>
         <Input
           id="test-search"
@@ -86,7 +89,7 @@ export function TestsFilters({
           onChange={(event) => setText(event.target.value)}
         />
       </div>
-      <div className="w-52">
+      <div className="min-w-0 sm:w-52">
         <Label htmlFor="test-template">{t('tests:filters.template')}</Label>
         <Select
           value={templateId || 'vse'}
@@ -107,7 +110,7 @@ export function TestsFilters({
           </SelectContent>
         </Select>
       </div>
-      <div className="w-52">
+      <div className="min-w-0 sm:w-52">
         <Label htmlFor="test-grade">{t('tests:filters.grade')}</Label>
         <Select
           value={gradeId || 'vse'}
@@ -128,7 +131,20 @@ export function TestsFilters({
           </SelectContent>
         </Select>
       </div>
-      {navigating ? <p className="pb-2 text-sm text-fg-muted">{t('tests:filters.searching')}</p> : null}
+      {/* With results on screen the "no match" reset is not there — without
+          this the teacher had to undo each filter by hand. */}
+      {text.trim() || templateId || gradeId ? (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setText('')
+            apply({ search: '', templateId: '', gradeId: '' })
+          }}
+        >
+          {t('tests:overview.noMatch.clear')}
+        </Button>
+      ) : null}
+      {navigating ? <p className="col-span-2 pb-2 text-sm text-fg-muted">{t('tests:filters.searching')}</p> : null}
     </div>
   )
 }

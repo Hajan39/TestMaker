@@ -21,7 +21,7 @@ import { PrintMenuItems } from '@/components/PrintMenu'
 import { RowActions } from '@/components/RowActions'
 import { errorMessage, requestJson } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
-import type { TestKind } from '@testmaker/core/schema'
+import type { TestKind, TestVisibility } from '@testmaker/core/schema'
 import { testPath } from './paths'
 import { formatDate } from '@testmaker/core/dates'
 import { KindMark } from '@/components/KindMark'
@@ -41,8 +41,9 @@ export interface TestRowData {
   topicName: string | null
   /** All items except page breaks — counted instead of questions for a worksheet. */
   itemCount: number
-  /** Own test; one shared by a colleague can only be opened, printed and copied. */
+  /** Own test; a colleague's can be opened, printed and copied — edited only when shared for editing. */
   mine: boolean
+  visibility: TestVisibility
   updatedAt: string
 }
 
@@ -51,7 +52,7 @@ export interface TestRowData {
  * questions. Delete is in it, in red and with confirmation; it cannot be hit by
  * accident.
  */
-export function TestActions({ row }: { row: TestRowData }) {
+export function TestActions({ row, pdfProtection = false }: { row: TestRowData; pdfProtection?: boolean }) {
   const router = useRouter()
   const [confirmOpen, setConfirmOpen] = useState(false)
   // What is happening to the test right now. The menu closes on click, so the
@@ -124,17 +125,17 @@ export function TestActions({ row }: { row: TestRowData }) {
         busy={pdfWork ?? (copying ? t('tests:row.copying') : null)}
       >
         <DropdownMenuItem asChild>
-          <Link href={testPath(row.kind, row.id)}>{row.mine ? t('common:actions.edit') : t('common:actions.open')}</Link>
+          <Link href={testPath(row.kind, row.id)}>{row.mine || row.visibility === 'skola_uprava' ? t('common:actions.edit') : t('common:actions.open')}</Link>
         </DropdownMenuItem>
         {/* The menu closes on click — copying shows in place of the
             three-dot button, just like printing. */}
         <DropdownMenuItem onSelect={() => copyMutation.mutate()}>{t('tests:row.copy')}</DropdownMenuItem>
-        {/* Print and download take their labels from the shared menu — so the
-            test list and the builder cannot disagree on what "Vytisknout"
-            actually does with the answer key. */}
+        {/* Downloads take their labels from the shared menu — so the test list
+            and the builder cannot disagree on which file carries the answers. */}
         <PrintMenuItems
           testId={row.id}
           variants={row.variants}
+          pdfProtection={pdfProtection}
           onRun={(action) => void withPdfWork(action.busyLabel, action.run)}
         />
         {/* Only the author may delete — for a shared test the server would answer "not found". */}
@@ -214,7 +215,7 @@ export function TestBadges({ row }: { row: TestRowData }) {
  * column and the whole action menu would sit off screen and nothing could be
  * done with the test at all.
  */
-export function TestCard({ row }: { row: TestRowData }) {
+export function TestCard({ row, pdfProtection = false }: { row: TestRowData; pdfProtection?: boolean }) {
   return (
     <li
       className={
@@ -233,7 +234,7 @@ export function TestCard({ row }: { row: TestRowData }) {
           </Link>
           <TestBadges row={row} />
         </div>
-        <TestActions row={row} />
+        <TestActions row={row} pdfProtection={pdfProtection} />
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-fg-soft">
         {row.kind === 'pracovni_list' ? (

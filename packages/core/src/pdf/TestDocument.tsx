@@ -1,18 +1,20 @@
 import { Circle, Document, Page, Path, Svg, Text, View } from '@react-pdf/renderer'
+import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import type { Question } from '../schema/question'
 import { puzzleInstructions, type PuzzleContent } from '../schema/puzzle'
 import { resolveQuestionStyle, type TemplateConfig, type TemplateTheme } from '../schema/template'
-import { itemQuestion, type RenderableTest, type ResolvedTestItem } from '../schema/test'
+import type { RenderableTest, ResolvedTestItem } from '../schema/test'
 import { formatAcceptedAnswers, formatAnswer, formatGradeBoundaries, formatPartialScoring } from './answerKey'
 import { puzzleHeadShown, puzzleKeepsTogether } from './estimate'
-import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT, PAGE_WIDTH, puzzleForVariant } from './layout'
+import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT, PAGE_WIDTH, printedItems } from './layout'
 import { QuestionBody } from './QuestionBody'
 import { PuzzleBody } from './PuzzleBody'
 import { TableBlock, TextBlock } from './WorksheetBlocks'
-import { buildVariant } from './shuffle'
 import { pagePadding, questionLabel } from './styles'
 import { sanitizeText } from './text'
+import { qrModules } from './protection'
+import { ProtectionLayer, QrMark } from './ProtectionLayer'
 
 const LIGHT = '0.6pt solid #999'
 
@@ -26,16 +28,10 @@ export function TestDocument({
   filled = false,
   assets,
   gradeScale,
+  protection,
 }: RenderableTest) {
   const config = template.config
-  // A puzzle in variant B gets a different seed — grid and key then use the same one.
-  const ordered = buildVariant(items, variant, test.id).map((item) =>
-    item.kind === 'puzzle' && item.puzzle
-      ? { ...item, puzzle: puzzleForVariant(item.puzzle, variant) }
-      : item.kind === 'question' && item.question
-        ? { ...item, question: itemQuestion(item.question, item) }
-        : item,
-  )
+  const ordered = printedItems(items, variant, test)
   const questions = ordered.filter((i) => i.kind === 'question' && i.question)
   const total = questions.reduce(
     (sum, i) => sum + (i.pointsOverride ?? i.question?.points ?? 0),
@@ -43,17 +39,28 @@ export function TestDocument({
   )
 
   let questionIndex = -1
-  // A standalone puzzle (see `loadRenderablePuzzle`) has no variant —
-  // "variant A" in the key and footer would only confuse.
-  const standalonePuzzle = ordered.length === 1 && ordered[0]?.kind === 'puzzle' && test.variants === 1
-  // Worksheets are not split into variants in the app — "variant A" would only confuse.
-  const variantLabel =
-    (standalonePuzzle || (test.kind === 'pracovni_list' && test.variants === 1)) && variant === 'A' ? null : variant
+  // The letter belongs to the title only when there is something to tell
+  // apart: "Kostra A" / "Kostra B". A single-variant test, a worksheet or a
+  // standalone puzzle (all `variants === 1`) prints its plain title.
+  const title =
+    test.variants === 2 || variant === 'B' ? t('pdf:header.variantTitle', { title: test.title, variant }) : test.title
   const firstContent = ordered.findIndex((item) => item.kind !== 'page_break')
   const heading = { title: test.title, description: test.description }
+  // Drawn once per document and repeated on every page by `fixed`.
+  // The background layers go under everything; the QR over the margin
+  // decorations, so nothing crosses the code.
+  const protectionLayer = protection ? <ProtectionLayer protection={protection} title={test.title} /> : null
+  const qr = protection ? qrModules(protection.verifyUrl) : null
+  const qrMark = qr ? <QrMark modules={qr} config={config} /> : null
 
   return (
-    <Document title={test.title} author={test.header.teacher || undefined}>
+    <Document
+      title={title}
+      author={test.header.teacher || undefined}
+      creator="TestMaker"
+      subject={protection ? t('pdf:protection.subject', { id: protection.editionId }) : undefined}
+      keywords={protection ? ['TestMaker', protection.editionId, protection.schoolName].filter(Boolean).join(', ') : undefined}
+    >
       <Page
         size="A4"
         style={{
@@ -64,9 +71,10 @@ export function TestDocument({
           color: '#111',
         }}
       >
+        {protectionLayer}
         <PageDecoration theme={config.theme} />
         {config.header.show ? (
-          <Header test={test} config={config} totalPoints={total} variant={variant} />
+          <Header test={test} title={title} config={config} totalPoints={total} />
         ) : null}
 
         {ordered.map((item, index) => {
@@ -168,7 +176,8 @@ export function TestDocument({
           return null
         })}
 
-        {config.footer ? <Footer variant={variantLabel} testTitle={test.title} /> : null}
+        {config.footer ? <Footer title={title} editionId={protection?.editionId} /> : null}
+        {qrMark}
       </Page>
 
       {withKey ? (
@@ -177,9 +186,11 @@ export function TestDocument({
           config={config}
           items={ordered}
           variant={variant}
-          variantLabel={variantLabel}
+          title={title}
           totalPoints={total}
           gradeScale={gradeScale}
+          protectionLayer={protectionLayer}
+          qrMark={qrMark}
         />
       ) : null}
     </Document>
@@ -188,14 +199,15 @@ export function TestDocument({
 
 function Header({
   test,
+  title,
   config,
   totalPoints,
-  variant,
 }: {
   test: RenderableTest['test']
+  /** Title with the variant letter when the test has two variants. */
+  title: string
   config: TemplateConfig
   totalPoints: number
-  variant: 'A' | 'B'
 }) {
   const showScore = config.header.scoreBox && test.graded
   const values: Record<string, string> = {
@@ -221,8 +233,7 @@ function Header({
               color: config.theme.accent,
             }}
           >
-            {sanitizeText(config.header.title.uppercase ? test.title.toUpperCase() : test.title)}
-            {variant === 'B' ? `  ${t('pdf:header.variantB')}` : ''}
+            {sanitizeText(config.header.title.uppercase ? title.toUpperCase() : title)}
           </Text>
           {showScore ? (
             <View style={{ width: 110, border: '1pt solid #111', padding: 4 }}>
@@ -423,17 +434,23 @@ function KeyPage({
   config,
   items,
   variant,
-  variantLabel,
+  title,
   totalPoints,
   gradeScale,
+  protectionLayer,
+  qrMark,
 }: {
   test: RenderableTest['test']
   config: TemplateConfig
   items: ResolvedTestItem[]
   variant: 'A' | 'B'
-  variantLabel: 'A' | 'B' | null
+  /** Title with the variant letter when the test has two variants. */
+  title: string
   totalPoints: number
   gradeScale: RenderableTest['gradeScale']
+  /** The key leaks the answers — the most valuable page to trace, so it is protected too. */
+  protectionLayer: ReactNode
+  qrMark: ReactNode
 }) {
   let index = -1
   return (
@@ -447,9 +464,9 @@ function KeyPage({
         color: '#111',
       }}
     >
+      {protectionLayer}
       <Text style={{ fontSize: 14, fontWeight: 'bold', marginBottom: 2 }}>
-        {t('pdf:key.title', { title: sanitizeText(test.title) })}
-        {variantLabel ? ` ${t('pdf:key.variant', { variant: variantLabel })}` : ''}
+        {t('pdf:key.title', { title: sanitizeText(title) })}
       </Text>
       {test.graded ? (
         <View style={{ marginBottom: 10 }}>
@@ -516,11 +533,12 @@ function KeyPage({
           </View>
         )
       })}
+      {qrMark}
     </Page>
   )
 }
 
-function Footer({ variant, testTitle }: { variant: 'A' | 'B' | null; testTitle: string }) {
+function Footer({ title, editionId }: { title: string; editionId?: string }) {
   return (
     <View
       fixed
@@ -542,8 +560,8 @@ function Footer({ variant, testTitle }: { variant: 'A' | 'B' | null; testTitle: 
       }}
     >
       <Text style={{ fontSize: 8, color: '#777' }}>
-        {sanitizeText(testTitle)}
-        {variant ? ` · ${t('pdf:footer.variant', { variant })}` : ''}
+        {sanitizeText(title)}
+        {editionId ? `  ·  ${editionId}` : ''}
       </Text>
       <Text
         style={{ fontSize: 8, color: '#777' }}

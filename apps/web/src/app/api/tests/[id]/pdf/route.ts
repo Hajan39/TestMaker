@@ -1,6 +1,6 @@
-import { renderTestToBuffer } from '@testmaker/core/pdf/node'
-import { loadRenderableTest } from '@/lib/tests'
 import { t } from '@testmaker/core/i18n'
+import { renderTestPdf } from '@/lib/editions'
+import { publicOrigin } from '@/lib/share'
 import { withScope } from '@/lib/user'
 
 export const runtime = 'nodejs'
@@ -18,13 +18,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const withKey = url.searchParams.get('key') === '1'
   const filled = url.searchParams.get('filled') === '1'
 
-  // Someone else's test can't get here even with a guessed id: `loadRenderableTest`
+  // Someone else's test can't get here even with a guessed id: `renderTestPdf`
   // only lets through own or shared ones.
-  const renderable = await loadRenderableTest(account, id, { variant, withKey, filled })
-  if (!renderable) return new Response(t('tests:api.testNotFound'), { status: 404 })
+  const pdf = await renderTestPdf(account, id, { variant, withKey, filled, origin: publicOrigin(request) })
+  if (!pdf) return new Response(t('tests:api.testNotFound'), { status: 404 })
 
-  const buffer = await renderTestToBuffer(renderable)
-  const safeTitle = renderable.test.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'test'
+  const { buffer } = pdf
+  const safeTitle = pdf.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'test'
   const suffix = filled ? t('tests:pdfFile.filledSuffix') : withKey ? t('tests:pdfFile.keySuffix') : ''
   const fileName = `${safeTitle} ${variant}${suffix}.pdf`
 
