@@ -1,0 +1,48 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":dependencyDashboard", ":semanticCommits"],
+  "timezone": "Europe/Prague",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "labels": ["dependencies"],
+  "rangeStrategy": "bump",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "security"],
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  },
+  "packageRules": [
+    {
+      "description": "One weekly pull request for all minor and patch updates.",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0/",
+      "groupName": "minor and patch updates"
+    },
+    {
+      "description": "Next.js changes behaviour between minors; it gets its own pull request and a full e2e run.",
+      "matchPackageNames": ["next", "eslint-config-next", "@next/**"],
+      "groupName": "next.js"
+    },
+    {
+      "description": "The PDF renderer decides how every printed test looks; never bundled with anything else.",
+      "matchPackageNames": ["@react-pdf/**", "fontkit"],
+      "groupName": "pdf renderer"
+    },
+    {
+      "description": "fontkit carries a local patch (patches/fontkit@2.0.4.patch); a new version needs the patch redone by hand.",
+      "matchPackageNames": ["fontkit"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "GitHub Actions in one pull request.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    }
+  ]
+}
