@@ -38,8 +38,12 @@ export const ACCESS_SETTINGS = {
   retentionDays: 180,
   /** Dedup keys are cleared after this — they serve only the window above. */
   dedupKeyLifetimeMs: 24 * 60 * 60 * 1000,
-  /** Requests per address per minute (opening and robot fetches together). */
-  perAddressPerMinute: 20,
+  /**
+   * Requests per address per minute (opening and robot fetches together). A
+   * whole school sits behind one address, so this must let a few classes scan
+   * in the same minute; the per-edition caps below do the rest.
+   */
+  perAddressPerMinute: 120,
   /** Events stored per edition per ten minutes — a whole class scanning at once fits. */
   perEditionPer10Minutes: 120,
   /** Events kept per edition at all; further ones are turned away. */
@@ -197,7 +201,10 @@ export async function recordEditionAccess({
     dedupKey,
   })
   // ponytail: cleanup on write (randomly once per ~200 writes); a cron job once it is needed.
-  if (Math.random() < 1 / ACCESS_SETTINGS.cleanupEvery) await cleanupEditionEvents(now)
+  // The event is stored by now — a failed cleanup must not turn it into an error.
+  if (Math.random() < 1 / ACCESS_SETTINGS.cleanupEvery) {
+    await cleanupEditionEvents(now).catch((error) => console.error('Failed to clean up edition events:', error))
+  }
   return { recorded: true, repeated: eventType === 'repeat_visit', at, limited: false }
 }
 

@@ -303,6 +303,19 @@ describe('flood protection in the database', () => {
   })
 })
 
+describe('a class behind one school address', () => {
+  it('thirty pupils scanning in the same minute are all recorded', async () => {
+    const edition = await seedEdition(await seedTest())
+    const statuses: number[] = []
+    for (let pupil = 0; pupil < 30; pupil += 1) {
+      // Same address, each phone a slightly different browser build.
+      statuses.push((await confirmRequest(edition, { ua: IPHONE.replace('18_1', `18_${pupil}`) })).status)
+    }
+    expect(statuses.every((status) => status === 200)).toBe(true)
+    expect(await events()).toHaveLength(30)
+  })
+})
+
 describe('retention', () => {
   it('drops events past retention and clears day-old dedup keys', async () => {
     const edition = await seedEdition(await seedTest())

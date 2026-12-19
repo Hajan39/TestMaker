@@ -46,12 +46,14 @@ export default async function EditionNoticePage({ params }: { params: Promise<{ 
 
   if (tracked) {
     const requestHeaders = await headers()
+    // The log must never take the notice down: what the page says matters
+    // more than one robot's line in the history.
     await recordEditionAccess({
       editionId: id,
       via: 'page',
       userAgent: requestHeaders.get('user-agent'),
       address: requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
-    })
+    }).catch((error) => console.error('Failed to record edition access:', error))
   }
 
   const editionLine = (
