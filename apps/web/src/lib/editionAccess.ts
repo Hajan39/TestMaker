@@ -269,6 +269,29 @@ function inPrintOrder<T extends { id: string; createdAt: string; batchId: string
   )
 }
 
+/** What a teacher types or reads off a photo, as an edition id — or `null` when it cannot be one. */
+export function parseEditionId(input: string | null | undefined): string | null {
+  const id = (input ?? '').trim().toUpperCase().replace(/\s+/g, '')
+  return EDITION_ID_PATTERN.test(id) ? id : null
+}
+
+/**
+ * Finds the test an edition was printed from, so a number read off a leaked
+ * photo leads to its history. Only within the scope's school and only for a
+ * test the scope may see — anything else is "not found", as everywhere.
+ */
+export async function findEditionTest(scope: Scope, editionId: string): Promise<string | null> {
+  const id = parseEditionId(editionId)
+  if (!id) return null
+  const [edition] = await db
+    .select({ testId: pdfEditions.testId })
+    .from(pdfEditions)
+    .where(and(eq(pdfEditions.id, id), eq(pdfEditions.schoolId, scope.schoolId), eq(pdfEditions.status, 'issued')))
+    .limit(1)
+  if (!edition) return null
+  return (await loadTest(scope, edition.testId)) ? edition.testId : null
+}
+
 /** Events shown per edition; older ones still count in the numbers. */
 const EVENTS_SHOWN = 100
 

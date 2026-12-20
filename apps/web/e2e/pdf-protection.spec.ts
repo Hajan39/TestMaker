@@ -326,6 +326,23 @@ test('unique copies: an optional export where every paper has its own edition, l
     await expect(cards.nth(1).getByTestId('stat-visits')).toContainText('1')
     await expect(cards.nth(2).getByTestId('stat-visits')).toContainText('0')
 
+    // A number read off a leaked paper finds its copy — from any test's
+    // history, typed in lower case.
+    const search = page.getByLabel('Najít vydání podle čísla')
+    await search.fill('tm-12')
+    await page.getByRole('button', { name: 'Najít' }).click()
+    await expect(page.getByTestId('edition-search-error')).toBeVisible()
+    await search.fill(secondCopy.toLowerCase())
+    await page.getByRole('button', { name: 'Najít' }).click()
+    await expect(page).toHaveURL(new RegExp(`vydani=${secondCopy}$`))
+    await expect(cards.first()).toHaveAttribute('data-edition', secondCopy)
+    await expect(cards.first().getByTestId('edition-found')).toBeVisible()
+    await expect(cards.first().getByTestId('edition-copy')).toHaveText('kopie 2 z 3')
+    await page.getByLabel('Najít vydání podle čísla').fill('TM-2222-2222')
+    await page.getByRole('button', { name: 'Najít' }).click()
+    await expect(page.getByTestId('edition-not-found')).toBeVisible()
+    await page.goto(`/tests/${id}/vydani`)
+
     // The ordinary download stays what it was: one edition for the whole
     // print, no copy number.
     expect((await page.request.get(`/api/tests/${id}/pdf?variant=A`)).ok()).toBe(true)

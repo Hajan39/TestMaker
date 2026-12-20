@@ -18,7 +18,8 @@ papíru a eviduje otevření QR kódu.
 4. Stránka `/vydani/<číslo>` je veřejná a neprozradí školu, test ani otázky.
    Otevření eviduje podle vydání, ne podle aktuálního nastavení školy — papíry
    vytištěné před vypnutím ochrany evidují dál.
-5. Učitel vidí historii v nabídce Stáhnout → „Vydání a přístupy".
+5. Učitel vidí historii v nabídce Stáhnout → „Vydání a přístupy". Podle čísla
+   přečteného z papíru tam dohledá vydání napříč testy, které smí vidět.
 
 Unikátní kopie (volitelné): jeden soubor s až 35 kopiemi, každá má vlastní
 vydání a QR. Aplikace neukládá, který žák dostal kterou kopii.

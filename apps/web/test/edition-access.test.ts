@@ -6,8 +6,10 @@ import { clientAddress } from '@/lib/clientAddress'
 import { cleanupEditionEvents, cleanupPendingEditions, runEditionMaintenance } from '@/lib/editionMaintenance'
 import {
   ACCESS_SETTINGS,
+  findEditionTest,
   issueVisitToken,
   loadTestEditions,
+  parseEditionId,
   recordEditionAccess,
   resetAccessLimits,
   verifyVisitToken,
@@ -568,6 +570,28 @@ describe('who sees the history', () => {
     await confirmRequest(foreignEdition)
     const history = await loadTestEditions(author, testId)
     expect(history!.editions).toEqual([])
+  })
+
+  it('a number read off a paper leads to its test — only for someone who may see that test', async () => {
+    const shared = await seedTest('skola')
+    const hidden = await seedTest('soukrome')
+    const sharedEdition = await seedEdition(shared)
+    const hiddenEdition = await seedEdition(hidden)
+    const foreignEdition = await seedEdition(shared, FOREIGN_SCHOOL)
+    const unfinished = await seedEdition(shared, TEST_SCHOOL_ID, 'A', { status: 'pending' })
+
+    // Typed the way people type: lower case, stray spaces.
+    expect(parseEditionId(`  ${sharedEdition.toLowerCase()} `)).toBe(sharedEdition)
+    expect(parseEditionId('TM-12')).toBeNull()
+    expect(parseEditionId("TM-2345-2345' or 1=1")).toBeNull()
+
+    expect(await findEditionTest(colleague, sharedEdition.toLowerCase())).toBe(shared)
+    expect(await findEditionTest(author, hiddenEdition)).toBe(hidden)
+    // Hidden, foreign, unfinished and unknown all read the same: not found.
+    expect(await findEditionTest(colleague, hiddenEdition)).toBeNull()
+    expect(await findEditionTest(author, foreignEdition)).toBeNull()
+    expect(await findEditionTest(author, unfinished)).toBeNull()
+    expect(await findEditionTest(author, 'TM-2222-2222')).toBeNull()
   })
 
   it('the confirm endpoint is public, the history is not', () => {

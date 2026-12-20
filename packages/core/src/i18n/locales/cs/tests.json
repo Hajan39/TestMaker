@@ -403,7 +403,16 @@
       "copy": "kopie {{number}} z {{total}}",
       "approximate": "Rozdělení na otevření v prohlížeči, neznámé zdroje a automatické požadavky je jen orientační: robot se může tvářit jako běžný prohlížeč a neobvyklý prohlížeč může skončit mezi neznámými zdroji.",
       "protected": "Ochrana aktivní",
-      "unprotected": "Bez evidence přístupů"
+      "unprotected": "Bez evidence přístupů",
+      "find": {
+        "label": "Najít vydání podle čísla",
+        "placeholder": "TM-XXXX-XXXX",
+        "hint": "Číslo je na papíře v patičce, u QR kódu a ve vodoznaku. Hledá se ve všech testech, které vidíte.",
+        "submit": "Najít",
+        "invalid": "Číslo vydání má tvar TM-XXXX-XXXX.",
+        "notFound": "Vydání {{id}} jsme mezi testy, které vidíte, nenašli. Zkontrolujte číslo — snadno se splete 8 a B nebo 5 a S.",
+        "found": "Hledané vydání"
+      }
     }
   },
   "copies": {
