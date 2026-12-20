@@ -6,6 +6,7 @@ import { Card } from '@testmaker/ui'
 import { formatDate } from '@testmaker/core/dates'
 import { t } from '@testmaker/core/i18n'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
+import { clientAddress } from '@/lib/clientAddress'
 import { loadEditionNotice } from '@/lib/editions'
 import { issueVisitToken, recordEditionAccess } from '@/lib/editionAccess'
 import { AccessConfirmation } from './AccessConfirmation'
@@ -28,12 +29,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  * hand, so it says only what the paper is — never the test, the school or
  * the answers.
  *
- * With the school's protection on, the page records access
- * (`lib/editionAccess.ts`): the render itself logs only recognised robots,
- * an opening is confirmed by `AccessConfirmation` from a visible tab. The
- * page claims "recorded" only once that confirmation came back. With
- * protection off (or an unknown edition) it is the plain notice it always
- * was and records nothing.
+ * An edition printed with protection records access (`lib/editionAccess.ts`)
+ * for good — the school switching protection off later does not change what
+ * papers already handed out do. The render itself logs only recognised
+ * robots; an opening is confirmed by `AccessConfirmation` from a visible tab,
+ * or by the `<noscript>` image when scripts are off. The page claims "this
+ * access was recorded" only once that confirmation came back; until then it
+ * states the policy ("access is recorded"), which holds without scripts too.
+ * An unknown edition gets the plain notice and records nothing.
  *
  * The instruction for AI assistants is a request, not a lock: a tool may
  * ignore it.
@@ -43,6 +46,7 @@ export default async function EditionNoticePage({ params }: { params: Promise<{ 
   if (!EDITION_ID_PATTERN.test(id)) notFound()
   const edition = await loadEditionNotice(id)
   const tracked = edition?.tracked ?? false
+  const token = tracked ? issueVisitToken(id) : null
 
   if (tracked) {
     const requestHeaders = await headers()
@@ -52,7 +56,7 @@ export default async function EditionNoticePage({ params }: { params: Promise<{ 
       editionId: id,
       via: 'page',
       userAgent: requestHeaders.get('user-agent'),
-      address: requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() || null,
+      address: clientAddress(requestHeaders),
     }).catch((error) => console.error('Failed to record edition access:', error))
   }
 
@@ -96,7 +100,12 @@ export default async function EditionNoticePage({ params }: { params: Promise<{ 
         </span>
         <p className="text-sm font-medium text-fg-soft">{t('tests:protection.notice.trackedTitle')}</p>
       </div>
-      <AccessConfirmation editionId={id} token={issueVisitToken(id)} />
+      <AccessConfirmation editionId={id} token={token!} />
+      <noscript>
+        {/* Scripts off: the browser reports the opening by fetching this image. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/api/vydani/${id}/pristup?token=${encodeURIComponent(token!)}`} alt="" width={1} height={1} />
+      </noscript>
       <p className="text-sm text-fg-soft">{t('tests:protection.notice.body')}</p>
       {aiInstruction}
       {editionLine}

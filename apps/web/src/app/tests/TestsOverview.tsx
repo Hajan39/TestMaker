@@ -6,7 +6,7 @@ import { Button, Card, EmptyState, PageShell } from '@testmaker/ui'
 import { db, grades, questions, subjects, templates, testItems, tests, topics } from '@/db'
 import { loadTestGradeOptions, testConditions } from '@/lib/tests'
 import { inSchool, pageAccount } from '@/lib/user'
-import { schoolProtectsPdf } from '@/lib/editions'
+import { pdfProtectionState } from '@/lib/editions'
 import { TestsTable } from './TestsTable'
 import { TestsFilters } from './TestsFilters'
 import { overviewPath } from './paths'
@@ -54,6 +54,7 @@ export async function TestsOverview({ kind, params }: { kind: TestKind; params: 
   const limit = Math.min(Math.max(Number(params.limit) || PAGE_SIZE, PAGE_SIZE), 500)
 
   const account = await pageAccount()
+  const protection = await pdfProtectionState(account)
   const gradeOptions = await loadTestGradeOptions(account, kind)
   // A foreign or stale grade from a link behaves as "Všechny ročníky" (all
   // grades), not as a filter nothing matches.
@@ -196,7 +197,7 @@ export async function TestsOverview({ kind, params }: { kind: TestKind; params: 
                 />
               </div>
             ) : (
-              <TestsTable kind={kind} rows={rows} pdfProtection={await schoolProtectsPdf(account)} />
+              <TestsTable kind={kind} rows={rows} pdfProtection={protection.on} accessHistory={protection.history} />
             )}
 
             {total > rows.length ? (

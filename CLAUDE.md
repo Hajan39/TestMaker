@@ -149,6 +149,16 @@ jako neexistující — vrací se `null` a 404, ne 403; z odpovědi nemá být p
 že vůbec je. Kontrola v `proxy.ts` je jen hrubé síto podle role, ne
 bezpečnostní hranice: rozhoduje se vždycky až nad databází.
 
+**Vydání PDF a evidence přístupů.** Chráněné PDF vzniká jen přes
+`renderTestPdf` / `renderTestCopies` v `lib/editions.ts`: číslo vydání se
+rezervuje (`pending`) a platným (`issued`) se stane až po vykreslení. Jestli
+QR vydání eviduje přístupy, určuje vydání samo (`pdf_editions.protected`), ne
+aktuální přepínač školy — vypnutí ochrany nesmí umlčet papíry, které už žáci
+mají. Veřejná stránka `/vydani/[id]` smí tvrdit „zaznamenáno" až po potvrzení
+serveru a nikdy neprozradí školu ani test. Záznamy starší než 180 dní maže
+denní workflow `udrzba-databaze.yml`. Provoz a postup fyzického ověření tisku
+jsou v `docs/ochrana-pdf.md`.
+
 **Do brány se nesmí databáze.** `src/proxy.ts` běží v Edge runtime a smí
 importovat jedině `lib/session.ts`, který sám nesahá na `@/db` ani na
 `node:crypto`. Hlídá to `test/proxy-module.test.ts`; hesla patří do

@@ -1,5 +1,6 @@
 import 'server-only'
-import { eq } from 'drizzle-orm'
+import { cache } from 'react'
+import { and, eq } from 'drizzle-orm'
 import { t } from '@testmaker/core/i18n'
 import { renderCopiesToBuffer, renderTestToBuffer } from '@testmaker/core/pdf/node'
 import {
@@ -29,6 +30,23 @@ export async function schoolProtectsPdf(scope: Scope): Promise<boolean> {
     .where(eq(schools.id, scope.schoolId))
     .limit(1)
   return school?.on ?? false
+}
+
+/**
+ * What the download menus need to know: whether new PDFs are protected
+ * (`on`) and whether there is an access history to look at (`history`) — the
+ * latter stays true after the school switches protection off, because papers
+ * printed before keep recording access and the teacher must still reach it.
+ */
+export async function pdfProtectionState(scope: Scope): Promise<{ on: boolean; history: boolean }> {
+  const on = await schoolProtectsPdf(scope)
+  if (on) return { on, history: true }
+  const [issued] = await db
+    .select({ id: pdfEditions.id })
+    .from(pdfEditions)
+    .where(and(eq(pdfEditions.schoolId, scope.schoolId), eq(pdfEditions.status, 'issued')))
+    .limit(1)
+  return { on, history: Boolean(issued) }
 }
 
 /**
@@ -76,6 +94,9 @@ async function storeEdition(
         schoolId: scope.schoolId,
         testId,
         variant,
+        // Reserved, not issued: it becomes an edition only once its PDF exists.
+        status: 'pending',
+        protected: true,
         batchId: copy?.batchId ?? null,
         copyNumber: copy?.number ?? null,
         copyTotal: copy?.total ?? null,
@@ -106,16 +127,26 @@ export async function renderTestPdf(
 ): Promise<{ buffer: Buffer; title: string } | null> {
   const renderable = await loadRenderableTest(scope, testId, options)
   if (!renderable) return null
-  // The id is stored before rendering because it is printed in the PDF; the
-  // primary key is what keeps it unique under concurrent prints. When the
-  // render fails no PDF exists, so its record goes too — a record must always
-  // stand for a file someone actually received.
+  // The id is reserved (`pending`) before rendering because it is printed in
+  // the PDF; the primary key keeps it unique under concurrent prints. It turns
+  // `issued` only when the file exists. A failed render removes it; a render
+  // that never came back (a killed function) leaves it pending, which shows
+  // nowhere and is swept by maintenance — a record must always stand for a
+  // file someone actually received.
   const protection = await issueEdition(scope, { testId, variant: options.variant, origin: options.origin })
   try {
     const buffer = await renderTestToBuffer(protection ? { ...renderable, protection } : renderable)
+    if (protection) {
+      await db.update(pdfEditions).set({ status: 'issued' }).where(eq(pdfEditions.id, protection.editionId))
+    }
     return { buffer, title: renderable.test.title }
   } catch (cause) {
-    if (protection) await db.delete(pdfEditions).where(eq(pdfEditions.id, protection.editionId))
+    if (protection) {
+      await db
+        .delete(pdfEditions)
+        .where(eq(pdfEditions.id, protection.editionId))
+        .catch((error) => console.error('Failed to remove a pending edition:', error))
+    }
     throw cause
   }
 }
@@ -177,27 +208,38 @@ export async function renderTestCopies(
       const fits = Math.max(1, Math.floor((count * MAX_COPIES_BYTES) / buffer.length))
       throw new CopiesError(t('tests:copies.tooBig', { count: fits }), 413)
     }
+    // The whole batch is issued at once: either every copy counts or none.
+    await db.update(pdfEditions).set({ status: 'issued' }).where(eq(pdfEditions.batchId, batchId))
     return { buffer, title: copies[0]!.test.title }
   } catch (cause) {
     // A record must always stand for a paper someone actually received.
-    await db.delete(pdfEditions).where(eq(pdfEditions.batchId, batchId))
+    await db
+      .delete(pdfEditions)
+      .where(eq(pdfEditions.batchId, batchId))
+      .catch((error) => console.error('Failed to remove a pending batch of editions:', error))
     throw cause
   }
 }
 
 /**
  * What the public notice page may say about an edition: only that it exists,
- * when it was issued and whether its school records access now (protection
- * on). Never the test, the school or the answers — the page is open to anyone
- * holding a photo of the paper.
+ * when it was issued and whether its QR records access. That last part is the
+ * edition's own (`protected`, set when it was printed), not the school's
+ * current switch — turning protection off later must not silence papers that
+ * are already in pupils' hands. An edition whose PDF was never finished
+ * (`pending`) is as good as unknown. Never the test, the school or the
+ * answers — the page is open to anyone holding a photo of the paper.
+ *
+ * Cached per request: the page and its metadata ask the same question.
  */
-export async function loadEditionNotice(editionId: string): Promise<{ createdAt: string; tracked: boolean } | null> {
-  if (!EDITION_ID_PATTERN.test(editionId)) return null
-  const [row] = await db
-    .select({ createdAt: pdfEditions.createdAt, tracked: schools.pdfProtection })
-    .from(pdfEditions)
-    .innerJoin(schools, eq(schools.id, pdfEditions.schoolId))
-    .where(eq(pdfEditions.id, editionId))
-    .limit(1)
-  return row ?? null
-}
+export const loadEditionNotice = cache(
+  async (editionId: string): Promise<{ createdAt: string; tracked: boolean } | null> => {
+    if (!EDITION_ID_PATTERN.test(editionId)) return null
+    const [row] = await db
+      .select({ createdAt: pdfEditions.createdAt, tracked: pdfEditions.protected })
+      .from(pdfEditions)
+      .where(and(eq(pdfEditions.id, editionId), eq(pdfEditions.status, 'issued')))
+      .limit(1)
+    return row ?? null
+  },
+)

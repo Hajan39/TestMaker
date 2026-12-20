@@ -2,16 +2,17 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, pdfEditionEvents, pdfEditions, schools, tests } from '@/db'
 import { classifyAgent } from '@/lib/agent'
+import { clientAddress } from '@/lib/clientAddress'
+import { cleanupEditionEvents, cleanupPendingEditions, runEditionMaintenance } from '@/lib/editionMaintenance'
 import {
   ACCESS_SETTINGS,
-  cleanupEditionEvents,
   issueVisitToken,
   loadTestEditions,
   recordEditionAccess,
   resetAccessLimits,
   verifyVisitToken,
 } from '@/lib/editionAccess'
-import { loadEditionNotice } from '@/lib/editions'
+import { loadEditionNotice, pdfProtectionState } from '@/lib/editions'
 import { newId } from '@/lib/ids'
 import { isPublicPath } from '@/lib/session'
 import { jsonReq, seedAccount, seedTemplate } from './helpers'
@@ -23,7 +24,7 @@ import { TEST_SCHOOL_ID } from './setup'
  * and who may read the history.
  */
 
-const { POST: confirm } = await import('@/app/api/vydani/[id]/pristup/route')
+const { POST: confirm, GET: pixel } = await import('@/app/api/vydani/[id]/pristup/route')
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
@@ -78,10 +79,15 @@ async function seedTest(visibility: 'skola' | 'soukrome' = 'skola'): Promise<str
 }
 
 let editionCounter = 0
-async function seedEdition(testId: string, schoolId = TEST_SCHOOL_ID, variant: 'A' | 'B' = 'A'): Promise<string> {
+async function seedEdition(
+  testId: string,
+  schoolId = TEST_SCHOOL_ID,
+  variant: 'A' | 'B' = 'A',
+  extra: Partial<typeof pdfEditions.$inferInsert> = {},
+): Promise<string> {
   editionCounter += 1
   const id = `TM-${'ABCDEFGH'[editionCounter % 8]}${String(editionCounter).padStart(3, '2').replace(/[01]/g, '9')}-2345`
-  await db.insert(pdfEditions).values({ id, schoolId, testId, variant })
+  await db.insert(pdfEditions).values({ id, schoolId, testId, variant, ...extra })
   return id
 }
 
@@ -103,6 +109,11 @@ describe('classifying a user agent', () => {
     // iMessage, WhatsApp, Telegram and Slack fetch a pasted link for a preview card.
     [PREVIEW, 'automated', 'nahled-odkazu'],
     ['WhatsApp/2.23.20.0', 'automated', 'nahled-odkazu'],
+    // The same app name inside a full browser user agent is a pupil who
+    // scanned the code in that app — an opening, not a preview.
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Snapchat/13.20.0.40 (like Safari/8619.2.8, panda)', 'browser', 'mobil'],
+    ['Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 Viber/21.5', 'browser', 'mobil'],
+    ['Viber/21.5.0', 'automated', 'nahled-odkazu'],
     ['TelegramBot (like TwitterBot)', 'automated', 'nahled-odkazu'],
     ['Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'automated', 'nahled-odkazu'],
     ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot', 'automated', 'ai-asistent'],
@@ -233,13 +244,99 @@ describe('recording access', () => {
     expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
   })
 
-  it('protection off: nothing is recorded and the answer says so', async () => {
-    const edition = await seedEdition(await seedTest())
+  it('switching protection off later changes nothing for papers already printed', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
     await setProtection(false)
-    expect(await (await confirmRequest(edition)).json()).toEqual({ recorded: false, repeated: false, at: null })
+
+    expect((await loadEditionNotice(edition))?.tracked).toBe(true)
+    expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
     await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    expect((await events()).map((row) => row.eventType).sort()).toEqual(['automated_request', 'page_view'])
+
+    // The teacher still reaches the history, and the menus know to offer it.
+    expect((await loadTestEditions(author, testId))!.editions[0]).toMatchObject({ visits: 1, automated: 1, protected: true })
+    expect(await pdfProtectionState(author)).toEqual({ on: false, history: true })
+  })
+
+  it('a school that never printed a protected paper has no history to offer', async () => {
+    await setProtection(false)
+    expect(await pdfProtectionState(author)).toEqual({ on: false, history: false })
+    await setProtection(true)
+    expect(await pdfProtectionState(author)).toEqual({ on: true, history: true })
+  })
+
+  it('an edition whose PDF never finished records nothing and shows nowhere', async () => {
+    const testId = await seedTest()
+    const pending = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { status: 'pending' })
+
+    expect(await loadEditionNotice(pending)).toBeNull()
+    expect(await (await confirmRequest(pending)).json()).toEqual({ recorded: false, repeated: false, at: null })
     expect(await events()).toEqual([])
+    expect((await loadTestEditions(author, testId))!.editions).toEqual([])
+    expect(await pdfProtectionState({ ...author })).toMatchObject({ history: true })
+    await setProtection(false)
+    // A pending edition is not a paper: it does not make a history.
+    expect(await pdfProtectionState(author)).toEqual({ on: false, history: false })
+  })
+
+  it('an edition printed without protection records nothing', async () => {
+    const edition = await seedEdition(await seedTest(), TEST_SCHOOL_ID, 'A', { protected: false })
     expect((await loadEditionNotice(edition))?.tracked).toBe(false)
+    expect(await (await confirmRequest(edition)).json()).toEqual({ recorded: false, repeated: false, at: null })
+    expect(await events()).toEqual([])
+  })
+
+  it('unique copies never fold into each other, even from the same phone in the same minute', async () => {
+    const testId = await seedTest()
+    const batchId = newId()
+    const first = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { batchId, copyNumber: 1, copyTotal: 2 })
+    const second = await seedEdition(testId, TEST_SCHOOL_ID, 'B', { batchId, copyNumber: 2, copyTotal: 2 })
+
+    expect(await (await confirmRequest(first)).json()).toMatchObject({ recorded: true, repeated: false })
+    expect(await (await confirmRequest(second)).json()).toMatchObject({ recorded: true, repeated: false })
+    const rows = await events()
+    expect(rows.map((row) => row.editionId).sort()).toEqual([first, second].sort())
+    expect(new Set(rows.map((row) => row.dedupKey)).size).toBe(2)
+
+    const summary = (await loadTestEditions(author, testId))!.editions
+    expect(summary.map((edition) => [edition.id, edition.visits])).toEqual([
+      [first, 1],
+      [second, 1],
+    ])
+  })
+
+  it('requests arriving together from one source leave a single event', async () => {
+    const edition = await seedEdition(await seedTest())
+    const now = Date.parse('2026-12-01T08:00:00.000Z')
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: ADDRESS, now }),
+      ),
+    )
+    expect(results.every((result) => result.recorded)).toBe(true)
+    expect(new Set(results.map((result) => result.at)).size).toBe(1)
+    expect(await events()).toHaveLength(1)
+  })
+
+  it('a browser with scripts off reports through the image in noscript', async () => {
+    const edition = await seedEdition(await seedTest())
+    const fetchPixel = (token: string) => {
+      const request = new Request(`http://localhost/api/vydani/${edition}/pristup?token=${encodeURIComponent(token)}`)
+      request.headers.set('user-agent', DESKTOP)
+      request.headers.set('x-forwarded-for', ADDRESS)
+      return pixel(request, { params: Promise.resolve({ id: edition }) })
+    }
+
+    const refused = await fetchPixel('neplatny')
+    expect(refused.headers.get('content-type')).toBe('image/gif')
+    expect(await events()).toEqual([])
+
+    const response = await fetchPixel(issueVisitToken(edition))
+    expect(response.status).toBe(200)
+    // The same answer either way — the image tells nothing.
+    expect(Buffer.from(await response.arrayBuffer()).equals(Buffer.from(await refused.arrayBuffer()))).toBe(true)
+    expect(await events()).toMatchObject([{ eventType: 'page_view', source: 'browser', agent: 'pocitac' }])
   })
 
   it('an unknown edition answers like a disabled one', async () => {
@@ -329,6 +426,96 @@ describe('retention', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]!.dedupKey).toBeNull()
     expect(rows[1]!.dedupKey).not.toBeNull()
+    // The edition itself stays: the paper still exists and its QR still works.
+    expect(await db.select().from(pdfEditions)).toHaveLength(1)
+  })
+
+  it('the history never shows an event past retention, even before the cleanup ran', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
+    const now = Date.parse('2026-12-19T10:00:00.000Z')
+    const day = 24 * 60 * 60 * 1000
+    await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: '10.0.0.1', now: now - (ACCESS_SETTINGS.retentionDays + 3) * day })
+    await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: '10.0.0.2', now: now - day })
+    expect(await events()).toHaveLength(2)
+
+    const summary = (await loadTestEditions(author, testId, now))!.editions[0]!
+    expect(summary.visits).toBe(1)
+    expect(summary.events).toHaveLength(1)
+  })
+
+  it('the regular maintenance deletes old events and unfinished editions, and nothing else', async () => {
+    const testId = await seedTest()
+    const now = Date.parse('2026-12-19T10:00:00.000Z')
+    const hour = 60 * 60 * 1000
+    const issued = await seedEdition(testId)
+    const stale = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { status: 'pending', createdAt: new Date(now - 3 * hour).toISOString() })
+    const rendering = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { status: 'pending', createdAt: new Date(now - 60_000).toISOString() })
+    await recordEditionAccess({ editionId: issued, via: 'confirm', userAgent: IPHONE, address: '10.0.0.1', now: now - (ACCESS_SETTINGS.retentionDays + 1) * 24 * hour })
+    await recordEditionAccess({ editionId: issued, via: 'confirm', userAgent: IPHONE, address: '10.0.0.2', now: now - hour })
+
+    expect(await runEditionMaintenance(now)).toEqual({ events: 1, pendingEditions: 1 })
+    expect((await db.select({ id: pdfEditions.id }).from(pdfEditions)).map((row) => row.id).sort()).toEqual([issued, rendering].sort())
+    expect(await events()).toHaveLength(1)
+    // Running it again changes nothing.
+    expect(await runEditionMaintenance(now)).toEqual({ events: 0, pendingEditions: 0 })
+    expect(await cleanupPendingEditions(now)).toBe(0)
+    void stale
+  })
+})
+
+describe('the timeline for the teacher', () => {
+  it('counts every event but carries only the newest ones', async () => {
+    const testId = await seedTest()
+    const edition = await seedEdition(testId)
+    const start = Date.parse('2026-12-01T08:00:00.000Z')
+    await db.insert(pdfEditionEvents).values(
+      Array.from({ length: 130 }, (_, index) => ({
+        id: newId(),
+        editionId: edition,
+        schoolId: TEST_SCHOOL_ID,
+        createdAt: new Date(start + index * 1000).toISOString(),
+        eventType: index % 13 === 0 ? ('automated_request' as const) : ('repeat_visit' as const),
+        source: index % 13 === 0 ? ('automated' as const) : index % 2 ? ('browser' as const) : ('unknown' as const),
+        agent: 'mobil',
+      })),
+    )
+    const summary = (await loadTestEditions(author, testId, start + 60 * 60 * 1000))!.editions[0]!
+    expect(summary.visits + summary.unknown + summary.automated).toBe(130)
+    expect(summary.automated).toBe(10)
+    expect(summary.events).toHaveLength(100)
+    expect(summary.events[0]!.at).toBe(new Date(start + 129 * 1000).toISOString())
+    expect(summary.lastVisitAt).toBe(new Date(start + 129 * 1000).toISOString())
+  })
+})
+
+describe('where a request came from', () => {
+  const headers = (values: Record<string, string>) => new Headers(values)
+
+  it('on Vercel only the platform’s own headers count', () => {
+    const env = { VERCEL: '1' }
+    expect(clientAddress(headers({ 'x-vercel-forwarded-for': '203.0.113.7', 'x-forwarded-for': '10.9.9.9' }), env)).toBe('203.0.113.7')
+    expect(clientAddress(headers({ 'x-real-ip': '203.0.113.8' }), env)).toBe('203.0.113.8')
+  })
+
+  it('behind our own proxy the last entry is ours, the rest is the sender’s claim', () => {
+    expect(clientAddress(headers({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8, 203.0.113.7' }), {})).toBe('203.0.113.7')
+    expect(clientAddress(headers({ 'x-forwarded-for': '2001:DB8::1' }), {})).toBe('2001:db8::1')
+  })
+
+  it('junk never becomes a key', () => {
+    expect(clientAddress(headers({ 'x-forwarded-for': '<script>alert(1)</script>' }), {})).toBeNull()
+    expect(clientAddress(headers({ 'x-forwarded-for': 'a'.repeat(500) }), {})).toBeNull()
+    expect(clientAddress(headers({}), {})).toBeNull()
+  })
+
+  it('a made-up forwarding header does not multiply one sender behind our proxy', async () => {
+    const edition = await seedEdition(await seedTest())
+    for (let n = 0; n < 5; n += 1) {
+      // The sender varies its claim; the proxy appends the same real address.
+      await confirmRequest(edition, { address: `10.1.1.${n}, ${ADDRESS}` })
+    }
+    expect(await events()).toHaveLength(1)
   })
 })
 

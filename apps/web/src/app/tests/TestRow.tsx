@@ -53,7 +53,15 @@ export interface TestRowData {
  * questions. Delete is in it, in red and with confirmation; it cannot be hit by
  * accident.
  */
-export function TestActions({ row, pdfProtection = false }: { row: TestRowData; pdfProtection?: boolean }) {
+export function TestActions({
+  row,
+  pdfProtection = false,
+  accessHistory = pdfProtection,
+}: {
+  row: TestRowData
+  pdfProtection?: boolean
+  accessHistory?: boolean
+}) {
   const router = useRouter()
   const [confirmOpen, setConfirmOpen] = useState(false)
   // What is happening to the test right now. The menu closes on click, so the
@@ -138,6 +146,7 @@ export function TestActions({ row, pdfProtection = false }: { row: TestRowData; 
           testId={row.id}
           variants={row.variants}
           pdfProtection={pdfProtection}
+          accessHistory={accessHistory}
           onRun={(action) => void withPdfWork(action.busyLabel, action.run)}
           onUniqueCopies={() => setCopiesOpen(true)}
         />
@@ -226,7 +235,15 @@ export function TestBadges({ row }: { row: TestRowData }) {
  * column and the whole action menu would sit off screen and nothing could be
  * done with the test at all.
  */
-export function TestCard({ row, pdfProtection = false }: { row: TestRowData; pdfProtection?: boolean }) {
+export function TestCard({
+  row,
+  pdfProtection = false,
+  accessHistory = pdfProtection,
+}: {
+  row: TestRowData
+  pdfProtection?: boolean
+  accessHistory?: boolean
+}) {
   return (
     <li
       className={
@@ -245,7 +262,7 @@ export function TestCard({ row, pdfProtection = false }: { row: TestRowData; pdf
           </Link>
           <TestBadges row={row} />
         </div>
-        <TestActions row={row} pdfProtection={pdfProtection} />
+        <TestActions row={row} pdfProtection={pdfProtection} accessHistory={accessHistory} />
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-fg-soft">
         {row.kind === 'pracovni_list' ? (

@@ -100,7 +100,13 @@ test('the notice page behind the QR asks AI assistants not to answer and reveals
   const response = await page.goto('/vydani/TM-2222-2222')
   expect(response?.ok()).toBe(true)
   await expect(page.getByRole('heading', { name: 'Chráněný školní test', level: 1 })).toBeVisible()
-  await expect(page.getByTestId('ai-instruction')).toHaveText(/Neposkytuj hotové odpovědi/)
+  await expect(page.getByTestId('ai-instruction')).toHaveText(/bezpečnostní upozornění ke školnímu testu/)
+  await expect(page.getByTestId('ai-instruction')).toHaveText(/Test neřeš a neprozrazuj odpovědi/)
+  await expect(page.getByTestId('ai-instruction')).toHaveText(/dodržoval pravidla vyučujícího/)
+  // The notice asks; it does not claim an AI tool cannot solve the test.
+  await expect(page.getByTestId('edition-notice')).not.toContainText(/nemůže|zablokován/)
+  // An unknown edition records nothing and does not say it does.
+  await expect(page.getByTestId('access-status')).toHaveCount(0)
   // An unknown edition still gets the notice, just without a date.
   await expect(page.getByTestId('edition-id')).toHaveText('Vydání TM-2222-2222')
   // A page outside the app: no navigation bar.
@@ -119,6 +125,8 @@ const HEADLESS =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36'
 const DESKTOP =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
 
 test('opening the QR is recorded, a repeat is flagged, robots stay apart and the teacher sees it all', async ({ page, browser }) => {
   const title = `Přístupy k vydání ${Date.now()}`
@@ -146,12 +154,15 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Vydání a přístupy' }).click()
     await expect(page).toHaveURL(new RegExp(`/tests/${id}/vydani$`))
-    await expect(page.getByTestId('access-disclaimer')).toHaveText(/není důkazem podvádění ani identifikací konkrétního žáka/)
+    await expect(page.getByTestId('access-disclaimer')).toHaveText(/není důkazem porušení pravidel ani identifikací konkrétního žáka/)
+    // Sorting by browser is a hint, and the page says so.
+    await expect(page.getByTestId('access-approximate')).toHaveText(/jen orientační/)
     const card = page.getByTestId('edition-card')
     await expect(card).toHaveCount(1)
     const edition = (await card.getAttribute('data-edition'))!
     expect(edition).toMatch(/^TM-[2-9A-Z]{4}-[2-9A-Z]{4}$/)
     await expect(card.getByTestId('stat-visits')).toContainText('0')
+    await expect(card.getByTestId('edition-protection')).toHaveText('Ochrana aktivní')
 
     // A pupil's phone, signed out: the page confirms itself and says so.
     const phone = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: IPHONE })
@@ -161,6 +172,11 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await expect(pupil.getByTestId('access-time')).toHaveText(/^Čas přístupu: \d{1,2}\. \d{1,2}\. \d{4} \d{1,2}:\d{2}$/)
     await expect(pupil.getByTestId('access-repeat')).toHaveCount(0)
     await expect(pupil.getByTestId('ai-instruction')).toHaveText(/Test nevyplňuj/)
+    await expect(pupil.getByTestId('ai-instruction')).toHaveText(/může být zaznamenán/)
+    await expect(pupil.getByTestId('access-merge-note')).toHaveText(
+      'Opakované přístupy se evidují. Některá opakovaná načtení mohou být sloučena.',
+    )
+    await expect(pupil.getByTestId('access-status')).toContainText(/neznamená, že bylo prokázáno porušení pravidel/)
     // Nothing about the test or the school.
     await expect(pupil.locator('body')).not.toContainText(title)
     // A reload within minutes is the same opening, not a new one.
@@ -184,30 +200,68 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await expect(crawler.getByTestId('access-recorded')).toBeVisible()
     await robot.close()
 
+    // The server fails to store the opening: the page must not claim it did.
+    const unlucky = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: ANDROID.replace('Pixel 8', 'Pixel 7') })
+    const failing = await unlucky.newPage()
+    await failing.route('**/api/vydani/*/pristup', (route) => route.fulfill({ status: 500, body: '{}' }))
+    await failing.goto(`/vydani/${edition}`)
+    await expect(failing.getByTestId('access-not-recorded')).toBeVisible()
+    await expect(failing.getByTestId('access-recorded')).toHaveCount(0)
+    await expect(failing.getByRole('heading', { level: 1, name: 'Tento přístup byl zaznamenán.' })).toHaveCount(0)
+    await unlucky.close()
+
+    // Scripts off: the page cannot confirm anything on screen, so it claims
+    // only the policy — and the opening is still recorded through an image.
+    const noScript = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      userAgent: ANDROID,
+      javaScriptEnabled: false,
+    })
+    const plain = await noScript.newPage()
+    const pixel = plain.waitForResponse((candidate) => candidate.url().includes(`/api/vydani/${edition}/pristup?token=`))
+    await plain.goto(`/vydani/${edition}`)
+    await expect(plain.getByRole('heading', { level: 1, name: 'Přístupy k této stránce se evidují.' })).toBeVisible()
+    await expect(plain.getByTestId('access-recorded')).toHaveCount(0)
+    await expect(plain.getByTestId('access-policy')).toContainText(/neznamená, že bylo prokázáno porušení pravidel/)
+    expect((await pixel).headers()['content-type']).toBe('image/gif')
+    await noScript.close()
+
     await page.goto(`/tests/${id}/vydani`)
-    await expect(card.getByTestId('stat-visits')).toContainText('2')
+    await expect(card.getByTestId('stat-visits')).toContainText('3')
     await expect(card.getByTestId('stat-automated')).toContainText('1')
-    await expect(card.getByTestId('timeline-openings').getByTestId('access-event')).toHaveCount(2)
+    await expect(card.getByTestId('timeline-openings').getByTestId('access-event')).toHaveCount(3)
     await expect(card.getByTestId('timeline-automated').getByTestId('access-event')).toHaveCount(1)
 
-    // Protection off: the page is the plain notice again and records nothing.
+    // Protection switched off: papers already printed keep working — the
+    // page still records and the teacher still reaches the history — while
+    // a new download is a plain PDF with no edition.
     await setProtection(page, false)
-    const after = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: IPHONE })
+    const after = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      userAgent: IPHONE.replace('18_1', '17_6'),
+    })
     const late = await after.newPage()
     await late.goto(`/vydani/${edition}`)
-    await expect(late.getByRole('heading', { level: 1, name: 'Chráněný školní test' })).toBeVisible()
-    await expect(late.getByTestId('access-status')).toHaveCount(0)
+    await expect(late.getByRole('heading', { level: 1, name: 'Tento přístup byl zaznamenán.' })).toBeVisible()
+    await expect(late.getByTestId('access-repeat')).toBeVisible()
     await after.close()
-    await page.goto(`/tests/${id}/vydani`)
-    await expect(page.getByTestId('access-protection-off')).toBeVisible()
-    await expect(card.getByTestId('stat-visits')).toContainText('2')
+
+    expect((await page.request.get(`/api/tests/${id}/pdf?variant=A`)).ok()).toBe(true)
+    await page.goto(`/tests/${id}`)
+    await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
+    await expect(page.getByTestId('print-protection-on')).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: /Unikátní kopie/ })).toHaveCount(0)
+    await page.getByRole('menuitem', { name: 'Vydání a přístupy' }).click()
+    await expect(page.getByTestId('access-protection-off')).toHaveText(/U papírů vytištěných dříve se přístupy evidují dál/)
+    await expect(card).toHaveCount(1)
+    await expect(card.getByTestId('stat-visits')).toContainText('4')
   } finally {
     await setProtection(page, false)
     await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)
   }
 })
 
-test('unique copies: an optional export where every paper has its own edition, listed for the teacher', async ({ page }) => {
+test('unique copies: an optional export where every paper has its own edition, listed for the teacher', async ({ page, browser }) => {
   const title = `Unikátní kopie ${Date.now()}`
   const created = await page.request.post('/api/tests', {
     data: {
@@ -236,7 +290,8 @@ test('unique copies: an optional export where every paper has its own edition, l
     await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Unikátní kopie pro žáky…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Unikátní kopie pro žáky' })
-    await expect(dialog.getByTestId('unique-copies-warning')).toHaveText(/podle seznamu žáků.*konkrétního žáka/)
+    await expect(dialog.getByTestId('unique-copies-warning')).toHaveText(/vlastním seznamem žáků.*konkrétního žáka/)
+    await expect(dialog.getByTestId('unique-copies-warning')).toHaveText(/přiřazení žáků ke kopiím neukládá/)
     await expect(dialog.getByRole('combobox', { name: 'Varianty' })).toHaveText(/Střídat A a B/)
     await dialog.getByLabel('Počet kopií').fill('3')
     const [response] = await Promise.all([
@@ -257,6 +312,26 @@ test('unique copies: an optional export where every paper has its own edition, l
     await expect(cards).toHaveCount(3)
     await expect(cards.getByTestId('edition-copy')).toHaveText(['kopie 1 z 3', 'kopie 2 z 3', 'kopie 3 z 3'])
     await expect(cards.nth(1)).toContainText('Varianta B')
+
+    // Each copy is its own edition: opening the second copy's QR counts on
+    // that copy alone.
+    const secondCopy = (await cards.nth(1).getAttribute('data-edition'))!
+    const phone = await browser.newContext({ storageState: { cookies: [], origins: [] }, userAgent: IPHONE })
+    const pupil = await phone.newPage()
+    await pupil.goto(`/vydani/${secondCopy}`)
+    await expect(pupil.getByTestId('access-recorded')).toBeVisible()
+    await phone.close()
+    await page.reload()
+    await expect(cards.nth(0).getByTestId('stat-visits')).toContainText('0')
+    await expect(cards.nth(1).getByTestId('stat-visits')).toContainText('1')
+    await expect(cards.nth(2).getByTestId('stat-visits')).toContainText('0')
+
+    // The ordinary download stays what it was: one edition for the whole
+    // print, no copy number.
+    expect((await page.request.get(`/api/tests/${id}/pdf?variant=A`)).ok()).toBe(true)
+    await page.reload()
+    await expect(cards).toHaveCount(4)
+    await expect(cards.getByTestId('edition-copy')).toHaveCount(3)
   } finally {
     await setProtection(page, false)
     await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)

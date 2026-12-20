@@ -16,8 +16,9 @@ const VISIBLE_FOR_MS = 800
  * access was recorded". It reports the opening only from a visible tab (a
  * prerender or a background tab does not count) and says "recorded" only
  * after the server stored it. Until then — and for a reader without
- * scripts, which is what most robots are — it states the plain fact that
- * opening the page is recorded.
+ * scripts — it states only the policy, that access to the page is recorded
+ * (a browser with scripts off reports through the page's `<noscript>` image),
+ * and when the server refused or failed it says so instead of pretending.
  */
 export function AccessConfirmation(props: { editionId: string; token: string }) {
   return (
@@ -83,7 +84,9 @@ function Confirmation({ editionId, token }: { editionId: string; token: string }
             </div>
           ) : null}
           <p className="text-left text-sm text-fg-soft">{t('tests:protection.notice.teacherSees')}</p>
-          <p className="text-left text-sm text-fg-soft">{t('tests:protection.notice.recordedAgain')}</p>
+          <p className="text-left text-sm text-fg-soft" data-testid="access-merge-note">
+            {t('tests:protection.notice.recordedAgain')}
+          </p>
         </>
       ) : (
         <>

@@ -123,6 +123,36 @@ describe('PDF protection', () => {
     expect(row).toMatchObject({ testId: id, schoolId: TEST_SCHOOL_ID, variant: 'B' })
   })
 
+  it('the edition is only reserved while the PDF renders and issued once the file exists', async () => {
+    await protectOn()
+    const id = await seedTest()
+    let during: string | undefined
+    render.mockImplementationOnce(async (renderable) => {
+      const [row] = await db.select().from(pdfEditions).where(eq(pdfEditions.id, renderable.protection!.editionId))
+      during = row?.status
+      return Buffer.from('%PDF-1.4 fake')
+    })
+
+    expect((await printPdf(req(`/api/tests/${id}/pdf`), params({ id }))).status).toBe(200)
+    expect(during).toBe('pending')
+    expect(await db.select().from(pdfEditions)).toMatchObject([{ status: 'issued', protected: true }])
+  })
+
+  it('prints at the same moment each get their own edition', async () => {
+    await protectOn()
+    const id = await seedTest()
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, (_, index) => printPdf(req(`/api/tests/${id}/pdf?variant=${index % 2 ? 'B' : 'A'}`), params({ id }))),
+    )
+    expect(responses.every((response) => response.status === 200)).toBe(true)
+    const rows = await db.select().from(pdfEditions)
+    expect(new Set(rows.map((row) => row.id)).size).toBe(8)
+    expect(rows.every((row) => row.status === 'issued')).toBe(true)
+    expect(rows.filter((row) => row.variant === 'B')).toHaveLength(4)
+    // Every PDF carries exactly the id that was stored for it.
+    expect(render.mock.calls.map(([renderable]) => renderable.protection!.editionId).sort()).toEqual(rows.map((row) => row.id).sort())
+  })
+
   it('a failed render leaves no edition behind', async () => {
     await protectOn()
     const id = await seedTest()
@@ -193,6 +223,24 @@ describe('unique copies', () => {
     const response = await copiesReq(id, `kopie=${count}`)
     expect(response.status).toBe(400)
     expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+
+  it('the whole batch is issued together once the file exists', async () => {
+    await protectOn()
+    const id = await seedTest()
+    let during: string[] = []
+    renderCopies.mockImplementationOnce(async () => {
+      during = (await db.select().from(pdfEditions)).map((row) => row.status)
+      return Buffer.from('%PDF-1.4 copies')
+    })
+    expect((await copiesReq(id, 'kopie=5&varianty=stridat')).status).toBe(200)
+    expect(during).toEqual(Array(5).fill('pending'))
+    const rows = await db.select().from(pdfEditions)
+    expect(rows.map((row) => row.status)).toEqual(Array(5).fill('issued'))
+    expect(new Set(rows.map((row) => row.id)).size).toBe(5)
+    // Each copy's QR leads to its own edition.
+    const urls = renderCopies.mock.calls.at(-1)![0].map((copy) => copy.protection!.verifyUrl)
+    expect(urls.sort()).toEqual(rows.map((row) => `https://testmaker.skola.cz/vydani/${row.id}`).sort())
   })
 
   it('a failed render or a file too big leaves no edition of the batch behind', async () => {

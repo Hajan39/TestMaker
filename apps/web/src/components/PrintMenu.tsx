@@ -104,6 +104,7 @@ export function PrintMenuItems({
   variants,
   disabled = false,
   pdfProtection = false,
+  accessHistory = pdfProtection,
   onRun,
   onUniqueCopies,
 }: {
@@ -112,6 +113,11 @@ export function PrintMenuItems({
   disabled?: boolean
   /** The school protects test PDFs (`schools.pdfProtection`). */
   pdfProtection?: boolean
+  /**
+   * There is an access history to look at — also after protection was
+   * switched off, when papers printed before still record access.
+   */
+  accessHistory?: boolean
   onRun: (action: PrintAction) => void
   /** Opens the unique copies dialog (only offered with protection on). */
   onUniqueCopies?: () => void
@@ -125,7 +131,7 @@ export function PrintMenuItems({
           {t('tests:print.protectionOn')}
         </DropdownMenuLabel>
       ) : null}
-      {pdfProtection && testId ? (
+      {accessHistory && testId ? (
         // Access history of the QR on this test's printed editions — no setup, just a look.
         <DropdownMenuItem asChild>
           <Link href={`/tests/${testId}/vydani`}>
@@ -181,6 +187,7 @@ export function PrintMenu({
   ensureSaved,
   share,
   pdfProtection = false,
+  accessHistory = pdfProtection,
 }: {
   /** `null` for a test that was never saved. */
   testId: string | null
@@ -196,6 +203,8 @@ export function PrintMenu({
   share?: { available: boolean; mail: boolean }
   /** The school protects test PDFs — shown in the menu, with a warning at Word. */
   pdfProtection?: boolean
+  /** Offer the access history (see `PrintMenuItems`). */
+  accessHistory?: boolean
 }) {
   // Rendering the PDF takes seconds; without this the click seemed to do nothing.
   const [work, setWork] = useState<string | null>(null)
@@ -255,7 +264,7 @@ export function PrintMenu({
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className={unsaved || pdfProtection ? 'max-w-xs' : undefined}>
+        <DropdownMenuContent align="end" className={unsaved || pdfProtection || accessHistory ? 'max-w-xs' : undefined}>
           {unsaved ? (
             <DropdownMenuLabel className="text-xs font-normal text-fg-soft" data-testid="print-save-first">
               {t('tests:print.saveFirst')}
@@ -265,6 +274,7 @@ export function PrintMenu({
             testId={testId ?? ''}
             variants={variants}
             pdfProtection={pdfProtection}
+            accessHistory={accessHistory}
             onRun={(action) => void run(action)}
             onUniqueCopies={() => setCopiesOpen(true)}
           />

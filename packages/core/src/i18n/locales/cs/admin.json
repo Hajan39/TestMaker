@@ -71,7 +71,7 @@
     },
     "detailsLegend": "Adresa a kontakty",
     "pdfProtection": "Chránit vytištěné testy (vodoznak, ochranný podklad, QR a číslo vydání)",
-    "pdfProtectionHint": "Každé PDF testu dostane vlastní číslo vydání a jemný vodoznak se jménem školy. Ochranný vzor a identifikátor mohou pomoci dohledat původ uniklého testu, pokud zůstanou na fotografii zachované. QR vede na upozornění pro AI asistenty. Focení ani použití AI tím nezabráníte. Zadání stažené ve Wordu ochranu nemá. Rozložení testu zůstává stejné a učitelky tisknou jako dosud."
+    "pdfProtectionHint": "Každé PDF testu dostane vlastní číslo vydání a jemný vodoznak se jménem školy. Ochranný vzor a identifikátor mohou pomoci dohledat původ uniklého testu, pokud zůstanou na fotografii zachované. QR vede na veřejné upozornění s pokynem pro AI asistenty a přístupy k němu se evidují. Focení ani použití AI tím nezabráníte. Vypnutí platí pro nově stažená PDF — papíry vytištěné dříve zůstávají chráněné a přístupy k nim se evidují dál. Zadání stažené ve Wordu ochranu nemá. Rozložení testu zůstává stejné a učitelky tisknou jako dosud."
   },
   "schoolSwitcher": {
     "ariaLabel": "Škola: {{name}}",

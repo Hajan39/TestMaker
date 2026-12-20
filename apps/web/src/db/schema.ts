@@ -784,8 +784,25 @@ export const pdfEditions = sqliteTable(
     batchId: text('batch_id'),
     copyNumber: integer('copy_number'),
     copyTotal: integer('copy_total'),
+    /**
+     * `pending` from the moment the id is reserved until the PDF is rendered,
+     * `issued` once the file exists. Only an issued edition stands for a
+     * paper: a pending one is shown nowhere, its QR records nothing, and
+     * maintenance removes it when a crashed render left it behind.
+     */
+    status: text('status').notNull().default('issued').$type<'pending' | 'issued'>(),
+    /**
+     * The protection the edition was printed with — kept on the edition so
+     * that switching the school's protection off later changes nothing for
+     * papers already handed out: their QR keeps recording access.
+     */
+    protected: integer('protected', { mode: 'boolean' }).notNull().default(true),
   },
-  (table) => [index('pdf_editions_school_idx').on(table.schoolId, table.createdAt)],
+  (table) => [
+    index('pdf_editions_school_idx').on(table.schoolId, table.createdAt),
+    index('pdf_editions_test_idx').on(table.schoolId, table.testId),
+    index('pdf_editions_batch_idx').on(table.batchId),
+  ],
 )
 
 /**

@@ -7,7 +7,7 @@ import { loadPickerTopics } from '@/lib/questionPicker'
 import { loadTemplates, loadTest, loadTestItems } from '@/lib/tests'
 import { TestBuilder } from '@/components/TestBuilder'
 import { inSchool, pageAccount } from '@/lib/user'
-import { schoolProtectsPdf } from '@/lib/editions'
+import { pdfProtectionState } from '@/lib/editions'
 import { aiStatus } from '@/lib/ai'
 import { isMailConfigured } from '@/lib/mail'
 import { shareSecret } from '@/lib/share'
@@ -33,6 +33,7 @@ export async function TestEditorPage({
   const account = await pageAccount()
   // Someone else's test simply isn't here — `loadTest` only lets through own and shared ones.
   const test = await loadTest(account, id)
+  const protection = await pdfProtectionState(account)
   if (!test) notFound()
   if (test.kind !== kind) redirect(testPath(test.kind, id))
 
@@ -80,7 +81,8 @@ export async function TestEditorPage({
         dropped={worksheet && dropped > 0 ? dropped : 0}
         mine={test.ownerId === account.userId}
         share={{ available: shareSecret() !== null, mail: isMailConfigured() }}
-        pdfProtection={await schoolProtectsPdf(account)}
+        pdfProtection={protection.on}
+        accessHistory={protection.history}
       />
     </PageShell>
   )

@@ -72,6 +72,7 @@ export function TestBuilder({
   mine = true,
   share,
   pdfProtection = false,
+  accessHistory = pdfProtection,
 }: {
   topics: PickerTopic[]
   templates: Template[]
@@ -103,6 +104,8 @@ export function TestBuilder({
   share?: { available: boolean; mail: boolean }
   /** The school protects test PDFs — the download menu says so. */
   pdfProtection?: boolean
+  /** Offer the access history in the download menu (papers printed earlier still record). */
+  accessHistory?: boolean
 }) {
   const router = useRouter()
   // A colleague's test shared for editing (`skola_uprava`) is edited like one's
@@ -902,6 +905,7 @@ export function TestBuilder({
             ensureSaved={savedForPrint}
             share={mine ? share : undefined}
             pdfProtection={pdfProtection}
+            accessHistory={accessHistory}
           />
         </div>
       </div>

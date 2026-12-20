@@ -78,6 +78,13 @@
       "when": 1797688833952,
       "tag": "0010_unikatni_kopie",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797788842727,
+      "tag": "0011_stav_vydani",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,26 @@
+/**
+ * Regular maintenance of the PDF edition access log: deletes access events
+ * past retention (180 days), clears day-old dedup keys and removes editions
+ * that were reserved but never rendered.
+ *
+ *   DATABASE_URL=… DATABASE_AUTH_TOKEN=… pnpm --filter @testmaker/web db:udrzba
+ *
+ * Run daily by `.github/workflows/udrzba-databaze.yml` against production.
+ * It only ever deletes what the retention rule says must go, so running it
+ * by hand, twice, or late is safe. The database must be named explicitly:
+ * without `DATABASE_URL` the script stops instead of guessing a local file.
+ */
+async function main() {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set — name the database to maintain.')
+  const { runEditionMaintenance } = await import('../src/lib/editionMaintenance')
+  const result = await runEditionMaintenance()
+  console.log(
+    `Edition maintenance done: ${result.events} access events past retention deleted, ` +
+      `${result.pendingEditions} unfinished editions removed.`,
+  )
+}
+
+main().catch((error) => {
+  console.error('Edition maintenance failed:', error instanceof Error ? error.message : error)
+  process.exit(1)
+})

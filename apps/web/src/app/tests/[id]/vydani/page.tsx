@@ -6,7 +6,7 @@ import { Card, EmptyState, PageShell, StatRow } from '@testmaker/ui'
 import { formatDateTime } from '@testmaker/core/dates'
 import { t } from '@testmaker/core/i18n'
 import { schoolProtectsPdf } from '@/lib/editions'
-import { loadTestEditions, type AccessEvent, type EditionAccessSummary } from '@/lib/editionAccess'
+import { ACCESS_SETTINGS, loadTestEditions, type AccessEvent, type EditionAccessSummary } from '@/lib/editionAccess'
 import { pageAccount } from '@/lib/user'
 import { testPath } from '../../paths'
 
@@ -47,10 +47,15 @@ export default async function TestEditionsPage({ params }: { params: Promise<{ i
             {t('tests:protection.access.title')}
           </h1>
           <p className="text-sm text-fg-soft">{data.test.title}</p>
-          <p className="text-sm text-fg-soft">{t('tests:protection.access.intro')}</p>
-          <p className="rounded-[var(--radius-inner)] bg-brand-bg px-3 py-2 text-sm text-fg" data-testid="access-disclaimer">
-            {t('tests:protection.access.disclaimer')}
+          <p className="text-sm text-fg-soft">
+            {t('tests:protection.access.intro', { days: ACCESS_SETTINGS.retentionDays })}
           </p>
+          <div className="space-y-1 rounded-[var(--radius-inner)] bg-brand-bg px-3 py-2 text-sm text-fg">
+            <p className="font-medium" data-testid="access-disclaimer">
+              {t('tests:protection.access.disclaimer')}
+            </p>
+            <p data-testid="access-approximate">{t('tests:protection.access.approximate')}</p>
+          </div>
           {protectionOn ? null : (
             <p className="rounded-[var(--radius-inner)] bg-draft-bg px-3 py-2 text-sm text-draft-fg" data-testid="access-protection-off">
               {t('tests:protection.access.protectionOff')}
@@ -88,6 +93,10 @@ function EditionCard({ edition, open }: { edition: EditionAccessSummary; open: b
           {t('tests:protection.access.issued', { date: formatDateTime(edition.createdAt) })}
           {' · '}
           {t('tests:protection.access.variant', { variant: edition.variant })}
+          {' · '}
+          <span data-testid="edition-protection" data-protected={edition.protected}>
+            {edition.protected ? t('tests:protection.access.protected') : t('tests:protection.access.unprotected')}
+          </span>
           {edition.copyNumber && edition.copyTotal ? (
             <>
               {' · '}

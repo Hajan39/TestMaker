@@ -5,7 +5,7 @@ import { loadPickerTopics } from '@/lib/questionPicker'
 import { loadTemplates } from '@/lib/tests'
 import { TestBuilder } from '@/components/TestBuilder'
 import { pageAccount } from '@/lib/user'
-import { schoolProtectsPdf } from '@/lib/editions'
+import { pdfProtectionState } from '@/lib/editions'
 import { aiStatus } from '@/lib/ai'
 import { isMailConfigured } from '@/lib/mail'
 import { shareSecret } from '@/lib/share'
@@ -17,6 +17,7 @@ export function generateMetadata(): Metadata {
 
 export default async function NewTestPage() {
   const account = await pageAccount()
+  const protection = await pdfProtectionState(account)
   const [topics, templates] = await Promise.all([loadPickerTopics(account), loadTemplates(account)])
   // Without a template saving would be rejected — say so up front.
   if (templates.length === 0) {
@@ -36,7 +37,8 @@ export default async function NewTestPage() {
         role={account.role}
         ai={aiStatus()}
         share={{ available: shareSecret() !== null, mail: isMailConfigured() }}
-        pdfProtection={await schoolProtectsPdf(account)}
+        pdfProtection={protection.on}
+        accessHistory={protection.history}
       />
     </PageShell>
   )
