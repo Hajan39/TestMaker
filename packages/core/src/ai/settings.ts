@@ -47,6 +47,13 @@ export const AI_SETTINGS = {
    */
   avoidItemMaxLength: 160,
   /**
+   * How many of the school's own questions go into the prompt as a style
+   * sample (`loadStyleSample`): ones a teacher wrote by hand or put into a
+   * test. A handful shows the wording and level she wants; more would only
+   * push the material further from the instructions.
+   */
+  styleExamples: 6,
+  /**
    * From this word overlap on (`wordSimilarity` of the question with its
    * correct answer, 0–1) a new question counts as a repeat of one already in
    * the topic or the run and is dropped. Measured on Czech examples

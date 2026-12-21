@@ -167,6 +167,55 @@ export async function loadAvoidPrompts(
   })
 }
 
+/**
+ * A style sample for the model: questions of the same subject that a teacher
+ * evidently stands behind — written by hand, or put into a saved test. Taken
+ * from other topics only (this topic's questions already sit in the avoid
+ * list, and showing them as a model to follow would say the opposite).
+ * `undefined` when the school has none yet; the prompt then stays as it was.
+ */
+export async function loadStyleSample(
+  scope: Scope,
+  topicId: string,
+  limit: number = AI_SETTINGS.styleExamples,
+): Promise<string | undefined> {
+  const [own] = await db
+    .select({ subjectId: grades.subjectId })
+    .from(topics)
+    .innerJoin(grades, eq(grades.id, topics.gradeId))
+    .where(and(inSchool(scope, topics), eq(topics.id, topicId)))
+    .limit(1)
+  if (!own) return undefined
+
+  const inTest = sql`exists (select 1 from ${testItems} where ${testItems.questionId} = ${questions.id})`
+  const rows = await db
+    .select({ type: questions.type, payload: questions.payload })
+    .from(questions)
+    .innerJoin(topics, eq(topics.id, questions.topicId))
+    .innerJoin(grades, eq(grades.id, topics.gradeId))
+    .where(
+      and(
+        inSchool(scope, questions),
+        eq(grades.subjectId, own.subjectId),
+        sql`${questions.topicId} <> ${topicId}`,
+        eq(questions.status, 'approved'),
+        or(eq(questions.source, 'manual'), inTest),
+      ),
+    )
+    // Hand-written first, then the newest: the freshest picture of her style.
+    .orderBy(sql`case when ${questions.source} = 'manual' then 0 else 1 end`, desc(questions.createdAt), desc(questions.id))
+    .limit(limit)
+
+  const lines = rows.flatMap((row) => {
+    try {
+      return [`- ${questionSummary(row as QuestionContent)}`]
+    } catch {
+      return []
+    }
+  })
+  return lines.length > 0 ? lines.join('\n') : undefined
+}
+
 /** One version of a root question, as the question card in the overview needs it. */
 export interface VariantLink {
   id: string

@@ -27,7 +27,7 @@ import { inSchool, type Scope } from '@/lib/user'
 import { newId } from '@/lib/ids'
 import { MIN_GENERATE_CHARS } from '@/lib/materials'
 import { loadActivePromptRules } from '@/lib/promptRules'
-import { insertQuestions, loadAvoidPrompts, questionPrompt, toQuestion } from './questions'
+import { insertQuestions, loadAvoidPrompts, loadStyleSample, questionPrompt, toQuestion } from './questions'
 import { expireStaleJobs } from './jobs'
 import { t } from '@testmaker/core/i18n'
 
@@ -230,6 +230,7 @@ export async function generateForTopic(
 
   const avoid = await loadAvoidPrompts(scope, topicId)
   const schoolRules = await loadActivePromptRules(scope)
+  const styleSample = await loadStyleSample(scope, topicId)
 
   // Save batch by batch. If a model call fails midway, finished work stays.
   let created = 0
@@ -245,6 +246,7 @@ export async function generateForTopic(
       difficulty: params.difficulty,
       avoid,
       schoolRules,
+      styleSample,
     },
     {
       signal: options.signal,
