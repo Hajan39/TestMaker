@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { t } from '@testmaker/core/i18n'
 import { PageShell } from '@testmaker/ui'
 import { periodFrom, aiUsageOverview } from '@/lib/aiUsage'
@@ -13,7 +14,7 @@ export function generateMetadata() {
 
 /**
  * Schools above schools: list, create, edit and switch. Administrator only;
- * the gateway keeps others out, and if not, the page pretends to be empty.
+ * the gateway keeps others out, and if not, the page does not exist.
  */
 export default async function AdminPage({
   searchParams,
@@ -24,11 +25,8 @@ export default async function AdminPage({
   const { dni: days } = await searchParams
   const [schools, overview] = await Promise.all([listSchools(account), aiUsageOverview(account, periodFrom(days))])
   if (!schools || !overview) {
-    return (
-      <PageShell>
-        <p className="text-sm text-fg-soft">{t('admin:schools.pageNotFound')}</p>
-      </PageShell>
-    )
+    // The same page as any unknown address, with the 404 status.
+    notFound()
   }
   return (
     <PageShell>

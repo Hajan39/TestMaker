@@ -258,7 +258,8 @@ export function TopicWorkspace({
             id={topic.id}
             name={topic.name}
             as="h1"
-            className="ui-page-title"
+            // The page title wraps instead of being cut: on a phone half the name was gone.
+            className="ui-page-title !whitespace-normal break-words"
             label={t('library:topicPage.rename')}
           />
           {canEdit ? (

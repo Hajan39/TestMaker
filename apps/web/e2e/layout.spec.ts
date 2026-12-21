@@ -234,6 +234,20 @@ test.describe('phone (390 px)', () => {
       await expect(page.getByRole('menuitem', { name: 'Smazat' })).toBeVisible()
     })
   }
+
+  test('the download menu of a test stays inside the window', async ({ page }) => {
+    await ensureTest(page)
+    const list = await page.request.get('/api/tests')
+    const { tests: saved } = (await list.json()) as { tests: { id: string }[] }
+    await page.goto(`/tests/${saved[0]!.id}`)
+    await page.getByRole('button', { name: /^Stáhnout/ }).click()
+
+    // A long note in the menu used to push it past the right edge of a phone.
+    const box = await page.getByRole('menu').boundingBox()
+    expect(box, 'download menu is not visible').not.toBeNull()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390)
+  })
 })
 
 /**

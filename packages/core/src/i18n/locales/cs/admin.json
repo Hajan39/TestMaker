@@ -83,7 +83,6 @@
   "schools": {
     "metaTitle": "Administrace – TestMaker",
     "loading": "Načítám administraci…",
-    "pageNotFound": "Tahle stránka neexistuje.",
     "title": "Administrace škol",
     "intro": "Školy v TestMakeru. Účty a obsah konkrétní školy spravuješ po přepnutí do ní — v liště nahoře nebo tlačítkem u školy. Nová škola dostane vestavěné šablony rovnou.",
     "newSchool": "Nová škola",

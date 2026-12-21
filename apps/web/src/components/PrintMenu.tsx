@@ -264,7 +264,8 @@ export function PrintMenu({
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className={unsaved || pdfProtection || accessHistory ? 'max-w-xs' : undefined}>
+        {/* Never wider than the phone: a long note used to push the menu past the screen edge. */}
+        <DropdownMenuContent align="end" className="max-w-[min(20rem,calc(100vw-1rem))]">
           {unsaved ? (
             <DropdownMenuLabel className="text-xs font-normal text-fg-soft" data-testid="print-save-first">
               {t('tests:print.saveFirst')}

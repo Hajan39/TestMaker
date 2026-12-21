@@ -57,7 +57,7 @@ export function MaterialPreview({ material, excluded }: { material: GroupMateria
       </DialogTrigger>
       <DialogContent className="flex max-h-[90vh] w-full flex-col sm:max-w-3xl" data-testid="material-preview">
         <DialogHeader>
-          <DialogTitle className="break-all">{material.fileName}</DialogTitle>
+          <DialogTitle className="break-all px-6 sm:pl-0">{material.fileName}</DialogTitle>
           <DialogDescription>{t('library:materialPreview.description')}</DialogDescription>
           <p className="text-sm text-fg-muted" data-testid="material-preview-meta">
             {t('library:materialRow.chars', { chars: material.charCount.toLocaleString('cs') })}
