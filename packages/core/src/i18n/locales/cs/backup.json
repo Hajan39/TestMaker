@@ -37,7 +37,8 @@
     "namedItem": "„{{name}}“ ({{id}})",
     "duplicateName": "V tabulce {{table}} už je položka se stejným názvem jako {{item}}, ale s jiným id. Přejmenuj jednu z nich a spusť to znovu.",
     "missingParent": "Položka {{item}} v tabulce {{table}} patří pod něco, co v cíli není — nejspíš se nepřenesla nadřazená položka. Spusť přenos celý znovu.",
-    "writeFailed": "Položku {{item}} v tabulce {{table}} se nepodařilo zapsat: {{detail}}"
+    "writeFailed": "Položku {{item}} v tabulce {{table}} se nepodařilo zapsat: {{detail}}",
+    "otherSchool": "Záloha obsahuje položky, které na tomto serveru už patří jiné škole ({{table}}: {{item}}). Obnova mezi školami na stejném serveru není možná — položky by se té druhé škole přepsaly. Nic z této tabulky se nezapsalo."
   },
   "tableNames": {
     "subjects": "předměty",

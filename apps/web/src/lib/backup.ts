@@ -13,8 +13,8 @@
  * it must be able to reach any database, not only the one the app runs on.
  */
 import { t } from '@testmaker/core/i18n'
-import { and, asc, eq, getTableColumns, gt, sql, type SQL } from 'drizzle-orm'
-import type { AnySQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { and, asc, eq, getTableColumns, gt, inArray, ne, sql, type SQL } from 'drizzle-orm'
+import { getTableConfig, type AnySQLiteColumn, type SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { LibSQLDatabase } from 'drizzle-orm/libsql'
 import * as schema from '../db/schema'
 
@@ -269,12 +269,18 @@ export async function writeRows(
 
   const table = tableOf(name)
   const set = overwrite(name)
+  // Rows are merged by `id`, and ids are global. Without this condition a row
+  // that already exists under another school would be overwritten and moved
+  // to the restoring school — restoring school A's backup into school B on
+  // the same server would take A's library away.
+  const setWhere = sql`${schoolColumn(table)} = ${scope.schoolId}`
   for (const batch of splitIntoBatches(prepared)) {
+    await refuseForeignRows(db, name, batch, scope)
     try {
       await db
         .insert(table)
         .values(batch as never)
-        .onConflictDoUpdate({ target: table.id, set })
+        .onConflictDoUpdate({ target: table.id, set, setWhere })
     } catch (error) {
       // The whole batch failed but one row is to blame. Go through it again
       // one by one to tell which — the SQLite message alone says nothing
@@ -283,7 +289,7 @@ export async function writeRows(
         await db
           .insert(table)
           .values(row as never)
-          .onConflictDoUpdate({ target: table.id, set })
+          .onConflictDoUpdate({ target: table.id, set, setWhere })
           .catch((cause: unknown) => {
             throw explain(name, row, cause ?? error)
           })
@@ -292,6 +298,51 @@ export async function writeRows(
     }
   }
   return { written: prepared.length, links }
+}
+
+function schoolColumn(table: SQLiteTable): AnySQLiteColumn {
+  return (table as unknown as { schoolId: AnySQLiteColumn }).schoolId
+}
+
+/** Ids among `ids` that exist in `table` under a school other than the scope's. */
+async function foreignIds(db: BackupDb, table: Table, ids: string[], scope: BackupScope): Promise<string[]> {
+  if (ids.length === 0) return []
+  const rows = await db
+    .select({ id: table.id })
+    .from(table)
+    .where(and(inArray(table.id, ids), ne(schoolColumn(table), scope.schoolId)))
+  return rows.map((row) => String(row.id))
+}
+
+/**
+ * Stops a batch that would reach into another school: a row whose id already
+ * belongs to another school, or a row pointing at another school's parent (a
+ * test item hung on a foreign test, a test on a foreign template). The file
+ * comes from the browser, so neither may be trusted.
+ */
+async function refuseForeignRows(db: BackupDb, name: TableName, batch: Row[], scope: BackupScope): Promise<void> {
+  const table = tableOf(name)
+  const refuse = (row: Row | undefined, id: string) => {
+    const displayName = row && [row.name, row.title, row.fileName, row.slug].find((value) => typeof value === 'string' && value.length > 0)
+    const item = displayName ? t('backup:errors.namedItem', { name: String(displayName), id }) : id
+    return new BackupRowError(t('backup:errors.otherSchool', { table: name, item }))
+  }
+  const own = await foreignIds(db, table, batch.map((row) => String(row.id)), scope)
+  if (own.length > 0) throw refuse(batch.find((row) => row.id === own[0]), own[0]!)
+
+  for (const key of getTableConfig(table).foreignKeys) {
+    const { columns: from, foreignTable } = key.reference()
+    // Only parents that live in a school; accounts were rewritten above.
+    if (from.length !== 1 || !('schoolId' in foreignTable) || foreignTable === schema.users) continue
+    const property = Object.entries(getTableColumns(table)).find(([, column]) => column === from[0])?.[0]
+    if (!property) continue
+    const wanted = [...new Set(batch.map((row) => row[property]).filter((value): value is string => typeof value === 'string'))]
+    const foreign = await foreignIds(db, foreignTable as unknown as Table, wanted, scope)
+    if (foreign.length > 0) {
+      const row = batch.find((candidate) => candidate[property] === foreign[0])
+      throw refuse(row, String(row?.id ?? foreign[0]))
+    }
+  }
 }
 
 /**

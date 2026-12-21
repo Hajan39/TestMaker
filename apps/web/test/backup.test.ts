@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
+import * as schema from '@/db/schema'
 import {
   db,
   grades,
@@ -341,6 +342,33 @@ describe('backup and restore', () => {
     await seedTopic({ subject: 'PŘÍRODOPIS', topic: 'Něco jiného' })
 
     await expect(restoreViaApi(text)).rejects.toThrow(/stejným názvem|Přejmenuj/i)
+  })
+
+  it('a restore never overwrites or reaches into another school on the same server', async () => {
+    const other = 'skola-zalohy-cizi'
+    await db.insert(schema.schools).values({ id: other, name: 'Cizí škola zálohy', slug: other }).onConflictDoNothing()
+    await db.insert(schema.subjects).values({ id: 'cizi-predmet-zalohy', schoolId: other, name: 'CIZÍ PŘEDMĚT' }).onConflictDoNothing()
+
+    // A row whose id already belongs to the other school.
+    const taken = await POST(
+      jsonReq('/api/export', 'POST', { table: 'subjects', rows: [{ id: 'cizi-predmet-zalohy', name: 'UKRADENO' }] }),
+    )
+    expect(taken.status).toBe(400)
+    expect(((await taken.json()) as { error: string }).error).toMatch(/patří jiné škole/)
+
+    // A new row hung under the other school's parent.
+    const hung = await POST(
+      jsonReq('/api/export', 'POST', {
+        table: 'grades',
+        rows: [{ id: 'podstrceny-rocnik', subjectId: 'cizi-predmet-zalohy', name: '9. ročník' }],
+      }),
+    )
+    expect(hung.status).toBe(400)
+    expect(((await hung.json()) as { error: string }).error).toMatch(/patří jiné škole/)
+
+    const [subject] = await db.select().from(schema.subjects).where(eq(schema.subjects.id, 'cizi-predmet-zalohy'))
+    expect(subject).toMatchObject({ schoolId: other, name: 'CIZÍ PŘEDMĚT' })
+    expect(await db.select().from(schema.grades).where(eq(schema.grades.id, 'podstrceny-rocnik'))).toEqual([])
   })
 
   it('a row without id is rejected instead of silently dropped', async () => {
