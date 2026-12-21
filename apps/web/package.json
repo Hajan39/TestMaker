@@ -14,6 +14,7 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:vycistit": "tsx --conditions=react-server scripts/wipe-database.ts",
     "db:udrzba": "tsx --conditions=react-server scripts/edition-maintenance.ts",
+    "db:kvalita-ai": "tsx scripts/ai-quality-report.ts",
     "uzivatel": "tsx --conditions=react-server scripts/user.ts",
     "db:studio": "drizzle-kit studio",
     "import:local": "tsx scripts/import-local.ts",
