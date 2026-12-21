@@ -132,7 +132,6 @@ export async function expireStaleJobs(scope: Scope | null): Promise<{ failed: nu
  */
 export async function countJobs(scope: Scope): Promise<QueueCounts> {
   await expireStaleJobs(scope)
-  await expireStaleJobs(scope)
   const rows = await db
     .select({ status: generationJobs.status, value: count() })
     .from(generationJobs)
@@ -193,13 +192,14 @@ export async function loadJobs(scope: Scope): Promise<QueueJob[]> {
     .where(
       and(
       inSchool(scope, generationJobs),
+      inSchool(scope, topics),
       or(
         inArray(generationJobs.status, ['queued', 'running', 'error']),
         // Only the last few finished: after bulk generation there are hundreds
         // and the overview would become an endless list.
         sql`${generationJobs.id} in (
           select id from ${generationJobs}
-          where status = 'done'
+          where status = 'done' and school_id = ${scope.schoolId}
           order by coalesce(finished_at, created_at) desc
           limit ${DONE_LIMIT}
         )`,

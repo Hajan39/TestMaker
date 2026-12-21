@@ -84,6 +84,28 @@ export async function PATCH(request: Request) {
     update.gradeId = await ensureGrade(account, current.subjectId, gradeName.trim())
   }
 
+  // A grade holds a topic name once. Without this check the move or rename
+  // would fail on the unique index and the teacher would see a server error.
+  const [self] = await db
+    .select({ name: topics.name, gradeId: topics.gradeId })
+    .from(topics)
+    .where(and(inSchool(account, topics), eq(topics.id, id)))
+    .limit(1)
+  if (!self) return topicNotFound()
+  const [taken] = await db
+    .select({ id: topics.id })
+    .from(topics)
+    .where(
+      and(
+        inSchool(account, topics),
+        eq(topics.gradeId, update.gradeId ?? self.gradeId),
+        eq(topics.name, update.name ?? self.name),
+        ne(topics.id, id),
+      ),
+    )
+    .limit(1)
+  if (taken) return Response.json({ error: t('library:topicsApi.nameTakenInGrade') }, { status: 409 })
+
   await db.update(topics).set(update).where(and(inSchool(account, topics), eq(topics.id, id)))
   return Response.json({ ok: true })
   }, { write: true })
@@ -125,25 +147,29 @@ export async function PUT(request: Request) {
     )
   }
 
-  await db
+  // All three writes in one batch: a failure in between would leave the
+  // material in the new topic and its questions in the old one, and a retry
+  // could no longer tell which questions were meant to follow.
+  await db.batch([
+    db
     .update(materials)
     .set({ topicId, duplicateOfId: null, duplicateScore: null })
-    .where(and(inSchool(account, materials), eq(materials.id, materialId)))
+    .where(and(inSchool(account, materials), eq(materials.id, materialId))),
 
   // Materials that marked the moved one as their original would point outside
   // their topic after the move — generation would skip them forever because of it.
   // So the link is dropped; any new duplicate is detected by the next import.
-  await db
+    db
     .update(materials)
     .set({ duplicateOfId: null, duplicateScore: null })
-    .where(and(inSchool(account, materials), eq(materials.duplicateOfId, materialId)))
+    .where(and(inSchool(account, materials), eq(materials.duplicateOfId, materialId))),
 
   // Questions follow their material, in every status including approved:
   // staying in the original topic would mean asking in a test about content
   // that is no longer there. Questions without a material link (missing
   // evidence, or the file name repeated in the topic) stay — moving them
   // blindly would carry other people's work out of the topic.
-  await db
+    db
     .update(questions)
     .set({ topicId })
     .where(
@@ -152,7 +178,8 @@ export async function PUT(request: Request) {
         eq(questions.materialId, materialId),
         eq(questions.topicId, current.topicId),
       ),
-    )
+    ),
+  ])
 
   for (const affected of new Set([current.topicId, topicId])) {
     await recomputeTopicContent(account, affected)

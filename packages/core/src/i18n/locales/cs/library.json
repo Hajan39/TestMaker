@@ -239,7 +239,8 @@
     "deleteTitle": "Smazat materiál?",
     "deleteDescription": "Materiál „{{name}}\" zmizí z tématu. Otázky, které z něj vznikly, zůstanou.",
     "deleteFailed": "Materiál se nepodařilo smazat.",
-    "deleted": "Materiál „{{name}}“ smazán."
+    "deleted": "Materiál „{{name}}“ smazán.",
+    "moveLabel": "Přesunout materiál {{name}} do jiného tématu"
   },
   "materialPreview": {
     "open": "Náhled",
@@ -257,7 +258,8 @@
     "originalRefused": "Originál souboru se nepodařilo uložit.",
     "originalsFailed_one": "Text je uložený, ale originál {{count}} souboru se nepodařilo uschovat — stáhnout půjde jen přečtený text.",
     "originalsFailed_few": "Text je uložený, ale originály {{count}} souborů se nepodařilo uschovat — stáhnout půjde jen přečtený text.",
-    "originalsFailed_other": "Text je uložený, ale originály {{count}} souborů se nepodařilo uschovat — stáhnout půjde jen přečtený text."
+    "originalsFailed_other": "Text je uložený, ale originály {{count}} souborů se nepodařilo uschovat — stáhnout půjde jen přečtený text.",
+    "textRegion": "Přečtený text materiálu"
   },
   "importClient": {
     "partiallySaved": "Část souborů se uložila, zbytek ne — nahraj je znovu, uložené se nezdvojí.",
@@ -301,13 +303,16 @@
     "addRow": "Přidat řádek",
     "tableAnswers": "Správné hodnoty pro prázdné buňky po řádcích (oddělené čárkou nebo středníkem)",
     "tableStats": "Prázdných buněk: {{blankCount}}, zadaných hodnot: {{answers}}",
-    "add": "Přidat"
+    "add": "Přidat",
+    "pairFor": "Dvojice k položce {{number}}: {{item}}",
+    "cellLabel": "Řádek {{row}}, sloupec {{column}}"
   },
   "topicsApi": {
     "materialGone": "Materiál mezitím zmizel, obnov stránku.",
     "sameFileInTarget": "Tentýž soubor už v cílové skupině je, přesouvat ho tam nemá smysl.",
     "mergeIntoSelf": "Téma nejde sloučit samo se sebou. Vyber jiné cílové téma.",
-    "topicGone": "Téma se nenašlo — mezitím ho nejspíš někdo smazal. Obnov stránku a vyber jiné."
+    "topicGone": "Téma se nenašlo — mezitím ho nejspíš někdo smazal. Obnov stránku a vyber jiné.",
+    "nameTakenInGrade": "V cílovém ročníku už téma se stejným názvem je. Přejmenuj jedno z nich, nebo je sluč."
   },
   "materialsApi": {
     "materialGone": "Materiál mezitím zmizel, obnov stránku."
@@ -498,5 +503,9 @@
   "continueClass": {
     "label": "Naposledy otevřený ročník",
     "action": "Pokračovat"
+  },
+  "meta": {
+    "topic": "Téma – TestMaker",
+    "class": "Třída – TestMaker"
   }
 }

@@ -105,6 +105,12 @@ export async function GET(request: Request) {
       )
     }
 
+    // An e-mail is unique across the whole installation. One already used by
+    // an account of another school cannot be registered here — say so instead
+    // of failing on the unique index.
+    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, identity.email)).limit(1)
+    if (taken) return backWithError(url.origin, t('auth:google.noAccess', { email: identity.email }))
+
     // A pending account has no role to work with — until a manager approves
     // it, it cannot sign in.
     await db.insert(users).values({

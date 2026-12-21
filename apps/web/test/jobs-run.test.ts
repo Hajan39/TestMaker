@@ -45,6 +45,9 @@ const { newId } = await import('@/lib/ids')
 const { seedMaterial, seedTopic } = await import('./helpers')
 type GenerationJobParams = import('@/db').GenerationJobParams
 
+/** The route reads only the scheduler's header from the request. */
+const RUN = new Request('http://localhost/api/jobs/run', { method: 'POST' })
+
 const TEXT = 'Fotosyntéza probíhá v chloroplastech zelených rostlin a vzniká při ní kyslík. '.repeat(6)
 
 const PARAMS: GenerationJobParams = { count: 1, types: ['single_choice'], difficulty: 2, mode: 'add' }
@@ -101,20 +104,20 @@ describe('processing a queued job', () => {
     aiConfigured = false
     await queueJob()
 
-    const response = await POST()
+    const response = await POST(RUN)
     expect(response.status).toBe(503)
     expect(model.calls).toBe(0)
   })
 
   it('an empty queue is not an error', async () => {
-    const body = (await (await POST()).json()) as { processed: boolean; remaining: number }
+    const body = (await (await POST(RUN)).json()) as { processed: boolean; remaining: number }
     expect(body).toMatchObject({ processed: false, remaining: 0 })
   })
 
   it('takes the oldest queued job, finishes it and records the question count', async () => {
     const { jobId } = await queueJob()
 
-    const body = (await (await POST()).json()) as { processed: boolean; created: number; remaining: number }
+    const body = (await (await POST(RUN)).json()) as { processed: boolean; created: number; remaining: number }
     expect(body).toMatchObject({ processed: true, created: 1, remaining: 0 })
     expect(model.calls).toBe(1)
 
@@ -133,7 +136,7 @@ describe('processing a queued job', () => {
       return original(request, options)
     }
     await queueJob()
-    await POST()
+    await POST(RUN)
 
     await vi.waitFor(async () => {
       expect(await db.select().from(aiCalls)).toMatchObject([
@@ -146,7 +149,7 @@ describe('processing a queued job', () => {
     await queueJob()
     await queueJob()
 
-    const body = (await (await POST()).json()) as { remaining: number }
+    const body = (await (await POST(RUN)).json()) as { remaining: number }
     expect(body.remaining).toBe(1)
   })
 
@@ -156,7 +159,7 @@ describe('processing a queued job', () => {
       throw new Error('You exceeded your current quota, please check your plan')
     }
 
-    const body = (await (await POST()).json()) as { processed: boolean; error: string }
+    const body = (await (await POST(RUN)).json()) as { processed: boolean; error: string }
     expect(body.processed).toBe(true)
     expect(body.error).toMatch(/limit|kvót|Zkus/i)
 
@@ -168,7 +171,7 @@ describe('processing a queued job', () => {
   it('a topic without enough text ends the job with an error, the model is not called', async () => {
     const { jobId } = await queueJob({ text: 'Krátký text.' })
 
-    const body = (await (await POST()).json()) as { error: string }
+    const body = (await (await POST(RUN)).json()) as { error: string }
     expect(model.calls).toBe(0)
     expect(body.error).toContain('málo textu')
     expect((await jobRow(jobId))?.status).toBe('error')
@@ -177,7 +180,7 @@ describe('processing a queued job', () => {
   it('the scheduler (GET) processes a job just like the UI (POST)', async () => {
     const { jobId } = await queueJob()
 
-    const body = (await (await GET()).json()) as { processed: boolean }
+    const body = (await (await GET(RUN)).json()) as { processed: boolean }
     expect(body.processed).toBe(true)
     expect((await jobRow(jobId))?.status).toBe('done')
   })
@@ -188,7 +191,7 @@ describe('stuck jobs', () => {
     const longAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
     const { jobId } = await queueJob({ status: 'running', startedAt: longAgo })
 
-    const body = (await (await POST()).json()) as { revived?: number; processed: boolean }
+    const body = (await (await POST(RUN)).json()) as { revived?: number; processed: boolean }
     expect(body.processed).toBe(true)
     expect((await jobRow(jobId))?.status).toBe('done')
   })
@@ -196,7 +199,7 @@ describe('stuck jobs', () => {
   it('a running job without a start time is requeued too — a crash must not block the topic forever', async () => {
     const { jobId } = await queueJob({ status: 'running', startedAt: null })
 
-    await POST()
+    await POST(RUN)
     expect((await jobRow(jobId))?.status).toBe('done')
   })
 
@@ -204,7 +207,7 @@ describe('stuck jobs', () => {
     const longAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString()
     const { jobId } = await queueJob({ status: 'running', startedAt: longAgo, params: { attempts: 1 } })
 
-    const body = (await (await POST()).json()) as { processed: boolean }
+    const body = (await (await POST(RUN)).json()) as { processed: boolean }
     expect(body.processed).toBe(false)
     const row = await jobRow(jobId)
     expect(row?.status).toBe('error')
@@ -226,7 +229,7 @@ describe('stuck jobs', () => {
   it('a freshly running job is left alone — it is being worked on', async () => {
     const { jobId } = await queueJob({ status: 'running', startedAt: new Date().toISOString() })
 
-    const body = (await (await POST()).json()) as { processed: boolean; revived: number }
+    const body = (await (await POST(RUN)).json()) as { processed: boolean; revived: number }
     expect(body).toMatchObject({ processed: false, revived: 0 })
     expect((await jobRow(jobId))?.status).toBe('running')
     expect(model.calls).toBe(0)

@@ -355,7 +355,9 @@ export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Pr
   }
 
   if (candidateAssetIds.size === 0) return
-  await db.delete(assets).where(inArray(assets.id, [...candidateAssetIds]))
+  // Asset ids come from question content the browser sent — the school
+  // condition keeps a planted id from deleting another school's image.
+  await db.delete(assets).where(and(inSchool(scope, assets), inArray(assets.id, [...candidateAssetIds])))
 }
 
 /**

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { db, grades, materials, questions, subjects, testItems, tests, topics } from '@/db'
 import { createLibraryItem, renameLibraryItem } from '@/lib/library'
 import { deleteOriginals } from '@/lib/originals'
-import { canManage, withScope, inSchool, writeAudit, type Scope } from '@/lib/user'
+import { canManage, withScope, inSchool, visibleTest, writeAudit, type Scope } from '@/lib/user'
 import { t } from '@testmaker/core/i18n'
 
 export const runtime = 'nodejs'
@@ -229,6 +229,9 @@ async function measure(scope: Scope, kind: Kind, id: string): Promise<DeletionIm
           .where(
             and(
               inSchool(scope, testItems),
+              // Only tests the asker may see: a colleague's private test must
+              // not show even by its title.
+              visibleTest(scope, tests),
               inArray(testItems.questionId, questionRows.map((question) => question.id)),
             ),
           )

@@ -1,7 +1,9 @@
 {
   "meta": {
+    "list": "Testy – TestMaker",
     "new": "Nový test – TestMaker",
-    "templates": "Šablony – TestMaker"
+    "templates": "Šablony – TestMaker",
+    "detail": "Test – TestMaker"
   },
   "loading": {
     "test": "Načítám test…",
@@ -327,7 +329,8 @@
       "download": "Stáhnout PDF{{suffix}}",
       "preparing": "Připravuji PDF…",
       "expiredTitle": "Odkaz už neplatí",
-      "expiredHint": "Požádej autora o nový."
+      "expiredHint": "Požádej autora o nový.",
+      "tooMany": "Příliš mnoho stažení najednou. Zkus to prosím za chvíli znovu."
     }
   },
   "copyTitle": "{{title}} (kopie)",

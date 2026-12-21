@@ -89,6 +89,19 @@ type Item = z.infer<typeof itemSchema>
 const invalidTest = () => t('tests:api.invalidTest')
 
 /**
+ * Whether the template is the school's own. A deleted one (stale page) would
+ * fail on the foreign key, another school's would make the test unprintable.
+ */
+async function ownTemplate(account: SignedInUser, templateId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: templates.id })
+    .from(templates)
+    .where(and(eq(templates.id, templateId), inSchool(account, templates)))
+    .limit(1)
+  return Boolean(row)
+}
+
+/**
  * Item content checked before anything is written — a rejected worksheet must
  * not stay half-saved in the database.
  */
@@ -169,6 +182,7 @@ export async function POST(request: Request) {
       const { items, kind, topicId: topicInput, brief, ...test } = parsed.data
       const invalid = checkItems(kind, items)
       if (invalid) return invalid
+      if (!(await ownTemplate(account, test.templateId))) return Response.json({ error: invalidTest() }, { status: 400 })
 
       const worksheet = kind === 'pracovni_list'
       // Topic and brief belong only to worksheets; a topic worksheet takes its grade from the topic.
@@ -248,19 +262,29 @@ export async function PUT(request: Request) {
       : undefined
   const invalid = checkItems(original.kind, items)
   if (invalid) return invalid
+  if (!(await ownTemplate(account, test.templateId))) return Response.json({ error: invalidTest() }, { status: 400 })
 
   // Snapshots of vanished questions must be loaded before the old items are deleted.
   const existing = await db
     .select({
       id: testItems.id,
+      questionId: testItems.questionId,
       questionSnapshot: testItems.questionSnapshot,
       puzzleId: testItems.puzzleId,
       puzzleSnapshot: testItems.puzzleSnapshot,
     })
     .from(testItems)
     .where(and(inSchool(account, testItems), eq(testItems.testId, id)))
+  // A kept snapshot belongs to the question the stored item held. The client
+  // matches ids to items by position, so after a change made while a save was
+  // on its way an id can arrive on another question — its snapshot must then
+  // not be reused, or the test would print a different question's wording.
+  const sent = new Map(items.map((item) => [item.id, item.kind === 'question' ? (item.questionId ?? null) : null]))
   const keptSnapshots = new Map(
-    existing.filter((row) => row.questionSnapshot).map((row) => [row.id, row.questionSnapshot as string]),
+    existing
+      .filter((row) => row.questionSnapshot)
+      .filter((row) => !sent.get(row.id) || !row.questionId || sent.get(row.id) === row.questionId)
+      .map((row) => [row.id, row.questionSnapshot as string]),
   )
   const keptPuzzleSnapshots = new Map(
     existing.filter((row) => row.puzzleSnapshot).map((row) => [row.id, row.puzzleSnapshot as string]),

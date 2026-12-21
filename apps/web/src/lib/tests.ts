@@ -209,7 +209,7 @@ export async function copyTest(
 
   const id = newId()
   const now = new Date().toISOString()
-  await db.insert(tests).values({
+  const insertTest = db.insert(tests).values({
     id,
     schoolId: scope.schoolId,
     ownerId: scope.userId,
@@ -254,7 +254,10 @@ export async function copyTest(
     content: item.content,
     needsCheck: item.needsCheck,
   }))
-  if (newItems.length > 0) await db.insert(testItems).values(newItems)
+  // One batch: a copy that failed halfway would otherwise stay in the list
+  // as an empty test with the original's title.
+  if (newItems.length > 0) await db.batch([insertTest, db.insert(testItems).values(newItems)])
+  else await insertTest
 
   return {
     id,
@@ -371,7 +374,9 @@ export async function loadTestItems(
       .select({ item: testItems })
       .from(testItems)
       .innerJoin(tests, eq(tests.id, testItems.testId))
-      .where(and(eq(testItems.testId, testId), visibleTest(scope, tests)))
+      // The item's own school is checked too: an item must never ride into
+      // a print on another school's test.
+      .where(and(eq(testItems.testId, testId), inSchool(scope, testItems), visibleTest(scope, tests)))
       .orderBy(asc(testItems.position))
   ).map((row) => row.item)
 

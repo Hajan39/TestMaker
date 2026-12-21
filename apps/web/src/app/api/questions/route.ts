@@ -1,4 +1,4 @@
-import { and, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { t } from '@testmaker/core/i18n'
 import {
@@ -7,7 +7,7 @@ import {
   questionContentSchema,
   validateQuestionContent,
 } from '@testmaker/core/schema'
-import { db, questions } from '@/db'
+import { db, questions, topics } from '@/db'
 import {
   QUESTION_PAGE_SIZE,
   countQuestions,
@@ -127,6 +127,15 @@ export async function POST(request: Request) {
   const problems = validateQuestionContent(parsed.data.question)
   if (problems.length > 0) return Response.json({ error: problems.join('; ') }, { status: 400 })
 
+  // The topic must be the school's own: a stale tab would otherwise end in a
+  // database error and a foreign id in a question spanning two schools.
+  const [topic] = await db
+    .select({ id: topics.id })
+    .from(topics)
+    .where(and(inSchool(account, topics), eq(topics.id, parsed.data.topicId)))
+    .limit(1)
+  if (!topic) return Response.json({ error: t('library:topicsApi.topicGone') }, { status: 404 })
+
   const [id] = await insertQuestions(account, [parsed.data.question], {
     topicId: parsed.data.topicId,
     source: 'manual',
@@ -164,6 +173,8 @@ export async function PATCH(request: Request) {
     // question could only be found in the bank by its original wording.
     update.searchText = searchTextFor(parsed.data.question)
   }
+
+  if (Object.keys(update).length === 0) return Response.json({ error: t('api:invalidRequest') }, { status: 400 })
 
   await db
     .update(questions)

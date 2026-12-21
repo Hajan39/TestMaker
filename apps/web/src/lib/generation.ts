@@ -119,7 +119,8 @@ export async function claimTopic(scope: Scope, topicId: string): Promise<string 
     insert into ${generationJobs} (id, school_id, requested_by, topic_id, params, status, started_at)
     select ${id}, ${scope.schoolId}, ${scope.userId}, ${topicId},
            ${JSON.stringify({ ...DEFAULT_GENERATE_PARAMS, direct: true })}, 'running', ${startedAt}
-    where not exists (
+    where exists (select 1 from ${topics} where id = ${topicId} and school_id = ${scope.schoolId})
+      and not exists (
       select 1 from ${generationJobs}
       where topic_id = ${topicId} and status in ('queued', 'running')
     )

@@ -3,7 +3,7 @@ import { aiNotConfiguredMessage, describeAiError, isAiConfigured } from '@testma
 import { db, generationJobs } from '@/db'
 import { callRecorder } from '@/lib/aiUsage'
 import { generateForTopic } from '@/lib/generation'
-import { scopeFromJob, writeAudit } from '@/lib/user'
+import { scopeFromJob, withScope, writeAudit } from '@/lib/user'
 import { technicalDetail } from '@/lib/aiFailure'
 import { expireStaleJobs } from '@/lib/jobs'
 
@@ -14,13 +14,25 @@ export const maxDuration = 300
  * Processes one job from the queue. The UI calls the endpoint in a loop while it
  * returns `remaining > 0` — that keeps us within the function time limit on Vercel too.
  */
-export async function POST() {
-  return runOne()
+export async function POST(request: Request) {
+  return authorised(request)
 }
 
-/** The same for a scheduler (Vercel Cron, cron on Synology). The middleware lets it in via CRON_SECRET. */
-export async function GET() {
-  return runOne()
+/** The same for a scheduler (Vercel Cron, cron on Synology), which sends `CRON_SECRET`. */
+export async function GET(request: Request) {
+  return authorised(request)
+}
+
+/**
+ * The gate lets a signed cookie through without looking at the database, so
+ * the decision is made again here: either the scheduler's shared secret, or
+ * an account that may write — a read-only or blocked account must not be able
+ * to spend the school's AI quota by calling this address.
+ */
+async function authorised(request: Request): Promise<Response> {
+  const cronSecret = process.env.CRON_SECRET
+  if (cronSecret && request.headers.get('authorization') === `Bearer ${cronSecret}`) return runOne()
+  return withScope(() => runOne(), { write: true })
 }
 
 async function runOne() {
