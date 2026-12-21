@@ -457,7 +457,7 @@ function PageRow({
       <div className="absolute -top-3 right-0 z-10 flex items-center gap-1 rounded-[var(--radius-inner)] border border-line bg-surface px-1 py-0.5 text-fg opacity-0 shadow-sm transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
         <button
           type="button"
-          className="cursor-grab touch-none px-1 text-fg-muted active:cursor-grabbing"
+          className="flex size-6 cursor-grab touch-none items-center justify-center text-fg-muted active:cursor-grabbing"
           aria-label={t('tests:page.drag')}
           {...attributes}
           {...listeners}

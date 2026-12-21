@@ -1,6 +1,11 @@
+import type { Metadata } from 'next'
+import { t } from '@testmaker/core/i18n'
 import { TestEditorPage } from '../TestEditorPage'
 
 export const dynamic = 'force-dynamic'
+export function generateMetadata(): Metadata {
+  return { title: t('tests:meta.detail') }
+}
 
 export default async function TestPage({
   params,

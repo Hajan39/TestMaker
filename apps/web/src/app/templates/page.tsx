@@ -17,7 +17,7 @@ export default async function TemplatesPage() {
   const templates = await loadTemplates(account)
 
   return (
-    <PageShell>
+    <PageShell scrollLabel={t('tests:templates.title')}>
       <div className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

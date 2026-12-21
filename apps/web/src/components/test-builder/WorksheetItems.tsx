@@ -8,7 +8,7 @@ import {
   type TemplateConfig,
   type TextItemVariant,
 } from '@testmaker/core/schema'
-import { Button } from '@testmaker/ui'
+import { Button, Checkbox } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
 
 /** Size in paper points — the builder page is drawn at PDF scale. */
@@ -167,11 +167,7 @@ export function TableItemEditor({
                     onChange={(event) => setCell(r, c, { value: event.target.value })}
                   />
                   <label className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
-                    <input
-                      type="checkbox"
-                      checked={cell.blank}
-                      onChange={(event) => setCell(r, c, { blank: event.target.checked })}
-                    />
+                    <Checkbox checked={cell.blank} onCheckedChange={(next) => setCell(r, c, { blank: next === true })} />
                     {t('worksheets:table.blank')}
                   </label>
                 </td>

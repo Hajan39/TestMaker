@@ -173,7 +173,7 @@ function SortableTopic({
         <button
           type="button"
           ref={setActivatorNodeRef}
-          className="cursor-grab rounded p-0.5 text-fg-muted hover:text-fg active:cursor-grabbing"
+          className="flex size-6 cursor-grab items-center justify-center rounded-[var(--radius-inner)] text-fg-muted hover:text-fg active:cursor-grabbing"
           aria-label={t('library:sortableTopics.handleLabel', { name: topic.name })}
           {...attributes}
           {...listeners}

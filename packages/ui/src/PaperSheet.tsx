@@ -148,7 +148,7 @@ export function PaperHeader({
       {config.header.title.show ? (
         <div className="flex items-start" style={{ marginBottom: pt(8) }}>
           <h3
-            className={cn('flex-1 font-bold break-words', !title && 'opacity-40')}
+            className={cn('flex-1 font-bold break-words', !title && 'opacity-60')}
             style={{
               fontSize: pt(config.header.title.fontSize),
               textAlign: config.header.title.align,

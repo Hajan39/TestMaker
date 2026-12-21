@@ -156,7 +156,11 @@ export function MaterialRow({
           disabled={busy || !optionsReady}
           onValueChange={(value) => value !== 'move' && onMove(value)}
         >
-          <SelectTrigger className="w-full shrink-0 sm:w-56" aria-busy={!optionsReady || undefined}>
+          <SelectTrigger
+            className="w-full shrink-0 sm:w-56"
+            aria-busy={!optionsReady || undefined}
+            aria-label={t('library:materialRow.moveLabel', { name: material.fileName })}
+          >
             {optionsReady ? <SelectValue /> : <span className="text-fg-muted">{t('library:materialRow.loadingTopics')}</span>}
           </SelectTrigger>
           <SelectContent>

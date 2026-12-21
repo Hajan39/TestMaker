@@ -11,6 +11,7 @@ export default function TopicNotFound() {
   return (
     <div className="p-5" data-testid="topic-not-found">
       <EmptyState
+        heading
         title={t('library:topicPage.notFoundTitle')}
         hint={t('library:topicPage.notFoundHint')}
         action={

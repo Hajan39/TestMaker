@@ -87,6 +87,7 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
             type="password"
             autoComplete="current-password"
             autoFocus
+            defaultValue=""
             {...register('oldPassword')}
           />
         </div>
@@ -96,6 +97,7 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
             id="nove"
             type="password"
             autoComplete="new-password"
+            defaultValue=""
             {...register('newPassword')}
           />
         </div>
@@ -106,6 +108,7 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
             type="password"
             autoComplete="new-password"
             aria-invalid={errors.repeatPassword ? true : undefined}
+            defaultValue=""
             {...register('repeatPassword')}
           />
         </div>

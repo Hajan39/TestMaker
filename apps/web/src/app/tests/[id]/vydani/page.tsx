@@ -71,7 +71,7 @@ export default async function TestEditionsPage({
           {t('tests:protection.access.back')}
         </Link>
         <header className="space-y-2">
-          <h1 className="flex items-center gap-2 text-xl font-semibold text-fg">
+          <h1 className="ui-page-title flex items-center gap-2">
             <ShieldCheck aria-hidden="true" className="size-5 text-brand" />
             {t('tests:protection.access.title')}
           </h1>

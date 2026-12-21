@@ -679,6 +679,7 @@ export function ManagementScreen({
                   </h3>
                   <p className="text-sm text-fg-soft">{t('admin:management.quality.newRuleHint')}</p>
                   <Textarea
+                    aria-label={t('admin:management.quality.newRuleTitle', { reason: REGENERATE_REASONS[newRule.reason].label })}
                     value={newRule.text}
                     maxLength={300}
                     onChange={(event) => setNewRule({ ...newRule, text: event.target.value })}

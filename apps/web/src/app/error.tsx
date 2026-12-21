@@ -18,6 +18,7 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
   return (
     <div className="p-5">
       <EmptyState
+        heading
         title={t('errors.pageLoadTitle')}
         hint={error.digest ? t('errors.loadHintWithCode', { code: error.digest }) : t('errors.loadHint')}
         action={

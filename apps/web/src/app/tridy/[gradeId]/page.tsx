@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+import { t } from '@testmaker/core/i18n'
 import { notFound } from 'next/navigation'
 import { ClassTopics } from '@/components/ClassTopics'
 import { RememberClass } from '@/components/RememberClass'
@@ -6,6 +8,9 @@ import { loadClassTopics } from '@/lib/library'
 import { pageAccount } from '@/lib/user'
 
 export const dynamic = 'force-dynamic'
+export function generateMetadata(): Metadata {
+  return { title: t('library:meta.class') }
+}
 
 /**
  * The page of one class (grade): its topics with counts and generation state.

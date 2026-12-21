@@ -68,7 +68,12 @@ export function MaterialPreview({ material, excluded }: { material: GroupMateria
           </p>
         </DialogHeader>
 
-        <div className="min-h-32 overflow-y-auto rounded-md border border-line-soft p-4" tabIndex={0}>
+        <div
+          className="min-h-32 overflow-y-auto rounded-md border border-line-soft p-4"
+          tabIndex={0}
+          role="region"
+          aria-label={t('library:materialPreview.textRegion')}
+        >
           {text.isPending ? (
             <p className="text-sm text-fg-muted">
               <Loader2 className="mr-1 inline size-3.5 animate-spin" aria-hidden />

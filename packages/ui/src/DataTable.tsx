@@ -84,7 +84,7 @@ export function DataTable<T extends RowData>({
                     <button
                       type="button"
                       onClick={header.column.getToggleSortingHandler()}
-                      className={cn('inline-flex items-center gap-1 hover:text-fg', meta?.numeric && 'flex-row-reverse')}
+                      className={cn('inline-flex min-h-6 items-center gap-1 hover:text-fg', meta?.numeric && 'flex-row-reverse')}
                       title={t('ui:dataTable.sort')}
                     >
                       {label}

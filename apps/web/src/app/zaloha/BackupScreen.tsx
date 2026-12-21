@@ -162,7 +162,7 @@ export function BackupScreen({ counts }: { counts: Record<string, number> }) {
           ref={fileRef}
           type="file"
           accept="application/json,.json"
-          className="sr-only"
+          className="hidden"
           data-testid="zaloha-soubor"
           onChange={(event) => {
             void chooseFile(event.target.files?.[0] ?? null)

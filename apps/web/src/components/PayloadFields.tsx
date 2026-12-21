@@ -335,7 +335,13 @@ export function PayloadFields({
                         )
                       }}
                     >
-                      <SelectTrigger className="w-full">
+                      <SelectTrigger
+                        className="w-full"
+                        aria-label={t('library:payloadFields.pairFor', {
+                          item: item || t('library:payloadFields.empty'),
+                          number: index + 1,
+                        })}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -390,6 +396,7 @@ export function PayloadFields({
                       key={c}
                       value={row[c] ?? ''}
                       placeholder={t('library:payloadFields.cellPlaceholder')}
+                      aria-label={t('library:payloadFields.cellLabel', { row: r + 1, column: c + 1 })}
                       onChange={(event) => {
                         const value = event.target.value
                         const nextRow = headers.map((__, i) =>
