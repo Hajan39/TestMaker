@@ -37,5 +37,12 @@
   "leaveConfirm": "Máš neuložené změny. Opravdu odejít?",
   "items_one": "{{count}} položka",
   "items_few": "{{count}} položky",
-  "items_other": "{{count}} položek"
+  "items_other": "{{count}} položek",
+  "dnd": {
+    "instructions": "Pořadí změníš z klávesnice: mezerníkem položku zvedni, šipkami ji posuň a mezerníkem polož. Klávesa Escape přesun zruší.",
+    "picked": "Položka zvednuta, pozice {{position}} z {{total}}.",
+    "over": "Položka je na pozici {{position}} z {{total}}.",
+    "dropped": "Položka položena na pozici {{position}} z {{total}}.",
+    "cancelled": "Přesun zrušen, položka je zpátky na svém místě."
+  }
 }

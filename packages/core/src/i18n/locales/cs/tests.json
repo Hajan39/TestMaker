@@ -271,7 +271,8 @@
     "newPage": "nová strana",
     "instructionField": "Pokyn k vypracování",
     "broken": "Tahle položka je poškozená a nevytiskne se. Odeber ji a vlož znovu.",
-    "removed": "Položka je odebraná ze stránky."
+    "removed": "Položka je odebraná ze stránky.",
+    "sheetRegion": "Papír se zadáním"
   },
   "builder": {
     "variantTabs": "Varianty písemky",

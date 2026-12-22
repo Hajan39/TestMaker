@@ -26,6 +26,7 @@ import { t } from '@testmaker/core/i18n'
 import { MoveTopic } from '@/components/MoveTopic'
 import { useCanEdit } from '@/components/Permissions'
 import { TopicTile } from '@/components/TopicTile'
+import { dndAccessibility } from '@/lib/dndAnnouncements'
 import type { ClassTopicNode } from '@/lib/library'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 
@@ -136,7 +137,13 @@ export function SortableTopics({
           </Button>
         ) : null}
       </div>
-      <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext
+        id={dndId}
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+        accessibility={dndAccessibility(shown.map((topic) => topic.id))}
+      >
         <SortableContext items={shown.map((topic) => topic.id)} strategy={rectSortingStrategy}>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="grade-topics">
             {shown.map((topic) => (
