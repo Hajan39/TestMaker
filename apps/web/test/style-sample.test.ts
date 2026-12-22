@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { db, testItems, tests, topics } from '@/db'
+import { BUILT_IN_TEMPLATES } from '@testmaker/core/schema'
+import { db, grades, schools, templates, testItems, tests, topics, users } from '@/db'
 import { generateForTopic } from '@/lib/generation'
 import { newId } from '@/lib/ids'
 import { loadStyleSample } from '@/lib/questions'
@@ -51,6 +52,41 @@ describe('style sample', () => {
     expect(sample).not.toContain('Ruční z jiného předmětu')
     // Hand-written goes first.
     expect(sample!.indexOf('Ručně psaná otázka')).toBeLessThan(sample!.indexOf('Otázka z písemky'))
+  })
+
+  it("prefers the topic's own grade and leaves another school's tests out of it", async () => {
+    const { subjectId, gradeId, topicId } = await seedTopic()
+    const otherGrade = newId()
+    await db.insert(grades).values({ id: otherGrade, schoolId: TEST_SCHOOL_ID, subjectId, name: '9. ročník' })
+    const far = await siblingTopic(otherGrade)
+    await seedQuestion(far, { prompt: 'Ruční z devítky', source: 'manual', status: 'approved' })
+    const near = await siblingTopic(gradeId)
+    await seedQuestion(near, { prompt: 'Ruční z téže třídy', source: 'manual', status: 'approved' })
+    const foreignUse = await seedQuestion(near, { prompt: 'Použitá jen cizí školou', source: 'ai', status: 'approved' })
+    await db.insert(schools).values({ id: 'cizi-skola-styl', name: 'Cizí', slug: 'cizi-styl' }).onConflictDoNothing()
+    const template = newId()
+    const builtIn = BUILT_IN_TEMPLATES[0]!
+    await db.insert(templates).values({ id: template, schoolId: 'cizi-skola-styl', slug: builtIn.slug, name: builtIn.name, config: builtIn.config })
+    const test = newId()
+    await db
+      .insert(users)
+      .values({ id: 'cizi-ucitelka-styl', schoolId: 'cizi-skola-styl', email: 'cizi-styl@localhost', name: 'Cizí', role: 'ucitelka' })
+      .onConflictDoNothing()
+    await db.insert(tests).values({
+      id: test,
+      schoolId: 'cizi-skola-styl',
+      ownerId: 'cizi-ucitelka-styl',
+      title: 'Cizí',
+      templateId: template,
+      header: { school: '', subject: '', className: '', teacher: '', date: '', note: '' },
+    })
+    await db.insert(testItems).values({ id: newId(), schoolId: 'cizi-skola-styl', testId: test, position: 0, kind: 'question', questionId: foreignUse })
+
+    const one = await loadStyleSample(ACCOUNT, topicId, 1)
+    expect(one).toContain('Ruční z téže třídy')
+    const all = await loadStyleSample(ACCOUNT, topicId)
+    expect(all).toContain('Ruční z devítky')
+    expect(all).not.toContain('Použitá jen cizí školou')
   })
 
   it('is absent while the subject has nothing to show', async () => {

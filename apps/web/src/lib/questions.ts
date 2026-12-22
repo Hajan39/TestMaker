@@ -169,7 +169,10 @@ export async function loadAvoidPrompts(
 
 /**
  * A style sample for the model: questions of the same subject that a teacher
- * evidently stands behind — written by hand, or put into a saved test. Taken
+ * evidently stands behind — written by hand, or put into a saved test. The
+ * bank is the school's, so this is the school's style in the subject, not one
+ * teacher's, and the prompt says so. The topic's own grade comes first: a
+ * ninth-grade wording is a poor model for the third grade. Taken
  * from other topics only (this topic's questions already sit in the avoid
  * list, and showing them as a model to follow would say the opposite).
  * `undefined` when the school has none yet; the prompt then stays as it was.
@@ -180,7 +183,7 @@ export async function loadStyleSample(
   limit: number = AI_SETTINGS.styleExamples,
 ): Promise<string | undefined> {
   const [own] = await db
-    .select({ subjectId: grades.subjectId })
+    .select({ subjectId: grades.subjectId, gradeId: grades.id })
     .from(topics)
     .innerJoin(grades, eq(grades.id, topics.gradeId))
     .where(and(inSchool(scope, topics), eq(topics.id, topicId)))
@@ -202,8 +205,13 @@ export async function loadStyleSample(
         or(eq(questions.source, 'manual'), inTest),
       ),
     )
-    // Hand-written first, then the newest: the freshest picture of her style.
-    .orderBy(sql`case when ${questions.source} = 'manual' then 0 else 1 end`, desc(questions.createdAt), desc(questions.id))
+    // The same grade first, within it hand-written, then the newest.
+    .orderBy(
+      sql`case when ${grades.id} = ${own.gradeId} then 0 else 1 end`,
+      sql`case when ${questions.source} = 'manual' then 0 else 1 end`,
+      desc(questions.createdAt),
+      desc(questions.id),
+    )
     .limit(limit)
 
   const lines = rows.flatMap((row) => {
