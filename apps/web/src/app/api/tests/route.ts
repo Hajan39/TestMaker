@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   parseItemContent,
@@ -13,7 +13,7 @@ import {
   type TestKind,
 } from '@testmaker/core/schema'
 import { t } from '@testmaker/core/i18n'
-import { db, templates, testItems, tests } from '@/db'
+import { db, questions, templates, testItems, tests } from '@/db'
 import { newId } from '@/lib/ids'
 import {
   buildPuzzleSnapshots,
@@ -279,15 +279,29 @@ export async function PUT(request: Request) {
   // matches ids to items by position, so after a change made while a save was
   // on its way an id can arrive on another question — its snapshot must then
   // not be reused, or the test would print a different question's wording.
-  const sent = new Map(items.map((item) => [item.id, item.kind === 'question' ? (item.questionId ?? null) : null]))
+  // The same holds for the item's kind and for puzzles: a question snapshot
+  // only stays on a question item, a puzzle snapshot only on the same puzzle.
+  const sent = new Map(items.flatMap((item) => (item.id ? [[item.id, item] as const] : [])))
   const keptSnapshots = new Map(
     existing
       .filter((row) => row.questionSnapshot)
-      .filter((row) => !sent.get(row.id) || !row.questionId || sent.get(row.id) === row.questionId)
+      .filter((row) => {
+        const item = sent.get(row.id)
+        if (!item) return true
+        if (item.kind !== 'question') return false
+        return !item.questionId || !row.questionId || item.questionId === row.questionId
+      })
       .map((row) => [row.id, row.questionSnapshot as string]),
   )
   const keptPuzzleSnapshots = new Map(
-    existing.filter((row) => row.puzzleSnapshot).map((row) => [row.id, row.puzzleSnapshot as string]),
+    existing
+      .filter((row) => row.puzzleSnapshot)
+      .filter((row) => {
+        const item = sent.get(row.id)
+        if (!item) return true
+        return item.kind === 'puzzle' && (!row.puzzleId || item.puzzleId === row.puzzleId)
+      })
+      .map((row) => [row.id, row.puzzleSnapshot as string]),
   )
 
   const rows = await itemRows(account, id, original.kind, items, {
@@ -374,6 +388,25 @@ async function itemRows(
       .map((item) => item.questionId)
       .filter((id): id is string => Boolean(id)),
   )
+
+  // A question must come from the school's own bank. An id of another
+  // school's question (or of one deleted meanwhile) would otherwise be stored
+  // as a reference to a row the test can never show. Asked of the bank
+  // itself, not of the snapshots: an older question that fails the schema has
+  // no snapshot and is still the school's own.
+  const askedIds = [...new Set(items.flatMap((item) => (item.kind === 'question' && item.questionId ? [item.questionId] : [])))]
+  const ownIds = new Set(
+    askedIds.length > 0
+      ? (
+          await db
+            .select({ id: questions.id })
+            .from(questions)
+            .where(and(inSchool(account, questions), inArray(questions.id, askedIds)))
+        ).map((row) => row.id)
+      : [],
+  )
+  const unknown = askedIds.some((id) => !ownIds.has(id))
+  if (unknown) return Response.json({ error: t('tests:api.unknownQuestion') }, { status: 400 })
 
   // Same for puzzles: what was added to the test keeps a snapshot. Only an
   // own puzzle can be added — a foreign one can't get in even by a guessed id;

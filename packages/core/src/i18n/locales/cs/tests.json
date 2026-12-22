@@ -35,7 +35,8 @@
     "invalidTest": "Test se nepodařilo uložit — chybí název (nejvýš 200 znaků) nebo šablona, případně je některá položka neúplná. Zkontroluj to, obnov stránku a zkus to znovu.",
     "missingId": "Chybí id",
     "foreignPuzzle": "Do testu jde zařadit jen vlastní hlavolam.",
-    "schoolHasNoTemplate": "Škola nemá žádnou šablonu pro tisk. Dej vědět správci, ať ji přidá, a pak to zkus znovu."
+    "schoolHasNoTemplate": "Škola nemá žádnou šablonu pro tisk. Dej vědět správci, ať ji přidá, a pak to zkus znovu.",
+    "unknownQuestion": "Některá z otázek už v bance není. Obnov stránku a zkus to znovu."
   },
   "pdfFile": {
     "keySuffix": " + klíč",

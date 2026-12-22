@@ -72,6 +72,8 @@ export async function PATCH(request: Request) {
 
   const update: { name?: string; gradeId?: string } = {}
   if (name !== undefined) update.name = name.trim()
+  let targetGrade: { subjectId: string; name: string } | null = null
+  let existingGradeId: string | null = null
 
   if (gradeName !== undefined) {
     const [current] = await db
@@ -81,7 +83,15 @@ export async function PATCH(request: Request) {
       .where(and(inSchool(account, topics), eq(topics.id, id)))
       .limit(1)
     if (!current) return topicNotFound()
-    update.gradeId = await ensureGrade(account, current.subjectId, gradeName.trim())
+    targetGrade = { subjectId: current.subjectId, name: gradeName.trim() }
+    // Only looked up here: a grade is created after the name check below, so a
+    // refused move does not leave an empty new grade behind.
+    const [found] = await db
+      .select({ id: grades.id })
+      .from(grades)
+      .where(and(inSchool(account, grades), eq(grades.subjectId, current.subjectId), eq(grades.name, targetGrade.name)))
+      .limit(1)
+    existingGradeId = found?.id ?? null
   }
 
   // A grade holds a topic name once. Without this check the move or rename
@@ -92,19 +102,24 @@ export async function PATCH(request: Request) {
     .where(and(inSchool(account, topics), eq(topics.id, id)))
     .limit(1)
   if (!self) return topicNotFound()
-  const [taken] = await db
-    .select({ id: topics.id })
-    .from(topics)
-    .where(
-      and(
-        inSchool(account, topics),
-        eq(topics.gradeId, update.gradeId ?? self.gradeId),
-        eq(topics.name, update.name ?? self.name),
-        ne(topics.id, id),
-      ),
-    )
-    .limit(1)
+  // A grade that does not exist yet cannot hold a topic of that name.
+  const checkedGrade = targetGrade ? existingGradeId : self.gradeId
+  const [taken] = checkedGrade
+    ? await db
+        .select({ id: topics.id })
+        .from(topics)
+        .where(
+          and(
+            inSchool(account, topics),
+            eq(topics.gradeId, checkedGrade),
+            eq(topics.name, update.name ?? self.name),
+            ne(topics.id, id),
+          ),
+        )
+        .limit(1)
+    : []
   if (taken) return Response.json({ error: t('library:topicsApi.nameTakenInGrade') }, { status: 409 })
+  if (targetGrade) update.gradeId = existingGradeId ?? (await ensureGrade(account, targetGrade.subjectId, targetGrade.name))
 
   await db.update(topics).set(update).where(and(inSchool(account, topics), eq(topics.id, id)))
   return Response.json({ ok: true })

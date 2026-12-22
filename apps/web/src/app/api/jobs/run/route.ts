@@ -31,11 +31,16 @@ export async function GET(request: Request) {
  */
 async function authorised(request: Request): Promise<Response> {
   const cronSecret = process.env.CRON_SECRET
-  if (cronSecret && request.headers.get('authorization') === `Bearer ${cronSecret}`) return runOne()
-  return withScope(() => runOne(), { write: true })
+  if (cronSecret && request.headers.get('authorization') === `Bearer ${cronSecret}`) return runOne(null)
+  // A signed-in teacher drains her own school's queue only: the scheduler is
+  // the one runner that works for everyone. Otherwise her browser would be
+  // handed other schools' job ids and error texts and would keep looping
+  // until every school's queue was empty.
+  return withScope((account) => runOne(account.schoolId), { write: true })
 }
 
-async function runOne() {
+async function runOne(schoolId: string | null) {
+  const mine = schoolId ? eq(generationJobs.schoolId, schoolId) : undefined
   if (!isAiConfigured()) {
     return Response.json({ error: aiNotConfiguredMessage() }, { status: 503 })
   }
@@ -51,7 +56,7 @@ async function runOne() {
   const [job] = await db
     .select()
     .from(generationJobs)
-    .where(eq(generationJobs.status, 'queued'))
+    .where(and(eq(generationJobs.status, 'queued'), mine))
     .orderBy(
       sql`(select count(*) from ${generationJobs} active
             where active.requested_by = ${generationJobs.requestedBy} and active.status = 'running')`,
@@ -68,7 +73,7 @@ async function runOne() {
     .where(and(eq(generationJobs.id, job.id), eq(generationJobs.status, 'queued')))
     .returning({ id: generationJobs.id })
 
-  if (claimed.length === 0) return Response.json({ processed: false, remaining: await remaining() })
+  if (claimed.length === 0) return Response.json({ processed: false, remaining: await remaining(schoolId) })
 
   try {
     const outcome = await generateForTopic(scopeFromJob(job), job.topicId, job.params, {
@@ -90,7 +95,7 @@ async function runOne() {
       // For the run summary: many repeats mean the topics' materials are running out.
       requested: outcome.requested,
       similar: outcome.similar,
-      remaining: await remaining(),
+      remaining: await remaining(schoolId),
     })
   } catch (error) {
     // The queue stores the user-facing message — the teacher sees it on the stopped job.
@@ -112,15 +117,15 @@ async function runOne() {
       processed: true,
       jobId: job.id,
       error: message,
-      remaining: await remaining(),
+      remaining: await remaining(schoolId),
     })
   }
 }
 
-async function remaining(): Promise<number> {
+async function remaining(schoolId: string | null): Promise<number> {
   const rows = await db
     .select({ id: generationJobs.id })
     .from(generationJobs)
-    .where(eq(generationJobs.status, 'queued'))
+    .where(and(eq(generationJobs.status, 'queued'), schoolId ? eq(generationJobs.schoolId, schoolId) : undefined))
   return rows.length
 }

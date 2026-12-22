@@ -187,7 +187,7 @@ export async function loadStyleSample(
     .limit(1)
   if (!own) return undefined
 
-  const inTest = sql`exists (select 1 from ${testItems} where ${testItems.questionId} = ${questions.id})`
+  const inTest = sql`exists (select 1 from ${testItems} where ${testItems.questionId} = ${questions.id} and ${testItems.schoolId} = ${scope.schoolId})`
   const rows = await db
     .select({ type: questions.type, payload: questions.payload })
     .from(questions)
@@ -359,8 +359,8 @@ function referencedAssetIds(row: {
  * — otherwise deleting a question from the bank would take the image from a
  * test that froze it too.
  */
-export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Promise<void> {
-  if (ids.length === 0) return
+export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0
 
   const targets = await db
     .select({ id: questions.id, type: questions.type, payload: questions.payload, blocks: questions.blocks })
@@ -374,10 +374,10 @@ export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Pr
 
   // Only what really belongs to this school is deleted — foreign ids are silently skipped.
   const deletedIds = targets.map((row) => row.id)
-  if (deletedIds.length === 0) return
+  if (deletedIds.length === 0) return 0
   await db.delete(questions).where(inArray(questions.id, deletedIds))
 
-  if (candidateAssetIds.size === 0) return
+  if (candidateAssetIds.size === 0) return deletedIds.length
 
   const remaining = await db
     .select({ type: questions.type, payload: questions.payload, blocks: questions.blocks })
@@ -403,10 +403,11 @@ export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Pr
     for (const assetId of referencedAssetIds(snapshot)) candidateAssetIds.delete(assetId)
   }
 
-  if (candidateAssetIds.size === 0) return
+  if (candidateAssetIds.size === 0) return deletedIds.length
   // Asset ids come from question content the browser sent — the school
   // condition keeps a planted id from deleting another school's image.
   await db.delete(assets).where(and(inSchool(scope, assets), inArray(assets.id, [...candidateAssetIds])))
+  return deletedIds.length
 }
 
 /**
