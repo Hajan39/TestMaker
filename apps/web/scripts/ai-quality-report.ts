@@ -75,6 +75,10 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('AI quality report failed:', error instanceof Error ? error.message : error)
+  // The Action log of this repository is public and a connection error can
+  // carry the database host, which is not a masked secret value. In CI only
+  // the kind of error is printed; locally the whole message helps.
+  const detail = error instanceof Error ? (process.env.CI ? error.name : error.message) : 'unknown error'
+  console.error('AI quality report failed:', detail)
   process.exit(1)
 })
