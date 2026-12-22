@@ -415,5 +415,10 @@ Obnova je **sloučení, ne výměna**: co má stejné `id`, se přepíše podobo
 zálohy, co v knihovně chybí, se doplní, a nic se nemaže. Tentýž soubor jde
 nahrát dvakrát, aniž by cokoli přibylo dvakrát.
 
+Záloha patří škole, která ji stáhla. Na témže serveru ji **nejde nahrát do
+jiné školy**: položky mají v celé databázi jediné `id`, a kdyby se zapsaly pod
+druhou školou, první by o ně přišla. Obnova to odmítne hláškou a nezapíše nic.
+Do prázdné školy na jiném serveru se záloha přenést dá.
+
 Co je v plánu dál, popisuje [ROADMAP.md](ROADMAP.md). Historie změn je
 v [CHANGELOG.md](CHANGELOG.md).

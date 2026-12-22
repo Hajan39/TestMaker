@@ -176,10 +176,14 @@ export async function PATCH(request: Request) {
 
   if (Object.keys(update).length === 0) return Response.json({ error: t('api:invalidRequest') }, { status: 400 })
 
-  await db
+  const changed = await db
     .update(questions)
     .set(update)
     .where(and(inSchool(account, questions), inArray(questions.id, [parsed.data.id])))
+    .returning({ id: questions.id })
+  // A question of another school or one deleted meanwhile: say so instead of
+  // reporting a change that did not happen.
+  if (changed.length === 0) return Response.json({ error: t('library:libraryApi.itemGone') }, { status: 404 })
   return Response.json({ ok: true })
   }, { write: true })
 }
@@ -206,7 +210,7 @@ export async function PUT(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: t('api:invalidRequest'), detail: parsed.error.issues }, { status: 400 })
   }
-  await db
+  const changed = await db
     .update(questions)
     .set({
       status: parsed.data.status,
@@ -214,7 +218,9 @@ export async function PUT(request: Request) {
       reviewedAt: new Date().toISOString(),
     })
     .where(and(inSchool(account, questions), inArray(questions.id, parsed.data.ids)))
-  return Response.json({ updated: parsed.data.ids.length })
+    .returning({ id: questions.id })
+  // The number of questions really changed, not of ids asked for.
+  return Response.json({ updated: changed.length })
   }, { write: true })
 }
 
@@ -222,7 +228,6 @@ export async function DELETE(request: Request) {
   return withScope(async (account) => {
     const ids = new URL(request.url).searchParams.getAll('id')
     if (ids.length === 0) return Response.json({ error: t('api:invalidRequest') }, { status: 400 })
-    await deleteQuestionsWithAssets(account, ids)
-    return Response.json({ deleted: ids.length })
+    return Response.json({ deleted: await deleteQuestionsWithAssets(account, ids) })
   }, { write: true })
 }

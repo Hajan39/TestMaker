@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { db, generationJobs, questions, schools, subjects, grades, templates, testItems, tests, topics } from '@/db'
+import { db, generationJobs, questions, schools, subjects, grades, templates, testItems, tests, topics, users } from '@/db'
 import { newId } from '@/lib/ids'
 import { createSession } from '@/lib/user'
 import { BUILT_IN_TEMPLATES } from '@testmaker/core/schema'
@@ -96,6 +96,24 @@ describe('a test and its template', () => {
     expect(row?.templateId).toBe(templateId)
   })
 
+  it('an item id re-sent as a plain text item does not carry the question snapshot along', async () => {
+    const { topicId } = await seedTopic()
+    const first = await seedQuestion(topicId, { prompt: 'Zmrazené znění' })
+    const ok = await testsRoute.POST(
+      jsonReq('/api/tests', 'POST', testBody({ items: [{ kind: 'question', questionId: first }] })),
+    )
+    const { id } = (await ok.json()) as { id: string }
+    const [item] = await loadTestItems(ACCOUNT, id)
+
+    const saved = await testsRoute.PUT(
+      jsonReq('/api/tests', 'PUT', testBody({ id, items: [{ id: item!.id, kind: 'heading', text: 'Část A' }] })),
+    )
+    expect(saved.status).toBe(200)
+    const [row] = await db.select().from(testItems).where(eq(testItems.testId, id))
+    expect(row?.kind).toBe('heading')
+    expect(row?.questionSnapshot).toBeNull()
+  })
+
   it('an item id re-sent with a different question gets that question frozen, not the old one', async () => {
     const { topicId } = await seedTopic()
     const first = await seedQuestion(topicId, { prompt: 'První znění' })
@@ -146,6 +164,34 @@ describe('questions', () => {
     expect(await db.select().from(questions).where(eq(questions.topicId, foreignTopicId))).toHaveLength(0)
   })
 
+  it("another school's question cannot be put into a test, and editing it is 404", async () => {
+    const foreign = newId()
+    await db.insert(questions).values({
+      id: foreign,
+      schoolId: FOREIGN_SCHOOL,
+      topicId: foreignTopicId,
+      type: 'single_choice',
+      payload: question.payload,
+      blocks: [],
+      points: 1,
+      difficulty: 1,
+      status: 'approved',
+      source: 'manual',
+      searchText: 'cizi',
+    })
+
+    const created = await testsRoute.POST(
+      jsonReq('/api/tests', 'POST', testBody({ items: [{ kind: 'question', questionId: foreign }] })),
+    )
+    expect(created.status).toBe(400)
+    expect(await db.select().from(testItems).where(eq(testItems.questionId, foreign))).toHaveLength(0)
+
+    const edited = await questionsRoute.PATCH(jsonReq('/api/questions', 'PATCH', { id: foreign, status: 'rejected' }))
+    expect(edited.status).toBe(404)
+    const [row] = await db.select().from(questions).where(eq(questions.id, foreign)).limit(1)
+    expect(row?.status).toBe('approved')
+  })
+
   it('an update that changes nothing is 400', async () => {
     const { topicId } = await seedTopic()
     const id = await seedQuestion(topicId)
@@ -165,6 +211,62 @@ describe('generation', () => {
     await signIn(viewer.userId)
     const response = await jobsRunRoute.POST(req('/api/jobs/run', { method: 'POST' }))
     expect(response.status).toBe(403)
+  })
+})
+
+describe('queue runner signed in', () => {
+  it("leaves another school's queued job alone", async () => {
+    const jobId = newId()
+    await db.insert(users).values({ id: 'cizi-ucitelka-audit', schoolId: FOREIGN_SCHOOL, email: 'cizi-audit@localhost', name: 'Cizí', role: 'ucitelka' }).onConflictDoNothing()
+    await db.insert(generationJobs).values({
+      id: jobId,
+      schoolId: FOREIGN_SCHOOL,
+      requestedBy: 'cizi-ucitelka-audit',
+      topicId: foreignTopicId,
+      params: { count: 1, types: ['single_choice'], difficulty: 2, mode: 'add' },
+      status: 'queued',
+    })
+    vi.stubEnv('AI_MODELS', 'google:test')
+    vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test')
+
+    const teacher = await seedAccount()
+    await signIn(teacher.userId)
+    const response = await jobsRunRoute.POST(req('/api/jobs/run', { method: 'POST' }))
+    const body = (await response.json()) as { processed: boolean; remaining: number; jobId?: string }
+    expect(body).toMatchObject({ processed: false, remaining: 0 })
+    const [job] = await db.select().from(generationJobs).where(eq(generationJobs.id, jobId)).limit(1)
+    expect(job?.status).toBe('queued')
+    await db.delete(generationJobs).where(eq(generationJobs.id, jobId))
+  })
+})
+
+describe('moving a topic', () => {
+  it('a move refused for a taken name does not leave a new empty grade behind', async () => {
+    const { subjectId, gradeId, topicId } = await seedTopic({ topic: 'Savci' })
+    const targetGrade = newId()
+    await db.insert(grades).values({ id: targetGrade, schoolId: TEST_SCHOOL_ID, subjectId, name: '9. ročník' })
+    await db.insert(topics).values({ id: newId(), schoolId: TEST_SCHOOL_ID, gradeId: targetGrade, name: 'Savci' })
+
+    const refused = await topicsRoute.PATCH(jsonReq('/api/topics', 'PATCH', { id: topicId, gradeName: '9. ročník' }))
+    expect(refused.status).toBe(409)
+    const [row] = await db.select().from(topics).where(eq(topics.id, topicId)).limit(1)
+    expect(row?.gradeId).toBe(gradeId)
+
+    // A grade that does not exist yet is created only for a move that goes through.
+    const moved = await topicsRoute.PATCH(jsonReq('/api/topics', 'PATCH', { id: topicId, gradeName: '5. ročník' }))
+    expect(moved.status).toBe(200)
+    const created = await db.select().from(grades).where(eq(grades.subjectId, subjectId))
+    expect(created.map((grade) => grade.name).sort()).toEqual(['5. ročník', '8. ročník', '9. ročník'])
+  })
+})
+
+describe('direct generation', () => {
+  it('a topic that is not there is 404, not "already running"', async () => {
+    vi.stubEnv('AI_MODELS', 'google:test')
+    vi.stubEnv('GOOGLE_GENERATIVE_AI_API_KEY', 'test')
+    const { POST } = await import('@/app/api/generate/route')
+    const response = await POST(jsonReq('/api/generate', 'POST', { topicId: foreignTopicId }))
+    expect(response.status).toBe(404)
   })
 })
 

@@ -38,6 +38,7 @@ import {
   PaperSheet,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { dndAccessibility } from '@/lib/dndAnnouncements'
 import { formatPoints, type DraftItem, type WorksheetControls } from './types'
 import { TableItemEditor, TextItemEditor } from './WorksheetItems'
 
@@ -240,6 +241,11 @@ export function TestPage({
             'mt-3 min-h-0 flex-1 overflow-y-auto rounded-[var(--radius-outer)] p-3 ' +
             (worksheet ? 'bg-worksheet-bg' : 'bg-surface-muted')
           }
+          // A scrolling area must be reachable from the keyboard on its own,
+          // or a sheet with nothing focusable in view cannot be scrolled.
+          tabIndex={0}
+          role="region"
+          aria-label={t('tests:page.sheetRegion')}
         >
           <DndContext
             id={dndId}
@@ -247,6 +253,7 @@ export function TestPage({
             collisionDetection={closestCenter}
             modifiers={[restrictToVerticalAxis]}
             onDragEnd={handleDragEnd}
+            accessibility={dndAccessibility(items.map((item) => item.key))}
           >
             <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
               {/* Capped so a full-width worksheet keeps the size of a real sheet. */}
@@ -367,7 +374,7 @@ function InsertSlot({
           <Button
             size="sm"
             variant="ghost"
-            className="h-5 px-2 text-xs text-fg-muted opacity-35 transition-opacity hover:bg-surface hover:opacity-100 focus-visible:opacity-100 group-hover/slot:opacity-100 [@media(hover:none)]:opacity-100"
+            className="h-6 px-2 text-xs text-fg-muted opacity-35 transition-opacity hover:bg-surface hover:opacity-100 focus-visible:opacity-100 group-hover/slot:opacity-100 [@media(hover:none)]:opacity-100"
             aria-label={label}
             title={t('tests:page.insertTitle', { label })}
           >

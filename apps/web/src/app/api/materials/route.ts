@@ -174,11 +174,12 @@ export async function DELETE(request: Request) {
         .from(materials)
         .where(and(inSchool(account, materials), eq(materials.id, id)))
         .limit(1)
+      if (!row) return NextResponse.json({ error: t('library:materialsApi.materialGone') }, { status: 404 })
       await db.delete(materials).where(and(inSchool(account, materials), eq(materials.id, id)))
-      await deleteOriginals([row?.originalPathname ?? null])
+      await deleteOriginals([row.originalPathname ?? null])
       // Materials pointing at the deleted one as a duplicate are handled by the
       // foreign key (`set null`) — here we only recompute the topic's usable text.
-      if (row) await recomputeTopicContent(account, row.topicId)
+      await recomputeTopicContent(account, row.topicId)
       return NextResponse.json({ ok: true })
     },
     { write: true },

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { AI_QUESTION_TYPES } from '@testmaker/core/schema'
 import { aiNotConfiguredMessage, describeAiError, isAiConfigured } from '@testmaker/core/ai'
 import { t } from '@testmaker/core/i18n'
-import { claimTopic, DEFAULT_GENERATE_PARAMS, generateForTopic, releaseTopic } from '@/lib/generation'
+import { claimTopic, DEFAULT_GENERATE_PARAMS, generateForTopic, loadTopicSource, releaseTopic } from '@/lib/generation'
 import { withScope, writeAudit } from '@/lib/user'
 import { technicalDetail } from '@/lib/aiFailure'
 
@@ -28,6 +28,11 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json())
   if (!parsed.success) {
     return Response.json({ error: t('api:invalidRequest'), detail: parsed.error.issues }, { status: 400 })
+  }
+
+  // A topic deleted meanwhile (or never this school's) is not "already running".
+  if (!(await loadTopicSource(account, parsed.data.topicId))) {
+    return Response.json({ error: t('library:topicsApi.topicGone') }, { status: 404 })
   }
 
   // Claim the topic: two simultaneous generations over one topic wouldn't know

@@ -218,7 +218,7 @@ export function buildUserPrompt(request: GenerationRequest): string {
   if (request.styleSample) {
     sections.push(
       '',
-      'Ukázka stylu, kterým učitelka zadává otázky (napodob formulace, ne obsah):',
+      'Ukázka otázek, které učitelé této školy v předmětu sami napsali nebo zařadili do písemky (napodob styl formulací, ne obsah):',
       '"""',
       request.styleSample.slice(0, 4000),
       '"""',

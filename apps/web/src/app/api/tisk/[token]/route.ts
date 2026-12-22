@@ -9,11 +9,13 @@ export const maxDuration = 120
 
 /**
  * Each download renders a PDF and reserves an edition number, and the address
- * needs no sign-in. A class of thirty behind one school address fits easily;
- * a loop hammering the link does not. Per server instance, like every
+ * needs no sign-in. A class of thirty behind one school address opening both
+ * variants fits with room to spare; a loop hammering the link does not. The
+ * address is asked first, so requests it refuses do not use up the test's own
+ * allowance for everyone else. Per server instance, like every
  * in-memory limiter here.
  */
-const addressLimiter = createRateLimiter({ limit: 40, windowMs: 60_000 })
+const addressLimiter = createRateLimiter({ limit: 90, windowMs: 60_000 })
 const tokenLimiter = createRateLimiter({ limit: 200, windowMs: 10 * 60_000 })
 
 /**
@@ -28,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   if (!shared) return expired()
 
   const address = clientAddress(request.headers)
-  const allowed = tokenLimiter.hit(`${shared.scope.schoolId}:${shared.testId}`) && (!address || addressLimiter.hit(address))
+  const allowed = (!address || addressLimiter.hit(address)) && tokenLimiter.hit(`${shared.scope.schoolId}:${shared.testId}`)
   if (!allowed) {
     return new Response(t('tests:share.page.tooMany'), {
       status: 429,

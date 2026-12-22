@@ -169,7 +169,10 @@ export async function loadAvoidPrompts(
 
 /**
  * A style sample for the model: questions of the same subject that a teacher
- * evidently stands behind — written by hand, or put into a saved test. Taken
+ * evidently stands behind — written by hand, or put into a saved test. The
+ * bank is the school's, so this is the school's style in the subject, not one
+ * teacher's, and the prompt says so. The topic's own grade comes first: a
+ * ninth-grade wording is a poor model for the third grade. Taken
  * from other topics only (this topic's questions already sit in the avoid
  * list, and showing them as a model to follow would say the opposite).
  * `undefined` when the school has none yet; the prompt then stays as it was.
@@ -180,14 +183,14 @@ export async function loadStyleSample(
   limit: number = AI_SETTINGS.styleExamples,
 ): Promise<string | undefined> {
   const [own] = await db
-    .select({ subjectId: grades.subjectId })
+    .select({ subjectId: grades.subjectId, gradeId: grades.id })
     .from(topics)
     .innerJoin(grades, eq(grades.id, topics.gradeId))
     .where(and(inSchool(scope, topics), eq(topics.id, topicId)))
     .limit(1)
   if (!own) return undefined
 
-  const inTest = sql`exists (select 1 from ${testItems} where ${testItems.questionId} = ${questions.id})`
+  const inTest = sql`exists (select 1 from ${testItems} where ${testItems.questionId} = ${questions.id} and ${testItems.schoolId} = ${scope.schoolId})`
   const rows = await db
     .select({ type: questions.type, payload: questions.payload })
     .from(questions)
@@ -202,8 +205,13 @@ export async function loadStyleSample(
         or(eq(questions.source, 'manual'), inTest),
       ),
     )
-    // Hand-written first, then the newest: the freshest picture of her style.
-    .orderBy(sql`case when ${questions.source} = 'manual' then 0 else 1 end`, desc(questions.createdAt), desc(questions.id))
+    // The same grade first, within it hand-written, then the newest.
+    .orderBy(
+      sql`case when ${grades.id} = ${own.gradeId} then 0 else 1 end`,
+      sql`case when ${questions.source} = 'manual' then 0 else 1 end`,
+      desc(questions.createdAt),
+      desc(questions.id),
+    )
     .limit(limit)
 
   const lines = rows.flatMap((row) => {
@@ -359,8 +367,8 @@ function referencedAssetIds(row: {
  * — otherwise deleting a question from the bank would take the image from a
  * test that froze it too.
  */
-export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Promise<void> {
-  if (ids.length === 0) return
+export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0
 
   const targets = await db
     .select({ id: questions.id, type: questions.type, payload: questions.payload, blocks: questions.blocks })
@@ -374,10 +382,10 @@ export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Pr
 
   // Only what really belongs to this school is deleted — foreign ids are silently skipped.
   const deletedIds = targets.map((row) => row.id)
-  if (deletedIds.length === 0) return
+  if (deletedIds.length === 0) return 0
   await db.delete(questions).where(inArray(questions.id, deletedIds))
 
-  if (candidateAssetIds.size === 0) return
+  if (candidateAssetIds.size === 0) return deletedIds.length
 
   const remaining = await db
     .select({ type: questions.type, payload: questions.payload, blocks: questions.blocks })
@@ -403,10 +411,11 @@ export async function deleteQuestionsWithAssets(scope: Scope, ids: string[]): Pr
     for (const assetId of referencedAssetIds(snapshot)) candidateAssetIds.delete(assetId)
   }
 
-  if (candidateAssetIds.size === 0) return
+  if (candidateAssetIds.size === 0) return deletedIds.length
   // Asset ids come from question content the browser sent — the school
   // condition keeps a planted id from deleting another school's image.
   await db.delete(assets).where(and(inSchool(scope, assets), inArray(assets.id, [...candidateAssetIds])))
+  return deletedIds.length
 }
 
 /**

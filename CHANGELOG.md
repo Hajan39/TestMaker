@@ -156,6 +156,15 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Opraveno
 
+- **Závěrečná kontrola izolace škol.** Do testu jde uložit jen otázka z banky
+  vlastní školy; přihlášená učitelka zpracovává jen frontu generování své
+  školy; úprava nebo smazání záznamu, který není, vrací 404 a hromadné akce
+  hlásí skutečný počet změněných otázek.
+- **Přesouvání z klávesnice česky.** Čtečka obrazovky při změně pořadí položek
+  testu a témat hlásí pozici v seznamu česky místo anglického textu
+  s interními čísly.
+- **Ukázka otázek pro model** je popsaná jako otázky školy v předmětu, ne jako
+  styl jedné učitelky, a bere napřed otázky ze stejného ročníku.
 - **Tisk už nikdy nepřiloží klíč k zadání pro žáky.** Dřív byl klíč ve výchozím
   stavu zapnutý, takže učitelka mohla rozdat i správné odpovědi; totéž tlačítko
   v seznamu testů klíč naopak nepřidalo nikdy. Nově je všude dvojice „Zadání pro

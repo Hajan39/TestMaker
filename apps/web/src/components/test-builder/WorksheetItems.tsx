@@ -166,7 +166,7 @@ export function TableItemEditor({
                     value={cell.value}
                     onChange={(event) => setCell(r, c, { value: event.target.value })}
                   />
-                  <label className="mt-0.5 flex items-center gap-1 text-xs text-fg-muted">
+                  <label className="mt-1 flex min-h-6 items-center gap-1 text-xs text-fg-muted">
                     <Checkbox checked={cell.blank} onCheckedChange={(next) => setCell(r, c, { blank: next === true })} />
                     {t('worksheets:table.blank')}
                   </label>
