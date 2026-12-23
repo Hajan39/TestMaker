@@ -1,8 +1,9 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { t } from '@testmaker/core/i18n'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
+import { cn } from './cn'
+import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 import { useMatchesMedia } from './useMatchesMedia'
 
 /**
@@ -15,6 +16,10 @@ import { useMatchesMedia } from './useMatchesMedia'
  * Content is rendered only once. An earlier version had both variants on the
  * page at once and hid one, which duplicated `id`s and field labels pointed at
  * the invisible copy.
+ *
+ * Both layouts are also one and the same tree, only styled differently, and a
+ * pane behind another tab stays mounted: turning a tablet or looking at the
+ * list of topics must not throw away a question the teacher is writing.
  */
 export function ThreePane({
   first,
@@ -32,51 +37,60 @@ export function ThreePane({
   children: ReactNode
 }) {
   const narrow = useMatchesMedia('(max-width: 1023.98px)')
-
-  if (narrow) {
-    return (
-      <div className="surface-chrome h-full min-h-0">
-        <Tabs defaultValue="content" className="flex h-full min-h-0 flex-col gap-0">
-          <TabsList className="shrink-0">
-            <TabsTrigger value="first">{firstLabel}</TabsTrigger>
-            {second ? <TabsTrigger value="second">{secondLabel}</TabsTrigger> : null}
-            <TabsTrigger value="content">{contentLabel}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="first" className="relative min-h-0 flex-1 overflow-y-auto bg-surface-muted p-3">
-            {first}
-          </TabsContent>
-          {second ? (
-            <TabsContent value="second" className="relative min-h-0 flex-1 overflow-y-auto p-3">
-              {second}
-            </TabsContent>
-          ) : null}
-          <TabsContent value="content" className="surface-content relative min-h-0 flex-1 overflow-y-auto p-5">
-            {children}
-          </TabsContent>
-        </Tabs>
-      </div>
-    )
-  }
+  const [active, setActive] = useState('content')
+  const uid = useId()
+  const tabProps = (value: string) => ({ value, id: `${uid}-tab-${value}`, 'aria-controls': `${uid}-pane-${value}` })
+  // A labelled column when all are in view, a tab panel when they take turns.
+  const pane = (value: string, label: string, role: 'complementary' | 'region', look: { narrow: string; wide: string }) => ({
+    id: `${uid}-pane-${value}`,
+    ...(narrow
+      ? { role: 'tabpanel', 'aria-labelledby': `${uid}-tab-${value}`, tabIndex: 0 }
+      : { role, 'aria-label': label }),
+    className: cn(
+      'relative overflow-y-auto',
+      narrow ? ['min-h-0 flex-1 outline-none', look.narrow, active !== value && 'hidden'] : look.wide,
+    ),
+  })
 
   return (
-    <div className="flex h-full min-h-0">
-      <aside
-        aria-label={firstLabel}
-        className="surface-chrome relative w-60 shrink-0 overflow-y-auto border-r border-line bg-surface-muted p-3"
+    <Tabs
+      value={active}
+      onValueChange={setActive}
+      className={cn('flex h-full min-h-0 gap-0', narrow ? 'surface-chrome' : 'data-[orientation=horizontal]:flex-row')}
+    >
+      {narrow ? (
+        <TabsList className="shrink-0">
+          <TabsTrigger {...tabProps('first')}>{firstLabel}</TabsTrigger>
+          {second ? <TabsTrigger {...tabProps('second')}>{secondLabel}</TabsTrigger> : null}
+          <TabsTrigger {...tabProps('content')}>{contentLabel}</TabsTrigger>
+        </TabsList>
+      ) : null}
+      <div
+        {...pane('first', firstLabel, 'complementary', {
+          narrow: 'bg-surface-muted p-3',
+          wide: 'surface-chrome w-60 shrink-0 border-r border-line bg-surface-muted p-3',
+        })}
       >
         {first}
-      </aside>
+      </div>
       {second ? (
-        <aside
-          aria-label={secondLabel}
-          className="surface-chrome relative hidden w-70 shrink-0 overflow-y-auto border-r border-line p-3 xl:block"
+        <div
+          {...pane('second', secondLabel, 'complementary', {
+            narrow: 'p-3',
+            wide: 'surface-chrome hidden w-70 shrink-0 border-r border-line p-3 xl:block',
+          })}
         >
           {second}
-        </aside>
+        </div>
       ) : null}
-      <section aria-label={contentLabel} className="surface-content relative min-w-0 flex-1 overflow-y-auto p-5">
+      <div
+        {...pane('content', contentLabel, 'region', {
+          narrow: 'surface-content p-5',
+          wide: 'surface-content min-w-0 flex-1 p-5',
+        })}
+      >
         {children}
-      </section>
-    </div>
+      </div>
+    </Tabs>
   )
 }

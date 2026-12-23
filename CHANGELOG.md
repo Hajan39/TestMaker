@@ -198,6 +198,8 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Opraveno
 
+- **Rozepsaná otázka nezmizí**, když se tablet otočí nebo se na úzké obrazovce
+  přepne na jinou záložku a zpět.
 - **Odkaz na tisk bez IP adres.** Limit stahování se počítá na test, v databázi
   pro celé nasazení (150 za 5 minut), a adresa žáka se k němu nepoužívá.
   Odkaz přestane platit, když je účet autorky zablokovaný.
