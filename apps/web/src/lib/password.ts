@@ -53,8 +53,16 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 /** A damaged or empty entry means "does not match", not an exception. */
-export async function verifyPassword(password: string, entry: string | null): Promise<boolean> {
-  if (!entry) return false
+export async function verifyPassword(
+  password: string,
+  entry: string | null,
+  /** `constantWork`: a missing entry takes as long as a wrong password. */
+  { constantWork = false }: { constantWork?: boolean } = {},
+): Promise<boolean> {
+  if (!entry) {
+    if (constantWork) await hashPassword(password)
+    return false
+  }
   const parts = entry.split('$')
   if (parts.length !== 6 || parts[0] !== 'scrypt') return false
 
