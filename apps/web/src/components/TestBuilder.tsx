@@ -117,6 +117,8 @@ export function TestBuilder({
   // A worksheet is always created from the "Nový pracovní list" form, so it
   // arrives in the editor already saved and its kind comes from the test.
   const worksheet = test?.kind === 'pracovni_list'
+  // Results are per class and only make sense for a saved written test.
+  const showResults = Boolean(test) && !worksheet
   const kind = test?.kind ?? 'pisemka'
   const [settings, setSettings] = useState<TestSettingsValue>(() => ({
     title: test?.title ?? '',
@@ -805,8 +807,16 @@ export function TestBuilder({
           <KindMark kind={kind} />
           {worksheet ? t('worksheets:builder.editTitle') : test ? t('tests:builder.editTitle') : t('tests:builder.newTitle')}
         </h1>
-        {gradeLabel || backTopic ? (
+        {gradeLabel || backTopic || showResults ? (
           <p className="text-sm text-fg-muted sm:mt-1">
+            {showResults ? (
+              <>
+                <Link href={`/tests/${test!.id}/vysledky`} className="underline hover:no-underline">
+                  {t('tests:results.title')}
+                </Link>
+                {gradeLabel || backTopic ? ' · ' : null}
+              </>
+            ) : null}
             {gradeLabel}
             {gradeLabel && backTopic ? ' · ' : null}
             {backTopic ? (

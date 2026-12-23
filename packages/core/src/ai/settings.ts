@@ -59,6 +59,8 @@ export const AI_SETTINGS = {
    * push the material further from the instructions.
    */
   styleExamples: 6,
+  /** How many questions the pupils did worst on go into the prompt as subject matter to practise. */
+  weakSpots: 5,
   /**
    * From this word overlap on (`wordSimilarity` of the question with its
    * correct answer, 0–1) a new question counts as a repeat of one already in

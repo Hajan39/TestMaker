@@ -41,6 +41,9 @@ dělá: nahrávají se materiály, generují otázky, upravují se a vybírají 
   body nebo čas, od lehčích po těžší, a kteroukoli otázku hned vyměnit.
 - **Upravené zadání pro žáka** s podpůrnými opatřeními: větší písmo, víc místa,
   vynechané úlohy. Čísla úloh zůstávají, klíč je společný a volba se neukládá.
+- **Výsledky třídy.** Zapíšou se jen počty chybujících u jednotlivých úloh,
+  žádná jména. Aplikace ukáže, co třída neumí, nabídne procvičení a u otázek
+  v bance drží úspěšnost.
 - **PDF na A4.** Hlavička se jménem a třídou, body u otázek, klíč správných
   odpovědí a varianty A/B s přeházeným pořadím. Test může být i bez známek —
   pak se body ani políčko na známku netisknou.

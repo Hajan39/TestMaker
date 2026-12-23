@@ -6,6 +6,12 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Výsledky třídy a úspěšnost otázek.** U uložené písemky jde zapsat, kolik
+  žáků v které úloze chybovalo (bez jmen). Stránka ukáže úlohy od nejhorších
+  a jedním klikem udělá procvičení toho, co se nepovedlo. V tématu i v bance je
+  u otázky vidět úspěšnost, jakmile ji psalo aspoň deset žáků, a nové
+  generování se k nezvládnuté látce vrací. Výsledky vidí jen ta, kdo je
+  zapsala. **Migrace 0013** přidává dvě tabulky, stávající data nemění.
 - **Opravná písemka a procvičování jedním klikem.** Nabídka „Vytvořit z testu"
   v editoru vymění otázky za jiné schválené ze stejného tématu, s podobnou
   obtížností a stejnými body. Když v bance náhrada chybí, řekne to.

@@ -58,6 +58,8 @@ export const TABLES = {
   prompt_rules: schema.promptRules,
   tests: schema.tests,
   test_items: schema.testItems,
+  test_results: schema.testResults,
+  test_result_items: schema.testResultItems,
 } as const
 
 export type TableName = keyof typeof TABLES

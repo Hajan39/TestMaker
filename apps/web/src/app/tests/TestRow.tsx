@@ -142,6 +142,11 @@ export function TestActions({
         {/* The menu closes on click — copying shows in place of the
             three-dot button, just like printing. */}
         <DropdownMenuItem onSelect={() => copyMutation.mutate()}>{t('tests:row.copy')}</DropdownMenuItem>
+        {row.kind === 'pisemka' ? (
+          <DropdownMenuItem asChild>
+            <Link href={`/tests/${row.id}/vysledky`}>{t('tests:results.title')}</Link>
+          </DropdownMenuItem>
+        ) : null}
         {/* Downloads take their labels from the shared menu — so the test list
             and the builder cannot disagree on which file carries the answers. */}
         <PrintMenuItems

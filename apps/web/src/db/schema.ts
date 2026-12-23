@@ -761,6 +761,48 @@ export const aiCalls = sqliteTable(
 )
 
 /**
+ * How one class did on a test: only counts, never a pupil. The author of the
+ * record is the only one who sees it; the bank shows sums across the school.
+ */
+export const testResults = sqliteTable(
+  'test_results',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    ownerId: text('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    /** The counts stay with the questions after the test is deleted. */
+    testId: text('test_id').references(() => tests.id, { onDelete: 'set null' }),
+    /** The teacher's own name for the group, e.g. "6. A". */
+    label: text('label').notNull(),
+    pupils: integer('pupils').notNull(),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (table) => [index('test_results_test_idx').on(table.schoolId, table.testId, table.ownerId)],
+)
+
+export const testResultItems = sqliteTable(
+  'test_result_items',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    resultId: text('result_id').notNull().references(() => testResults.id, { onDelete: 'cascade' }),
+    /**
+     * Item of the test. No foreign key on purpose: saving a test deletes its
+     * items and writes them back under the same ids — a cascade would take
+     * the results with them.
+     */
+    itemId: text('item_id').notNull(),
+    questionId: text('question_id').references(() => questions.id, { onDelete: 'set null' }),
+    /** Pupils who did not get full points. */
+    wrong: integer('wrong').notNull(),
+  },
+  (table) => [
+    uniqueIndex('test_result_items_item_idx').on(table.resultId, table.itemId),
+    index('test_result_items_question_idx').on(table.schoolId, table.questionId),
+  ],
+)
+
+/**
  * One issued PDF edition of a protected test: just enough to trace a leaked
  * copy back to the test, school, variant and time — no content, no names.
  * Every copy printed from one PDF shares the edition, it does not identify a

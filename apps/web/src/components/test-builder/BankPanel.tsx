@@ -22,6 +22,7 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import type { PickerTopic } from '@/lib/questionPicker'
 import type { BankFilters } from './types'
+import { SuccessLabel } from '@/components/SuccessLabel'
 
 /**
  * Question bank — filtering across subjects and grades; ticking a question adds
@@ -246,6 +247,7 @@ export function BankPanel({
                           />
                           <div className="min-w-0 flex-1">
                             <QuestionPreview question={question} showAnswers={false} />
+                            <SuccessLabel success={topic.success[question.id]} />
                           </div>
                         </label>
                         {/* Usage count and adding another occurrence. The button is

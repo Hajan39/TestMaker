@@ -32,6 +32,7 @@ import { errorMessage } from '@/lib/requestJson'
 import { materialExhausted } from '@/lib/queueSummary'
 import { isUsableMaterial, MIN_GENERATE_CHARS } from '@/lib/materials'
 import { useCanEdit, useCanManage } from '@/components/Permissions'
+import type { QuestionSuccess } from '@/lib/questionSuccess'
 
 export function TopicWorkspace({
   topic,
@@ -40,6 +41,7 @@ export function TopicWorkspace({
   questions,
   usableQuestionCount,
   usage,
+  success,
   rejectedCount,
   variantLinks,
   listTruncated,
@@ -59,6 +61,7 @@ export function TopicWorkspace({
   usableQuestionCount: number
   /** Tests that already contain the questions — only those the caller can see. */
   usage: Record<string, TestUsage[]>
+  success: Record<string, QuestionSuccess>
   /** Number of the topic's deleted (rejected) questions — for the „Smazané" toggle. */
   rejectedCount: number
   /** Easier and harder versions by root, for the „Verze: …" row on the question card. */
@@ -420,6 +423,7 @@ export function TopicWorkspace({
           defaultTemplateId={defaultTemplateId}
           questions={shownQuestions}
           usage={usage}
+          success={success}
           rejectedCount={rejectedCount}
           variantLinks={variantLinks}
           freshIds={freshIds}
