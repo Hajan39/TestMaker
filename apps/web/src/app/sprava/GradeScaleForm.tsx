@@ -182,7 +182,7 @@ export function GradeScaleForm({ initial, custom }: { initial: GradeScale; custo
         </div>
 
         <Card className="space-y-3">
-          <h2 className="font-medium text-fg">{t('admin:management.grades.percentsHeading')}</h2>
+          <h2 className="ui-section-title">{t('admin:management.grades.percentsHeading')}</h2>
           <div className="flex flex-wrap gap-3">
             {PERCENT_INDEXES.map((i) => (
               <div key={i} className="w-36">
@@ -207,7 +207,7 @@ export function GradeScaleForm({ initial, custom }: { initial: GradeScale; custo
         </Card>
 
         <Card className="min-w-0 space-y-3">
-          <h2 className="font-medium text-fg">{t('admin:management.grades.tableHeading')}</h2>
+          <h2 className="ui-section-title">{t('admin:management.grades.tableHeading')}</h2>
           {/* `DataTable` scrolls sideways inside its own box on a phone, not the page. */}
           <DataTable columns={columns} data={fields} getRowId={(row) => row.id} />
           {rowMessages.length > 0 ? (

@@ -32,7 +32,7 @@ export function AiUsagePanel({ overview }: { overview: AiUsageOverview }) {
   return (
     <Card className="space-y-5" aria-labelledby="ai-usage">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="ai-usage" className="font-medium text-fg">
+        <h2 id="ai-usage" className="ui-section-title">
           {t('admin:aiUsage.title')}
         </h2>
         <nav className="ml-auto flex gap-1" aria-label={t('admin:aiUsage.period')}>

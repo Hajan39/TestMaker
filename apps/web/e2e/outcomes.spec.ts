@@ -22,6 +22,14 @@ test('outcomes of a class: paste them, assign a topic and see what no question c
   expect(question.ok()).toBe(true)
 
   await page.goto(`/tridy/${gradeId}`)
+  // A topic tile: one link for the keyboard, no button inside it, yet clickable anywhere.
+  const tile = page.getByTestId('grade-topics').getByRole('listitem')
+  await expect(tile.getByRole('link')).toHaveCount(1)
+  await expect(tile.locator('a button')).toHaveCount(0)
+  const status = (await page.getByTestId('topic-tile-status').boundingBox())!
+  await page.mouse.click(status.x + 5, status.y + status.height / 2)
+  await expect(page).toHaveURL(new RegExp(`/topics/${topicId}$`))
+  await page.goto(`/tridy/${gradeId}`)
   await page.getByRole('link', { name: 'Výstupy RVP' }).click()
   await page.getByRole('button', { name: 'Přidat výstupy' }).click()
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()

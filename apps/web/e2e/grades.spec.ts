@@ -294,6 +294,9 @@ test.describe('topic order within a grade', () => {
       }
       await expect.poll(order).toEqual(['10. Savci', '1. Úvod', '2. Ptáci'])
 
+      // The tiles move at once; the way back to alphabetical order is offered
+      // only once the server has the new one — reloading sooner cuts off the save.
+      await expect(page.getByRole('button', { name: 'Seřadit podle abecedy' })).toBeVisible()
       // The order was saved: it still applies after a page reload.
       await page.reload()
       await expect.poll(order).toEqual(['10. Savci', '1. Úvod', '2. Ptáci'])

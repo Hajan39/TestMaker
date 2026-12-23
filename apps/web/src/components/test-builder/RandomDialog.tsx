@@ -357,7 +357,7 @@ export function RandomDialog({
           {/* ------------------------------------------------ draw preview */}
           <div className="flex min-h-0 flex-col">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold text-fg">{t('tests:random.drawn')}</h3>
+              <h3 className="ui-section-title">{t('tests:random.drawn')}</h3>
               <span className="text-sm text-fg-muted" data-testid="random-summary">
                 {t('tests:random.summary', {
                   count: drawn.length,

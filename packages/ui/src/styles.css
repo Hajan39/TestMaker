@@ -79,6 +79,11 @@
   /* Destructive actions */
   --color-danger: #b03a35;
   --color-danger-bg: #fbeceb;
+  /* Label on a filled destructive button; the same in dark mode. */
+  --color-danger-fg: #ffffff;
+
+  /* Dims the page behind a dialog, in both modes. */
+  --color-overlay: rgb(0 0 0 / 50%);
 
   /* Loading skeleton. Its own token, not `surface-muted`: skeletons are drawn
      in sidebars that are `surface-muted` themselves and would vanish there.
@@ -277,6 +282,7 @@
   --color-accent: var(--color-line-soft);
   --color-accent-foreground: var(--color-fg);
   --color-destructive: var(--color-danger);
+  --color-destructive-foreground: var(--color-danger-fg);
   --color-border: var(--color-line);
   --color-input: var(--color-line-strong);
   --color-ring: var(--color-brand);

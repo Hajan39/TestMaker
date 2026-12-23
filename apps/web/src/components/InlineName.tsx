@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMutation } from '@tanstack/react-query'
 import { Check, Pencil, X } from 'lucide-react'
@@ -25,6 +26,7 @@ export function InlineName({
   className,
   inputClassName,
   label,
+  href,
 }: {
   kind: LibraryKind
   id: string
@@ -40,7 +42,16 @@ export function InlineName({
   inputClassName?: string
   /** Button label for screen readers. */
   label?: string
+  /** Makes the name a link. The pencil stays outside it — a button inside a link confuses screen readers. */
+  href?: string
 }) {
+  const text = href ? (
+    <Link href={href} className="hover:text-brand">
+      {name}
+    </Link>
+  ) : (
+    name
+  )
   const router = useRouter()
   const canEdit = useCanEdit()
   const [editing, setEditing] = useState(false)
@@ -81,7 +92,7 @@ export function InlineName({
   if (!canEdit) {
     return (
       <span className="flex min-w-0 flex-1 items-center gap-1">
-        <NameTag className={cn('min-w-0 flex-1 truncate', className)}>{name}</NameTag>
+        <NameTag className={cn('min-w-0 flex-1 truncate', className)}>{text}</NameTag>
       </span>
     )
   }
@@ -89,17 +100,14 @@ export function InlineName({
   if (!editing) {
     return (
       <span className="flex min-w-0 flex-1 items-center gap-1">
-        <NameTag className={cn('min-w-0 flex-1 truncate', className)}>{name}</NameTag>
+        <NameTag className={cn('min-w-0 flex-1 truncate', className)}>{text}</NameTag>
         <Button
           size="icon-sm"
           variant="ghost"
           className="shrink-0"
           aria-label={label ?? t('library:inlineName.renameNamed', { name })}
           title={label ?? t('library:inlineName.rename')}
-          onClick={(event) => {
-            // A tile is often a link; the pencil mustn't navigate anywhere.
-            event.preventDefault()
-            event.stopPropagation()
+          onClick={() => {
             // The field is filled here, not in an effect: state changed during
             // render leads to cascading re-renders and React warns about it.
             setValue(name)
@@ -113,13 +121,7 @@ export function InlineName({
   }
 
   return (
-    <span
-      className="flex min-w-0 flex-1 flex-col gap-1"
-      onClick={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-      }}
-    >
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="flex min-w-0 items-center gap-1">
         <Input
           ref={inputRef}

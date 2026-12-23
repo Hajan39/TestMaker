@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import Link from 'next/link'
@@ -24,6 +24,7 @@ import type { Role } from '@/lib/role'
 import type { PickerTopic } from '@/lib/questionPicker'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
+import { LeaveGuard } from '@/components/LeaveGuard'
 import { PrintMenu } from '@/components/PrintMenu'
 import { QuestionEditor } from '@/components/QuestionEditor'
 import { testPath } from '@/app/tests/paths'
@@ -549,28 +550,6 @@ export function TestBuilder({
   // A shared test cannot be saved, so there is nothing to lose.
   const dirty = !readOnly && savedFingerprint !== fingerprint
 
-  // Closing the window with unsaved work used to lose it all without warning.
-  // In-app links (back to the topic, main menu) don't close the window and
-  // `beforeunload` misses them — so clicks on them are confirmed separately.
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    const leave = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
-      const link = event.target instanceof Element ? event.target.closest('a[href^="/"]') : null
-      if (!link || link.getAttribute('target') === '_blank') return
-      if (window.confirm(t('common:leaveConfirm'))) return
-      event.preventDefault()
-      event.stopPropagation()
-    }
-    window.addEventListener('beforeunload', warn)
-    document.addEventListener('click', leave, true)
-    return () => {
-      window.removeEventListener('beforeunload', warn)
-      document.removeEventListener('click', leave, true)
-    }
-  }, [dirty])
-
   /** Copy of a shared test — which the author then edits her own way. */
   const copyMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -800,6 +779,7 @@ export function TestBuilder({
   return (
     // Bottom room on a phone so the fixed Save/Print bar never covers the end of the page.
     <div className="space-y-4 pb-14 sm:pb-0">
+      <LeaveGuard active={dirty} />
       <div>
         {/* On a phone the heading only repeats the title field under it — it
             stays for screen readers, the paper gets the room. */}

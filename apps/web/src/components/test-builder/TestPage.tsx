@@ -204,7 +204,7 @@ export function TestPage({
   return (
     <Card className="surface-content flex h-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-fg">{t('tests:page.title')}</h2>
+        <h2 className="ui-section-title">{t('tests:page.title')}</h2>
         <div className="flex flex-wrap gap-1">
           <Button size="sm" variant="outline" onClick={() => onAdd('heading')}>
             {t('tests:page.addHeading')}

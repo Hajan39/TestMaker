@@ -291,7 +291,7 @@ function Section({
   if (jobs.length === 0) return null
   return (
     <Card data-testid={`queue-section-${id}`}>
-      <h2 className="text-sm font-semibold text-fg">{title}</h2>
+      <h2 className="ui-section-title">{title}</h2>
       <ul className="mt-2 divide-y divide-line-soft">
         {jobs.map((job) => (
           <li key={job.id} data-job-id={job.id} className="flex flex-wrap items-start gap-3 py-2.5">

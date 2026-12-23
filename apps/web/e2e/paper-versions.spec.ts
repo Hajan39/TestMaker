@@ -124,3 +124,18 @@ test('a test from a brief: by time, from easy to hard, with one question swapped
   await expect.poll(changed).toBe(1)
   expect(await drawn()).toHaveLength(before.length)
 })
+
+test('leaving with unsaved changes asks in the app, not in a browser window', async ({ page }) => {
+  const id = await createTest(page.request, `Odchod ${Date.now()}`)
+  await page.goto(`/tests/${id}`)
+  await page.getByLabel('Název testu').fill('Neuloženo')
+  await page.getByRole('link', { name: 'Šablony' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Odejít bez uložení?' })
+  await dialog.getByRole('button', { name: 'Zůstat' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/tests/${id}$`))
+  await expect(page.getByLabel('Název testu')).toHaveValue('Neuloženo')
+  await page.getByRole('link', { name: 'Šablony' }).click()
+  await dialog.getByRole('button', { name: 'Odejít bez uložení' }).click()
+  await expect(page).toHaveURL(/\/templates$/)
+})

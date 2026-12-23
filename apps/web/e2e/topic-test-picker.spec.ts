@@ -281,7 +281,8 @@ test.describe('picking questions for a test', () => {
     await page.getByRole('button', { name: 'Uložit', exact: true }).click()
     await expect(page.getByTestId('toast-saved')).toBeVisible()
     await page.reload()
-    await expect(page.locator('[data-slot="paper-sheet"] ol').getByText(edited)).toBeVisible()
+    // By role: while the page streams in, a hidden copy of the sheet is in the DOM too.
+    await expect(page.getByRole('region', { name: 'Papír se zadáním' }).getByText(edited)).toBeVisible()
     const bank = await page.request.get(`/api/questions/${secondId}`)
     expect(((await bank.json()) as { question: { payload: { prompt: string } } }).question.payload.prompt).toBe(edited)
 
