@@ -31,6 +31,10 @@ export const ACCOUNTS = {
 
 export type Person = keyof typeof ACCOUNTS
 
+// Without a locale (a bare container) Chromium cannot write Czech letters in
+// file names and saves every such download as „download“.
+if (!process.env.LC_ALL && !process.env.LANG) process.env.LC_ALL = 'C.UTF-8'
+
 export default defineConfig({
   testDir: './e2e',
   testMatch:
