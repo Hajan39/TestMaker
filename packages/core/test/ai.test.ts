@@ -16,7 +16,8 @@ import { buildSystemPrompt, buildUserPrompt, describeGradeAudience, QUESTION_TYP
 import { describeAiError } from '../src/ai/errors'
 import {
   AI_QUESTION_TYPES,
-  aiQuestionContentSchema,
+  aiQuestionSchema,
+  BASIC_AI_TYPES,
   DEFAULT_POINTS,
   normalizeEvidence,
   normalizeChoicePayload,
@@ -30,7 +31,7 @@ import {
 
 describe('schema for the model', () => {
   it('offers the model only the types it may generate — the full union is too big for Gemini Lite', () => {
-    const json = JSON.stringify(z.toJSONSchema(aiQuestionContentSchema, { io: 'input' }))
+    const json = JSON.stringify(z.toJSONSchema(aiQuestionSchema(AI_QUESTION_TYPES), { io: 'input' }))
     for (const type of AI_QUESTION_TYPES) expect(json, type).toContain(`"${type}"`)
     expect(json).not.toContain('"table_fill"')
     expect(json).not.toContain('"label_image"')

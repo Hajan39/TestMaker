@@ -1,4 +1,5 @@
 import type { Question } from '../schema/question'
+import { renumbered } from '../math/numbers'
 import { hashSeed, seededRandom, shuffled } from '../pdf/shuffle'
 
 /**
@@ -26,16 +27,20 @@ function distance(original: Question, candidate: Question): number {
  * One replacement per original, in the same order; `null` where the topic has
  * nothing else. No question is used twice and none of `originals` (nor of
  * `avoid`) is offered. The same seed gives the same choice.
+ * With `renumber` a calculation with changing numbers stays and gets others.
  */
 export function pickReplacements(
   originals: Question[],
   pool: Question[],
-  { seed, avoid = [] }: { seed: string; avoid?: Question[] },
+  { seed, avoid = [], renumber = false }: { seed: string; avoid?: Question[]; renumber?: boolean },
 ): (Question | null)[] {
   const used = new Set([...originals, ...avoid].map(family))
   const sorted = [...pool].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const candidates = shuffled(sorted, seededRandom(hashSeed(seed)))
-  return originals.map((original) => {
+  return originals.map((original, index) => {
+    // The same problem with other numbers tests exactly the same skill.
+    const sameProblem = renumber ? renumbered(original, `${seed}|${index}`) : null
+    if (sameProblem) return sameProblem
     let best: Question | null = null
     for (const candidate of candidates) {
       if (!original.topicId || candidate.topicId !== original.topicId || used.has(family(candidate))) continue

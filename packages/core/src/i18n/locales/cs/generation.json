@@ -162,7 +162,17 @@
     "types": "Typy otázek",
     "selectAll": "Vybrat vše",
     "typesRequired": "Vyber aspoň jeden typ otázek.",
-    "notConfigured": "Generování není nastavené."
+    "notConfigured": "Generování není nastavené.",
+    "calculationSubjects": " (jen v matematice, fyzice a chemii)",
+    "language": {
+      "en": "Otázky budou anglicky, pokyny pro žáky česky.",
+      "de": "Otázky budou německy, pokyny pro žáky česky.",
+      "fr": "Otázky budou francouzsky, pokyny pro žáky česky.",
+      "es": "Otázky budou španělsky, pokyny pro žáky česky.",
+      "ru": "Otázky budou rusky, pokyny pro žáky česky.",
+      "it": "Otázky budou italsky, pokyny pro žáky česky.",
+      "la": "Otázky budou latinsky, pokyny pro žáky česky."
+    }
   },
   "topicGeneration": {
     "starting": "Spouštím generování…",

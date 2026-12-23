@@ -195,7 +195,9 @@
       "explanation": "Poznámka do klíče je moc dlouhá — zkrať ji pod 1000 znaků.",
       "incomplete": "Otázka není vyplněná celá. Zkontroluj zadání, odpovědi a správné řešení.",
       "assetId": "Přidej obrázek, který mají žáci popsat.",
-      "labels": "Klikni do obrázku aspoň na jedno místo a ke každému číslu napiš správný popis."
+      "labels": "Klikni do obrázku aspoň na jedno místo a ke každému číslu napiš správný popis.",
+      "variables": "U měnících se čísel vyplň od, do a po kolika.",
+      "formula": "Napiš, jak se výsledek spočítá, třeba a * b."
     },
     "saveFailed": "Otázku se nepodařilo uložit.",
     "type": "Typ",
@@ -308,7 +310,32 @@
     "tableStats": "Prázdných buněk: {{blankCount}}, zadaných hodnot: {{answers}}",
     "add": "Přidat",
     "pairFor": "Dvojice k položce {{number}}: {{item}}",
-    "cellLabel": "Řádek {{row}}, sloupec {{column}}"
+    "cellLabel": "Řádek {{row}}, sloupec {{column}}",
+    "calculationSpace": "Místo na výpočet (řádků)",
+    "background": "Podklad",
+    "backgroundBlank": "Prázdný",
+    "backgroundGrid": "Čtverečky",
+    "backgroundStaff": "Notová osnova",
+    "steps": "Rozepsat na zápis, výpočet a odpověď",
+    "calculationAnswer": "Správný výsledek i s jednotkou (do klíče)",
+    "insertNumber": "Vložit měnící se číslo",
+    "numbersHint": "Na místě [a] bude na každém papíře jiné číslo. Výsledek spočítá aplikace sama.",
+    "numberName": "Číslo",
+    "numberMin": "Od",
+    "numberMax": "Do",
+    "numberStep": "Po kolika",
+    "numberField": "Číslo {{name}}: {{field}}",
+    "formula": "Jak se výsledek spočítá",
+    "formulaPlaceholder": "např. a * b",
+    "unit": "Jednotka",
+    "unitPlaceholder": "km",
+    "resultAs": "Výsledek jako",
+    "resultInteger": "Celé číslo",
+    "resultDecimal": "Desetinné číslo",
+    "resultFraction": "Zlomek",
+    "sample": "Varianta {{variant}}: {{prompt}}",
+    "sampleAnswer": "Výsledek: {{answer}}",
+    "sampleRounded": "V těchto rozsazích nevychází přesný výsledek, v klíči bude zaokrouhlený."
   },
   "topicsApi": {
     "materialGone": "Materiál mezitím zmizel, obnov stránku.",
@@ -578,5 +605,18 @@
     "labelPlaceholder": "Správný popis",
     "removeSpot": "Odebrat číslo {{number}}",
     "showLabels": "Dát žákům popisy na výběr"
+  },
+  "formulaBar": {
+    "open": "Vzorce a znaky",
+    "hint": "Klikni do pole a pak na znak. Vloží se tam, kde máš kurzor.",
+    "fraction": "Zlomek",
+    "root": "Odmocnina",
+    "cubeRoot": "Třetí odmocnina",
+    "math": "Početní znaménka",
+    "powers": "Mocniny a indexy",
+    "greek": "Řecká písmena",
+    "foreign": "Cizí písmena",
+    "insert": "Vložit {{symbol}}",
+    "preview": "Na papíře:"
   }
 }

@@ -13,6 +13,7 @@ import {
   ProgressLine,
   QuestionTypesField,
   SimpleGenerateSettingsForm,
+  offeredTypes,
   useRememberedTypes,
   type SimpleGenerateSettings,
 } from '@/components/GenerateDialog'
@@ -85,6 +86,8 @@ export function TopicWorkspace({
   const router = useRouter()
   const [settings, setSettings] = useState<SimpleGenerateSettings>(DEFAULT_SIMPLE_SETTINGS)
   const [types, setTypes] = useRememberedTypes()
+  // The remembered choice may hold a type this subject does not offer.
+  const chosenTypes = types.filter((type) => offeredTypes(topic.subjectName).includes(type))
   const [generating, setGenerating] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -191,7 +194,7 @@ export function TopicWorkspace({
       // New questions are always added in a topic (never „doplnit na celkový
       // počet"); that is for bulk generation, not for a single topic.
       await generateQuestionsStream(
-        { topicId: topic.id, count: settings.count, difficulty: settings.difficulty, types },
+        { topicId: topic.id, count: settings.count, difficulty: settings.difficulty, types: chosenTypes },
         (event) => {
           started = true
           if (event.type === 'done' || event.type === 'error') finished = true
@@ -341,7 +344,7 @@ export function TopicWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant={lowContent ? 'outline' : 'default'}
-              disabled={generating || usable.length === 0 || tooLittleText || materialsUploading || types.length === 0}
+              disabled={generating || usable.length === 0 || tooLittleText || materialsUploading || chosenTypes.length === 0}
               onClick={() => void generate()}
             >
               {t('generation:topicGeneration.generate')}
@@ -368,7 +371,12 @@ export function TopicWorkspace({
             </div>
           </div>
 
-          <QuestionTypesField value={types} onChange={setTypes} disabled={generating} />
+          <QuestionTypesField
+            value={types}
+            onChange={setTypes}
+            disabled={generating}
+            subjectName={topic.subjectName}
+          />
 
           {nearlyExhausted ? (
             <p className="text-sm text-fg-muted" data-testid="exhausted-topic-warning">

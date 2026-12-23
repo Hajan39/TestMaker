@@ -98,12 +98,16 @@ export function materialFromSource(source: string): string {
  * Code through the header of the downloaded file (`buildTopicSourceFile`);
  * this parameter exists only so the call with rules stays testable.
  */
-export function buildQuestionRules(gradeName: string | null, schoolRules: string[] = []): string {
+export function buildQuestionRules(
+  gradeName: string | null,
+  schoolRules: string[] = [],
+  subjectName: string | null = null,
+): string {
   const types = Object.entries(QUESTION_TYPE_HINTS)
     .filter(([type]) => type !== 'label_image')
     .map(([type, hint]) => `- ${type}: ${hint}`)
   return [
-    buildSystemPrompt(gradeName, schoolRules),
+    buildSystemPrompt(gradeName, schoolRules, subjectName),
     '',
     'Typy otázek (label_image nepoužívej):',
     ...types,

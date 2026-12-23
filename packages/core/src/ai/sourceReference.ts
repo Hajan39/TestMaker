@@ -83,6 +83,7 @@ function pupilVisibleTexts(question: QuestionContent): string[] {
     case 'open':
     case 'draw':
     case 'short_answer':
+    case 'calculation':
       break
     case 'single_choice':
     case 'multi_choice':

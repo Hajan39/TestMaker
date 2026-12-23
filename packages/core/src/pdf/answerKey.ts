@@ -13,6 +13,7 @@ export function formatAnswer(question: Question, variant: 'A' | 'B'): string {
     case 'open':
     case 'draw':
     case 'short_answer':
+    case 'calculation':
       return question.payload.answer
 
     case 'single_choice':

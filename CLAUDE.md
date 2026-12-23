@@ -130,6 +130,18 @@ JPEG, typ se pozná z obsahu). Čísla u „Popisu obrázku" se kreslí přímo 
 obrázku při uložení, takže PDF, Word i náhled tisknou totéž; původní obrázek
 zůstává v `sourceAssetId`, aby šla čísla posunout.
 
+**Vzorce a měnící se čísla.** Zlomky a odmocniny jsou v textu otázky zapsané
+jako `{1}/{2}` a `√{16}` (`packages/core/src/math/rich.ts`), indexy a mocniny
+přímo znaky Unicode. Text otázky se proto nikde nevypisuje holý: v PDF přes
+`MathText` z `pdf/`, v prohlížeči přes `MathText` z `packages/ui`, v jednořádkových
+seznamech přes `plainMath()`. Čísla typu `calculation` doplňuje jedině
+`withNumbers()` (volá ho `itemQuestion()`) a výsledek počítá aplikace vlastním
+parserem `math/expression.ts` — nikdy `eval`, nikdy model.
+
+**Předmět se pozná podle názvu.** `subjectProfile()` v `schema/subject.ts` řídí,
+v jakém jazyce a s jakými pravidly model píše a jestli se nabízejí výpočty.
+V databázi k tomu nic není.
+
 **Generuje se ze skupiny, ne ze souboru.** Vstupem generování je téma se všemi
 svými materiály. Materiál označený jako duplicitní obsah se vynechává.
 

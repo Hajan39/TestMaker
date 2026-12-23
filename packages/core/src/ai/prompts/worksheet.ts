@@ -1,7 +1,8 @@
-import { AI_QUESTION_TYPES, questionTypeLabel, type QuestionType } from '../../schema/question'
+import { BASIC_AI_TYPES, questionTypeLabel, type QuestionType } from '../../schema/question'
 import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS } from '../../schema/test'
+import { hasCalculations, subjectProfile } from '../../schema/subject'
 import { AI_SETTINGS } from '../settings'
-import { describeGradeAudience, QUESTION_TYPE_HINTS } from './questions'
+import { describeGradeAudience, FORMULA_RULE, LANGUAGE_ADVERBS, QUESTION_TYPE_HINTS } from './questions'
 
 /**
  * Worksheet request as the web assembles it from a topic or a free-form
@@ -46,8 +47,36 @@ const TARGET_LABELS: Record<Exclude<WorksheetTarget['kind'], 'question'>, string
   table: 'tabulku k doplnění (`kind: "table"`)',
 }
 
-export function buildWorksheetSystemPrompt(gradeName: string | null): string {
-  const types = AI_QUESTION_TYPES.map((type) => `- \`${type}\` (${questionTypeLabel(type)}): ${QUESTION_TYPE_HINTS[type]}`)
+/**
+ * Question types for a worksheet. Calculations take the place of ordering
+ * rather than coming on top: the schema has to stay small for weaker models
+ * (see `aiQuestionSchema`).
+ */
+export function worksheetQuestionTypes(subjectName: string | null): QuestionType[] {
+  if (!hasCalculations(subjectName)) return [...BASIC_AI_TYPES]
+  return BASIC_AI_TYPES.map((type) => (type === 'ordering' ? 'calculation' : type))
+}
+
+/** What the subject changes: a foreign language, or the way formulas are written. */
+function subjectRule(subjectName: string | null): string[] {
+  const profile = subjectProfile(subjectName)
+  if (profile.kind === 'general') return []
+  if (profile.kind === 'language') {
+    const language = LANGUAGE_ADVERBS[profile.language]
+    return [`7. Pokyny pro žáka piš česky, procvičovaný jazyk (texty, věty, slovíčka, odpovědi) ${language} a bezchybně.`]
+  }
+  return [
+    '7. Příklady s novými čísly řešené postupem z dodaného textu se počítají jako obsah z něj (`fromMaterials: true`).',
+    `   ${FORMULA_RULE}`,
+  ]
+}
+
+export function buildWorksheetSystemPrompt(
+  gradeName: string | null,
+  subjectName: string | null = null,
+  questionTypes: QuestionType[] = worksheetQuestionTypes(subjectName),
+): string {
+  const types = questionTypes.map((type) => `- \`${type}\` (${questionTypeLabel(type)}): ${QUESTION_TYPE_HINTS[type]}`)
   return [
     'Jsi zkušený učitel na české základní škole a chystáš pracovní list na procvičování v hodině nebo doma.',
     'Nic se na něm neznámkuje: má být pestrý, srozumitelný a má žáka bavit.',
@@ -77,6 +106,7 @@ export function buildWorksheetSystemPrompt(gradeName: string | null): string {
     `   Přání učitelky k rozsahu má přednost, jen vždy aspoň ${S.minItems} položky mimo nadpisy a pokyny`,
     `   a nejvýš ${S.maxItems} položek celkem.`,
     '6. `title` je krátký název listu.',
+    ...subjectRule(subjectName),
   ].join('\n')
 }
 

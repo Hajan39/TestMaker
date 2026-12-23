@@ -3,25 +3,27 @@ import { t } from '../i18n'
 import {
   BLANK_MARK,
   AI_QUESTION_TYPES,
+  BASIC_AI_TYPES,
   DEFAULT_POINTS,
   pointsByScope,
   normalizeGeneratedQuestion,
-  aiQuestionContentSchema,
+  aiQuestionSchema,
   questionContentSchema,
   validateQuestionContent,
   type QuestionContent,
   type QuestionType,
 } from '../schema/question'
+import { hasCalculations, subjectProfile } from '../schema/subject'
 import { objectCall, rawTextOf, startLadder, type AiCallListener, type CallMeter } from './ladder'
 import { buildSystemPrompt, buildUserPrompt, type GenerationRequest } from './prompts/questions'
 import { readAiLadder, type AiConfig } from './provider'
 import { referencesSource } from './sourceReference'
+import { withNumbers } from '../math/numbers'
 import { AI_SETTINGS } from './settings'
 import { contentWords, wordSimilarity } from '../extract/similarity'
 
-const responseSchema = z.object({
-  questions: z.array(aiQuestionContentSchema).min(1),
-})
+const responseSchema = (types: QuestionType[]) =>
+  z.object({ questions: z.array(aiQuestionSchema(types.includes('calculation') ? AI_QUESTION_TYPES : BASIC_AI_TYPES)).min(1) })
 
 export interface GenerationResult {
   questions: QuestionContent[]
@@ -307,11 +309,17 @@ export function checkQuestion(question: QuestionContent, source: string): string
 /**
  * Requested types narrowed to those the AI may generate. The queue may hold
  * older jobs with types the model no longer gets; those are silently skipped.
- * When nothing remains, all allowed types are used.
+ * When nothing remains, all allowed types are used. Calculations are left out
+ * of a history topic unless they are all that was asked for; in mathematics
+ * they take every other place.
  */
-export function onlyAiTypes(types: QuestionType[]): QuestionType[] {
+export function onlyAiTypes(types: QuestionType[], subjectName?: string): QuestionType[] {
   const allowed = types.filter((t) => (AI_QUESTION_TYPES as readonly QuestionType[]).includes(t))
-  return allowed.length > 0 ? allowed : [...AI_QUESTION_TYPES]
+  if (allowed.length === 0) return [...BASIC_AI_TYPES]
+  const others = allowed.filter((type) => type !== 'calculation')
+  if (others.length === 0 || others.length === allowed.length) return allowed
+  if (!hasCalculations(subjectName)) return others
+  return subjectProfile(subjectName).kind === 'math' ? others.flatMap((type) => ['calculation' as const, type]) : allowed
 }
 
 /**
@@ -338,15 +346,15 @@ export async function generateQuestions(
     onCall?: AiCallListener
   } = {},
 ): Promise<GenerationResult> {
-  request = { ...request, types: onlyAiTypes(request.types) }
+  request = { ...request, types: onlyAiTypes(request.types, request.subjectName) }
   const ladder = startLadder(options.models ?? readAiLadder(), options.signal, options.onCall)
   const callModel: ModelCall =
     options.callModel ??
     (() => {
-      const call = objectCall(responseSchema)
+      const call = objectCall(responseSchema(request.types))
       return async (input) => ({ questions: (await call(input)).questions })
     })()
-  const system = buildSystemPrompt(request.gradeName, request.schoolRules)
+  const system = buildSystemPrompt(request.gradeName, request.schoolRules, request.subjectName)
 
   // Only as many chunks as full batches are needed (see `questionsPerCall`),
   // shifted by how many questions are already in the topic — the next top-up
@@ -517,6 +525,11 @@ export function questionSummary(question: QuestionContent): string {
     case 'short_answer':
       text = withAnswer(question.payload.answer)
       break
+    case 'calculation': {
+      const printed = withNumbers(question, 'A').payload
+      text = `${printed.prompt}${SUMMARY_ANSWER_SEPARATOR}${printed.answer}`
+      break
+    }
     case 'single_choice':
       text = withAnswer(question.payload.options[question.payload.correctIndex] ?? '')
       break
@@ -576,7 +589,16 @@ export function duplicateCheck(existing: string[]): (question: QuestionContent) 
   const existingKeys = new Set(existing.map((item) => dedupeKey(item.split(SUMMARY_ANSWER_SEPARATOR)[0] ?? item)))
   const known = existing.map(contentWords)
   const seen = new Set<string>()
+  const numbers = (text: string) => text.toLowerCase().replace(/\s+/g, '')
+  const examples = new Set(existing.map((item) => numbers(item.split(SUMMARY_ANSWER_SEPARATOR)[0] ?? item)))
   return (question) => {
+    if (question.type === 'calculation') {
+      // „Kolik je 3 + 4“ and „Kolik je 3 · 4“ share all their words; only the very same example repeats.
+      const example = numbers(questionSummary(question).split(SUMMARY_ANSWER_SEPARATOR)[0] ?? '')
+      if (examples.has(example)) return true
+      examples.add(example)
+      return false
+    }
     const key = questionKey(question)
     const words = contentWords(questionSummary(question))
     if (seen.has(key) || existingKeys.has(dedupeKey(promptOf(question)))) return true

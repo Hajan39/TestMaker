@@ -1,5 +1,8 @@
 import { z } from 'zod'
 import { t } from '../i18n'
+import { evaluate } from '../math/expression'
+import { normalizeMath } from '../math/notation'
+import { calculationProblem, formatResult } from '../math/numbers'
 import { hashSeed, seededRandom, shuffled, shuffledDistinct } from '../pdf/shuffle'
 import { blockSchema } from './blocks'
 
@@ -16,6 +19,7 @@ export const QUESTION_TYPES = [
   'ordering',
   'table_fill',
   'label_image',
+  'calculation',
 ] as const
 
 export type QuestionType = (typeof QUESTION_TYPES)[number]
@@ -41,7 +45,7 @@ export function questionTypeLabel(type: QuestionType): string {
  * small batch takes the first types, so the free-answer ones (open, short
  * answer) come early — at the end they never made it into five questions.
  */
-export const AI_QUESTION_TYPES = [
+export const BASIC_AI_TYPES = [
   'single_choice',
   'open',
   'true_false',
@@ -51,6 +55,9 @@ export const AI_QUESTION_TYPES = [
   'fill_blank',
   'ordering',
 ] as const satisfies readonly QuestionType[]
+
+/** With calculations, which only some subjects have (`hasCalculations`). */
+export const AI_QUESTION_TYPES = [...BASIC_AI_TYPES, 'calculation'] as const satisfies readonly QuestionType[]
 
 export type AiQuestionType = (typeof AI_QUESTION_TYPES)[number]
 
@@ -63,6 +70,10 @@ export const openPayloadSchema = z.object({
   answer: z.string().min(1),
 })
 
+/** Paper printed under a drawing or a calculation: nothing, squares, or music staves. */
+export const PAPER_BACKGROUNDS = ['blank', 'grid', 'staff'] as const
+export type PaperBackground = (typeof PAPER_BACKGROUNDS)[number]
+
 /**
  * Draw and describe — like an open answer, but blank space for a drawing is
  * printed instead of lines. The height of the space is given in lines
@@ -73,6 +84,8 @@ export const drawPayloadSchema = z.object({
   prompt: z.string().min(3),
   /** Height of the blank space in lines. */
   lines: z.number().int().min(1).max(30).default(8),
+  /** What is printed in the space; blank when left out. */
+  background: z.enum(PAPER_BACKGROUNDS).optional(),
   /** What the drawing should contain and how to label it — for the answer key. */
   answer: z.string().min(1),
 })
@@ -173,6 +186,44 @@ export const tableFillPayloadSchema = z.object({
   answers: z.array(z.string().min(1)).min(1),
 })
 
+/**
+ * A calculation or a word problem: space for working and a line for the
+ * answer. With `variables` the numbers differ on every variant and the answer
+ * is computed from `formula` (see `math/numbers.ts`).
+ */
+export const calculationPayloadSchema = z.object({
+  /** May hold places for numbers, `[a]`, and formulas (`{1}/{2}`, see `math/rich.ts`). */
+  prompt: z.string().min(1),
+  /** Height of the space for working in lines. */
+  lines: z.number().int().min(1).max(30).default(6),
+  background: z.enum(PAPER_BACKGROUNDS).optional(),
+  /** Print „Zápis“, „Výpočet“ and „Odpověď“, as a word problem is written down. */
+  steps: z.boolean().optional(),
+  /** The result for the key; computed when there is a formula. */
+  answer: z.string().min(1),
+  variables: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(10),
+        min: z.number(),
+        max: z.number(),
+        step: z.number().positive().default(1),
+      }),
+    )
+    .max(8)
+    .optional(),
+  /** Arithmetic giving the result, e.g. `a * b`. */
+  formula: z.string().max(200).optional(),
+  unit: z.string().max(20).optional(),
+  resultAs: z.enum(['decimal', 'fraction']).optional(),
+  /** Most decimal places of the result (2 when left out). */
+  decimals: z.number().int().min(0).max(6).optional(),
+  /** Another seed gives other numbers — a make-up test of the same problem. */
+  seed: z.number().int().min(0).optional(),
+})
+
+export type CalculationPayload = z.infer<typeof calculationPayloadSchema>
+
 export const labelImagePayloadSchema = z.object({
   prompt: z.string().min(3),
   /** The printed image, with the numbers already drawn into it. */
@@ -225,24 +276,34 @@ export const questionContentSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ordering'), payload: orderingPayloadSchema, ...baseFields }),
   z.object({ type: z.literal('table_fill'), payload: tableFillPayloadSchema, ...baseFields }),
   z.object({ type: z.literal('label_image'), payload: labelImagePayloadSchema, ...baseFields }),
+  z.object({ type: z.literal('calculation'), payload: calculationPayloadSchema, ...baseFields }),
 ])
 
 export type QuestionContent = z.infer<typeof questionContentSchema>
 
 /**
- * The question shape the model gets: only the `AI_QUESTION_TYPES`. The full
+ * The question shape the model gets: only the types it may use. The full
  * union is too big for Gemini Flash Lite once it sits inside the worksheet
  * schema next to a table — it rejects the whole request with "Request
  * contains an invalid argument" (HTTP 400). Smaller is also easier for the
  * model to follow. The type stays `QuestionContent`: the parsed value is a
  * subset of it, so callers need not care.
  */
-export const aiQuestionContentSchema = z.discriminatedUnion(
-  'type',
-  questionContentSchema.options.filter((option) =>
-    (AI_QUESTION_TYPES as readonly string[]).includes(option.shape.type.value),
-  ) as unknown as typeof questionContentSchema.options,
-)
+export function aiQuestionSchema(types: readonly QuestionType[] = BASIC_AI_TYPES) {
+  return z.discriminatedUnion(
+    'type',
+    questionContentSchema.options
+      .filter((option) => types.includes(option.shape.type.value))
+      .map((option) => (option.shape.type.value === 'calculation' ? aiCalculationSchema : option)) as unknown as typeof questionContentSchema.options,
+  )
+}
+
+/** The model writes one concrete example; ranges of numbers are the teacher's to set. */
+const aiCalculationSchema = z.object({
+  type: z.literal('calculation'),
+  payload: calculationPayloadSchema.pick({ prompt: true, lines: true, steps: true, answer: true, formula: true, unit: true }),
+  ...baseFields,
+})
 
 /** Longest quote stored as evidence of origin — longer ones are trimmed. */
 export const MAX_EVIDENCE_QUOTE_LENGTH = 400
@@ -355,12 +416,38 @@ function reorderChoices(q: QuestionContent, reorder: (indices: number[]) => numb
   }
 }
 
+/** Formulas a model wrote in LaTeX, in all texts of the question. The quote stays verbatim. */
+export function plainFormulas(q: QuestionContent): QuestionContent {
+  const clean = (value: unknown): unknown => {
+    if (typeof value === 'string') return normalizeMath(value)
+    if (Array.isArray(value)) return value.map(clean)
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clean(item)]))
+    }
+    return value
+  }
+  // A formula of a calculation is arithmetic, not text: `a^2` must stay.
+  const formula = q.type === 'calculation' ? { formula: q.payload.formula } : {}
+  return {
+    ...q,
+    payload: { ...(clean(q.payload) as object), ...formula },
+    ...(q.explanation ? { explanation: normalizeMath(q.explanation) } : {}),
+  } as QuestionContent
+}
+
+/** The result of a calculation with fixed numbers is computed, whatever the author wrote. */
+export function computeAnswer(q: QuestionContent): QuestionContent {
+  if (q.type !== 'calculation' || !q.payload.formula || q.payload.variables?.length) return q
+  const value = evaluate(q.payload.formula)
+  return value === null ? q : { ...q, payload: { ...q.payload, answer: formatResult(q.payload, value).text } }
+}
+
 /**
  * All corrections applied to a question from the model before saving —
  * ordering by `correctOrder`, matching columns, shuffled choice options.
  */
 export function normalizeGeneratedQuestion(q: QuestionContent): QuestionContent {
-  return normalizeChoicePayload(normalizeMatchingPayload(normalizeOrderingPayload(q)))
+  return normalizeChoicePayload(normalizeMatchingPayload(normalizeOrderingPayload(computeAnswer(plainFormulas(q)))))
 }
 
 /**
@@ -496,6 +583,7 @@ export const DEFAULT_POINTS: Record<QuestionType, number> = {
   ordering: 2,
   table_fill: 3,
   label_image: 3,
+  calculation: 2,
 }
 
 /**
@@ -527,6 +615,7 @@ export function pointsByScope(q: QuestionContent): number | null {
       return DEFAULT_POINTS[q.type]
     case 'open':
     case 'draw':
+    case 'calculation':
       return null
   }
 }
@@ -612,6 +701,11 @@ export function validateQuestionContent(q: QuestionContent): string[] {
         errors.push(t('core:validation.spotsMismatch'))
       }
       break
+    case 'calculation': {
+      const found = calculationProblem(q.payload)
+      if (found) errors.push(t(`core:validation.calculation.${found.problem}`, { name: found.detail ?? '' }))
+      break
+    }
     default:
       break
   }

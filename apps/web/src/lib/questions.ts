@@ -13,6 +13,7 @@ import { assets, db, grades, materials, questions, testItems, topics, type Quest
 import { inSchool, type Scope } from './user'
 import { newId } from './ids'
 import { t } from '@testmaker/core/i18n'
+import { plainMath } from '@testmaker/core/math'
 
 /**
  * The bank is shared by the whole school: anyone allowed to change content
@@ -132,7 +133,7 @@ export function searchCondition(search: string): SQL | null {
 /** Question prompt for list display. */
 export function questionPrompt(question: { payload: unknown }): string {
   const payload = question.payload as { prompt?: string; text?: string }
-  return payload.prompt || payload.text?.slice(0, 160) || t('library:questions.noPrompt')
+  return plainMath(payload.prompt ?? '') || payload.text?.slice(0, 160) || t('library:questions.noPrompt')
 }
 
 /**

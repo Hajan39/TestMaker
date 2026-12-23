@@ -37,6 +37,7 @@ import { LABEL_IMAGE_WIDTH } from '@testmaker/core/pdf/layout'
 import { emptyPayload, switchPayload } from '@/lib/questionDefaults'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 import { storeNumberedImage } from '@/lib/questionImage'
+import { FormulaBar, isTextField } from './FormulaBar'
 import { PayloadFields } from './PayloadFields'
 import { ImageBlocks } from './QuestionImages'
 import { useAiConfigured } from './useRegenerateQuestion'
@@ -46,7 +47,7 @@ import { t } from '@testmaker/core/i18n'
  * What to fix, by the field zod rejected. Zod's English message with a path
  * like „payload.options.1: String must contain…“ tells the teacher nothing.
  */
-const PROBLEM_FIELDS = ['prompt', 'options', 'correctIndex', 'correctIndices', 'answer', 'acceptedAnswers', 'statements', 'text', 'blanks', 'wordBank', 'left', 'right', 'pairs', 'items', 'headers', 'rows', 'answers', 'lines', 'points', 'explanation', 'assetId', 'labels'] as const
+const PROBLEM_FIELDS = ['prompt', 'options', 'correctIndex', 'correctIndices', 'answer', 'acceptedAnswers', 'statements', 'text', 'blanks', 'wordBank', 'left', 'right', 'pairs', 'items', 'headers', 'rows', 'answers', 'lines', 'points', 'explanation', 'assetId', 'labels', 'variables', 'formula'] as const
 type ProblemField = (typeof PROBLEM_FIELDS)[number]
 
 function fieldProblem(field: string): string {
@@ -85,6 +86,12 @@ function formSchema() {
       if (problems.length > 0) return fail(problems.join('; '))
       return parsed.data as QuestionContent
     })
+}
+
+/** All texts of a payload, for the preview of formulas. */
+function textsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  return value && typeof value === 'object' ? Object.values(value).flatMap(textsOf) : []
 }
 
 function describeIssues(paths: PropertyKey[][]): string {
@@ -150,6 +157,8 @@ export function QuestionEditorForm({
   const uid = useId()
   const completion = useCompleteAnswers(topicId, getValues, setValue, setError, clearErrors)
   const payload = useWatch({ control, name: 'payload' })
+  /** The field signs are inserted into (`FormulaBar`). */
+  const lastField = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
   const promptFilled = String(payload?.prompt ?? '').trim().length >= 3
   // Content of each type the teacher has been on, so switching back restores it.
   const earlierPayloads = useRef(new Map<QuestionType, Record<string, unknown>>())
@@ -244,12 +253,20 @@ export function QuestionEditorForm({
         </div>
       </div>
 
-      <div className="mt-4">
+      <div
+        className="mt-4"
+        onFocusCapture={(event) => {
+          if (isTextField(event.target)) lastField.current = event.target
+        }}
+      >
         <Controller
           control={control}
           name="payload"
           render={({ field }) => <PayloadFields type={type} payload={field.value} onChange={field.onChange} />}
         />
+        <div className="mt-3">
+          <FormulaBar field={lastField} preview={textsOf(payload)} />
+        </div>
       </div>
 
       {type !== 'label_image' ? (
@@ -262,7 +279,7 @@ export function QuestionEditorForm({
         </div>
       ) : null}
 
-      {type !== 'label_image' ? <CompleteAnswers completion={completion} promptFilled={promptFilled} /> : null}
+      {type !== 'label_image' && type !== 'calculation' ? <CompleteAnswers completion={completion} promptFilled={promptFilled} /> : null}
 
       <div className="mt-4">
         <Label htmlFor={`question-editor-explanation-${uid}`}>{t('library:questionEditor.explanation')}</Label>

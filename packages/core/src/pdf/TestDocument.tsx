@@ -10,6 +10,8 @@ import { formatAcceptedAnswers, formatAnswer, formatGradeBoundaries, formatParti
 import { puzzleHeadShown, puzzleKeepsTogether } from './estimate'
 import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT, PAGE_WIDTH, printedItems } from './layout'
 import { MATH_FONT } from './fonts'
+import { hasMath } from '../math/rich'
+import { MathText } from './MathText'
 import { QuestionBody } from './QuestionBody'
 import { PuzzleBody } from './PuzzleBody'
 import { TableBlock, TextBlock } from './WorksheetBlocks'
@@ -394,10 +396,13 @@ function QuestionView({
           >
             <Text style={{ color: '#ffffff', fontWeight: 'bold', fontSize: 8.5, lineHeight: 1 }}>{String(index + 1)}</Text>
           </View>
-        ) : label ? (
+        ) : label && !hasMath(prompt) ? (
           <Text style={{ fontWeight: 'bold', marginRight: 5 }}>{label}</Text>
         ) : null}
-        <Text style={{ flex: 1, fontWeight: 'bold' }}>{sanitizeText(prompt)}</Text>
+        <MathText
+          // Next to a tall fraction the number would sit too high; inside the text it lines up.
+          text={label && hasMath(prompt) && !config.theme.numberBadge ? `${label} ${prompt}` : prompt}
+          style={{ flex: 1, fontWeight: 'bold' }} fontSize={config.page.fontSize} />
         {showPoints ? (
           <Text style={{ fontSize: 8 * config.page.textScale, color: '#555', marginLeft: 6 }}>
             {t('pdf:points', { points: formatPoints(points) })}
@@ -558,22 +563,29 @@ function KeyPage({
         const points = item.pointsOverride ?? question.points
         const scoring = test.graded ? formatPartialScoring(question, points) : null
         const accepted = formatAcceptedAnswers(question)
+        const answer = formatAnswer(question, variant)
+        const number = questionLabel(index, config.numbering) || `${index + 1}.`
+        const worth = test.graded ? ` ${t('pdf:points', { points: formatPoints(points) })}` : ''
         return (
           <View key={item.id} style={{ marginTop: 6 }} wrap={false}>
-            <Text>
-              <Text style={{ fontWeight: 'bold' }}>{questionLabel(index, config.numbering) || `${index + 1}.`} </Text>
-              {sanitizeText(formatAnswer(question, variant))}
-              {test.graded ? (
-                <Text style={{ color: '#555', fontSize: 8 }}> {t('pdf:points', { points: formatPoints(points) })}</Text>
-              ) : null}
-            </Text>
+            {hasMath(answer) ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ fontWeight: 'bold', marginRight: 3 }}>{number}</Text>
+                <MathText text={answer} fontSize={config.page.fontSize} />
+                {worth ? <Text style={{ color: '#555', fontSize: 8, marginLeft: 3 }}>{worth.trim()}</Text> : null}
+              </View>
+            ) : (
+              <Text>
+                <Text style={{ fontWeight: 'bold' }}>{number} </Text>
+                {sanitizeText(answer)}
+                {worth ? <Text style={{ color: '#555', fontSize: 8 }}>{worth}</Text> : null}
+              </Text>
+            )}
             {accepted ? (
               <Text style={{ fontSize: 8, color: '#555', marginLeft: 14 }}>{sanitizeText(accepted)}</Text>
             ) : null}
             {question.explanation ? (
-              <Text style={{ fontSize: 8, color: '#555', marginLeft: 14 }}>
-                {sanitizeText(question.explanation)}
-              </Text>
+              <MathText text={question.explanation} style={{ fontSize: 8, color: '#555', marginLeft: 14 }} />
             ) : null}
             {scoring ? <Text style={{ fontSize: 8, color: '#555', marginLeft: 14 }}>{scoring}</Text> : null}
           </View>

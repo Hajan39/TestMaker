@@ -19,7 +19,8 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { paginate } from '@testmaker/core/pdf/estimate'
 import { formatAcceptedAnswers, formatAnswer, formatPartialScoring, questionLabel } from '@testmaker/core/pdf/layout'
-import { itemQuestion, resolveQuestionStyle, type ResolvedTestItem, type Template, type TestHeaderConfig } from '@testmaker/core/schema'
+import { hasWritingSpace,
+  itemQuestion, resolveQuestionStyle, type ResolvedTestItem, type Template, type TestHeaderConfig } from '@testmaker/core/schema'
 import { Fragment, useId, useMemo, useState } from 'react'
 import {
   Checkbox,
@@ -34,6 +35,7 @@ import {
   Input,
   PaperHeader,
   PaperPuzzle,
+  MathText,
   PaperQuestion,
   PaperSheet,
 } from '@testmaker/ui'
@@ -487,7 +489,7 @@ function PageRow({
         ) : null}
         {/* How much room a pupil needs depends on the test, not the question —
             so the line count is set here, not on the bank question. */}
-        {item.kind === 'question' && (question?.type === 'open' || question?.type === 'draw') ? (
+        {item.kind === 'question' && question && hasWritingSpace(question.type) ? (
           <label className="flex items-center gap-1 text-xs text-fg-muted">
             {t('tests:page.lines')}
             <Input
@@ -497,7 +499,7 @@ function PageRow({
               max={30}
               step={1}
               aria-label={t('tests:page.answerLines')}
-              value={item.linesOverride ?? (question.payload as { lines?: number }).lines ?? (question.type === 'draw' ? 8 : 4)}
+              value={item.linesOverride ?? (question.payload as { lines?: number }).lines ?? 4}
               onChange={(event) => onPatch(item.key, { linesOverride: Math.max(1, Number(event.target.value) || 1) })}
             />
           </label>
@@ -609,7 +611,7 @@ function PageRow({
       {item.kind === 'question' && question ? (
         <>
           <PaperQuestion
-            question={itemQuestion(question, item)}
+            question={itemQuestion(question, item, variant)}
             label={number === null ? undefined : questionLabel(number, config.numbering)}
             points={config.showPoints && graded ? (item.pointsOverride ?? question.points) : null}
             lines={item.linesOverride}
@@ -625,13 +627,13 @@ function PageRow({
               className="mt-1 rounded-[var(--radius-inner)] bg-brand-bg px-2 py-1 text-xs text-fg-soft"
             >
               <span className="font-medium">{t('tests:page.sampleAnswer')}</span>
-              {formatAnswer(question, variant)}
+              <MathText text={formatAnswer(itemQuestion(question, item, variant), variant)} />
               {formatAcceptedAnswers(question) ? (
                 <span className="block text-xs text-fg-muted" data-testid="accepted-answers">
                   {formatAcceptedAnswers(question)}
                 </span>
               ) : null}
-              {question.explanation ? <span className="text-fg-muted"> — {question.explanation}</span> : null}
+              {question.explanation ? <span className="text-fg-muted"> — <MathText text={itemQuestion(question, item, variant).explanation ?? ''} /></span> : null}
               {scoring ? (
                 <span className="block text-fg-muted" data-testid="partial-scoring">
                   {scoring}

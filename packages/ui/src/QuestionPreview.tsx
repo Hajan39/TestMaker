@@ -4,13 +4,15 @@ import { t } from '@testmaker/core/i18n'
 import { displayOrder } from '@testmaker/core/pdf/layout'
 import { Check } from 'lucide-react'
 import { Badge } from './ui/badge'
+import { hasChangingNumbers, plainMath, withNumbers } from '@testmaker/core/math'
 import { cn } from './cn'
+import { MathText } from './MathText'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
 
 /** In-app question preview — visually close to what ends up in the PDF. */
 export function QuestionPreview({
-  question,
+  question: stored,
   showAnswers = true,
   showStatus = false,
   assetUrl,
@@ -26,6 +28,8 @@ export function QuestionPreview({
   assetUrl?: (assetId: string) => string
   className?: string
 }) {
+  // A problem with changing numbers is shown with those of paper A.
+  const question = withNumbers(stored, 'A')
   const payload = question.payload as { prompt?: string; text?: string }
   const images = question.blocks.flatMap((block) => (block.kind === 'image' ? [block.assetId] : []))
   if (question.type === 'label_image' && question.payload.assetId) images.push(question.payload.assetId)
@@ -50,7 +54,12 @@ export function QuestionPreview({
         ) : null}
         {'source' in question && question.source === 'manual' ? <Badge variant="secondary">{t('ui:questionPreview.manual')}</Badge> : null}
       </div>
-      <p className="mt-2 font-medium text-fg">{payload.prompt ?? payload.text ?? ''}</p>
+      <p className="mt-2 font-medium text-fg">
+        <MathText text={payload.prompt ?? payload.text ?? ''} />
+      </p>
+      {hasChangingNumbers(stored) ? (
+        <p className="mt-1 text-xs text-fg-muted" data-testid="changing-numbers">{t('ui:questionPreview.changingNumbers')}</p>
+      ) : null}
       {assetUrl && images.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-2">
           {images.map((assetId) => (
@@ -67,7 +76,7 @@ export function QuestionPreview({
       ) : null}
       <Body question={question} showAnswers={showAnswers} />
       {showAnswers && question.explanation ? (
-        <p className="mt-2 text-xs text-fg-muted">{t('ui:questionPreview.keyNote', { note: question.explanation })}</p>
+        <p className="mt-2 text-xs text-fg-muted">{t('ui:questionPreview.keyNote', { note: plainMath(question.explanation) })}</p>
       ) : null}
     </div>
   )
@@ -92,6 +101,7 @@ function Body({
       ) : null
 
     case 'short_answer':
+    case 'calculation':
       return showAnswers ? <Answer label={t('ui:questionPreview.answer')}>{question.payload.answer}</Answer> : null
 
     case 'single_choice':
@@ -105,7 +115,7 @@ function Body({
                 showAnswers && i === question.payload.correctIndex && 'font-medium text-brand',
               )}
             >
-              {LETTERS[i]}) {option}
+              {LETTERS[i]}) <MathText text={option} />
               {showAnswers && i === question.payload.correctIndex ? <CorrectMark /> : null}
             </li>
           ))}
@@ -123,7 +133,7 @@ function Body({
                 showAnswers && question.payload.correctIndices.includes(i) && 'font-medium text-brand',
               )}
             >
-              {showAnswers && question.payload.correctIndices.includes(i) ? '☑' : '☐'} {option}
+              {showAnswers && question.payload.correctIndices.includes(i) ? '☑' : '☐'} <MathText text={option} />
               {showAnswers && question.payload.correctIndices.includes(i) ? (
                 <span className="sr-only"> – {t('ui:questionPreview.correct')}</span>
               ) : null}
@@ -137,7 +147,7 @@ function Body({
         <ul className="mt-1.5 space-y-0.5">
           {question.payload.statements.map((statement, i) => (
             <li key={i} className="text-fg-soft">
-              {statement.text}
+              <MathText text={statement.text} />
               {showAnswers ? (
                 <span className="ml-2 font-medium text-brand">
                   {statement.isTrue ? t('ui:questionPreview.yes') : t('ui:questionPreview.no')}
@@ -151,7 +161,9 @@ function Body({
     case 'fill_blank':
       return (
         <div className="mt-1.5 text-fg-soft">
-          <p>{question.payload.text}</p>
+          <p>
+            <MathText text={question.payload.text} />
+          </p>
           {showAnswers ? (
             <Answer label={t('ui:questionPreview.fill')}>{question.payload.blanks.join(' · ')}</Answer>
           ) : null}
@@ -164,14 +176,14 @@ function Body({
           <ul className="space-y-0.5">
             {question.payload.left.map((item, i) => (
               <li key={i} className="text-fg-soft">
-                {i + 1}. {item}
+                {i + 1}. <MathText text={item} />
               </li>
             ))}
           </ul>
           <ul className="space-y-0.5">
             {question.payload.right.map((item, i) => (
               <li key={i} className="text-fg-soft">
-                {LETTERS[i]}) {item}
+                {LETTERS[i]}) <MathText text={item} />
               </li>
             ))}
           </ul>
@@ -191,7 +203,7 @@ function Body({
           {displayOrder(question, 'A').map((sourceIndex) => (
             <li key={sourceIndex}>
               {showAnswers ? <span className="mr-1.5 font-medium text-brand">{sourceIndex + 1}.</span> : null}
-              {question.payload.items[sourceIndex]}
+              <MathText text={question.payload.items[sourceIndex] ?? ''} />
             </li>
           ))}
         </ul>
@@ -205,7 +217,7 @@ function Body({
               <tr>
                 {question.payload.headers.map((header, i) => (
                   <th key={i} className="border border-line px-2 py-1 font-medium">
-                    {header}
+                    <MathText text={header} />
                   </th>
                 ))}
               </tr>
@@ -215,7 +227,7 @@ function Body({
                 <tr key={r}>
                   {row.map((cell, c) => (
                     <td key={c} className="border border-line px-2 py-1 text-fg-soft">
-                      {cell ?? <span className="text-fg-muted">………</span>}
+                      {cell !== null ? <MathText text={cell} /> : <span className="text-fg-muted">………</span>}
                     </td>
                   ))}
                 </tr>
@@ -246,7 +258,7 @@ function Answer({
   return (
     <p className={cn('mt-1.5 text-xs text-fg-soft', className)}>
       <span className="font-medium text-fg-muted">{label}: </span>
-      {children}
+      {typeof children === 'string' ? <MathText text={children} /> : children}
     </p>
   )
 }

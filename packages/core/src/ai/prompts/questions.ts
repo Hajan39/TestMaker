@@ -1,4 +1,5 @@
 import { questionTypeLabel, type QuestionType } from '../../schema/question'
+import { subjectProfile, type SubjectLanguage } from '../../schema/subject'
 import { AI_SETTINGS } from '../settings'
 
 export interface GenerationRequest {
@@ -83,7 +84,9 @@ export const QUESTION_TYPE_HINTS: Record<QuestionType, string> = {
   ordering:
     'Posloupnost, vývoj, cesta látky. 3–5 položek, počet mezi otázkami střídej. `items` vypiš v libovolném pořadí a do `correctOrder` dej indexy do `items` udávající skutečně správné pořadí — odděl si tak "co vypsat" od "v jakém pořadí to patří za sebe". Aplikace položky pro tisk stejně zamíchá.',
   table_fill: 'Tabulka s hlavičkou; buňky k doplnění zapiš jako null a jejich správné hodnoty dej do `answers` po řádcích.',
-  label_image: 'Nepoužívej — obrázky se ve fázi 1 negenerují.',
+  label_image: 'Nepoužívej — obrázek vkládá učitel sám.',
+  calculation:
+    'Příklad nebo slovní úloha s výpočtem. Čísla vymysli vlastní, realistická a taková, aby výsledek vyšel rozumně. Do `formula` napiš výpočet jen z čísel a znamének + - * / ^ ( ), např. `(12 + 8) * 3`; výsledek z něj spočítá aplikace. `unit` je jednotka výsledku, `answer` výsledek, `steps: true` dej u slovní úlohy. `lines` 4–8 podle délky výpočtu. Do `explanation` napiš postup.',
 }
 
 function truncateAvoidItem(text: string): string {
@@ -112,7 +115,53 @@ export function describeGradeAudience(gradeName: string | null | undefined): str
   return `žák ${grade}. ročníku základní školy (${grade + 5}–${grade + 6} let)`
 }
 
-export function buildSystemPrompt(gradeName?: string | null, schoolRules?: string[]): string {
+/** The language as an adverb („piš anglicky“). */
+export const LANGUAGE_ADVERBS: Record<SubjectLanguage, string> = {
+  en: 'anglicky',
+  de: 'německy',
+  fr: 'francouzsky',
+  es: 'španělsky',
+  ru: 'rusky',
+  it: 'italsky',
+  la: 'latinsky',
+}
+
+/** How formulas are written; the app prints this notation, LaTeX it does not. */
+export const FORMULA_RULE =
+  'Zlomek piš `{1}/{2}`, odmocninu `√{16}`, mocniny a indexy přímo znaky (x², 10⁻³, H₂O, v₀), násobení `·`, dělení `:`. LaTeX nepoužívej. Desetinná čísla piš s čárkou.'
+
+/** Rules 1, 2 and 6, which depend on the subject. */
+function subjectRules(subjectName: string | null | undefined): { source: string; style: string; evidence: string } {
+  const profile = subjectProfile(subjectName)
+  if (profile.kind === 'language') {
+    const language = LANGUAGE_ADVERBS[profile.language]
+    return {
+      source:
+        'Zkoušej slovní zásobu, gramatiku a texty z dodaného materiálu. Nové krátké věty na jejich procvičení smíš vymyslet, ale jen ze slov a jevů, které v materiálu jsou. Každá otázka má jednu správnou odpověď.',
+      style: `Pokyn, co má žák udělat, piš česky. Zkoušený jazyk — věty, slovíčka, možnosti a odpovědi — piš ${language} a bezchybně, pokud se neptáš na český překlad. Věty ${language} drž na úrovni ročníku.`,
+      evidence:
+        'Do `evidence` napiš název souboru ze záhlaví `=== … ===` a doslova, beze změny slov, větu, slovíčko nebo pravidlo z materiálu, které otázka procvičuje. Otázka s citací, která v materiálu není, se zahodí.',
+    }
+  }
+  if (profile.kind === 'math' || profile.kind === 'science') {
+    return {
+      source:
+        'Zkoušej látku a postupy z dodaného materiálu. Příklady tvoř nové, s jinými čísly než v materiálu, ale řešitelné postupem, který v něm je. Fakta, vzorce a konstanty ber jen z materiálu. Každá otázka má jednu správnou odpověď; výpočet si ověř.',
+      style: `Piš jednoduchou spisovnou češtinou, zadání krátce. ${FORMULA_RULE}`,
+      evidence:
+        'Do `evidence` napiš název souboru ze záhlaví `=== … ===` a doslova, beze změny, větu, pravidlo nebo vzorový příklad z materiálu, ze kterého otázka vychází. Otázka s citací, která v materiálu není, se zahodí.',
+    }
+  }
+  return {
+    source: 'Vycházej výhradně z dodaného materiálu. Každá otázka má jednu správnou odpověď, která v materiálu opravdu stojí.',
+    style: 'Piš jednoduchou spisovnou češtinou. Zadání je jedna krátká věta.',
+    evidence:
+      'Do `evidence` napiš název souboru ze záhlaví `=== … ===` a jednu větu z materiálu doslova, beze změny slov. Otázka s citací, která v materiálu není, se zahodí.',
+  }
+}
+
+export function buildSystemPrompt(gradeName?: string | null, schoolRules?: string[], subjectName?: string | null): string {
+  const rules = subjectRules(subjectName)
   const audience = describeGradeAudience(gradeName)
   // Deliberately few rules — whatever can be checked in code (shape, indices,
   // quotes) is checked in code (`checkQuestion`), not by the prompt.
@@ -123,14 +172,14 @@ export function buildSystemPrompt(gradeName?: string | null, schoolRules?: strin
     'z odborného výkladu udělej otázku na jeho podstatu. Nikdy netvoř otázku na úrovni střední nebo vysoké školy.',
     '',
     'Pravidla:',
-    '1. Vycházej výhradně z dodaného materiálu. Každá otázka má jednu správnou odpověď, která v materiálu opravdu stojí.',
-    '2. Piš jednoduchou spisovnou češtinou. Zadání je jedna krátká věta.',
+    `1. ${rules.source}`,
+    `2. ${rules.style}`,
     '3. Ptej se na hlavní myšlenky, ne na okrajové podrobnosti.',
     '4. Otázka musí být samostatná: nepiš "podle materiálu", "jak je uvedeno výše" ani nic podobného ' +
       '(✗ „Kteří zástupci jsou uvedeni v materiálu?" → ✓ „Kteří z těchto živočichů patří mezi obojživelníky?").',
     '5. Možnosti výběru patří jen do pole `options`, nikdy do textu zadání. Špatné možnosti jsou věrohodné, ale jednoznačně špatné.',
-    '6. Do `evidence` napiš název souboru ze záhlaví `=== … ===` a jednu větu z materiálu doslova, beze změny slov. Otázka s citací, která v materiálu není, se zahodí.',
-    '7. Do `explanation` napiš jednu větu pro učitele, proč je odpověď správná.',
+    `6. ${rules.evidence}`,
+    '7. Do `explanation` napiš česky jednu větu pro učitele, proč je odpověď správná.',
     '8. Otázky se nesmějí opakovat ani ptát na totéž jinými slovy.',
   ]
   // Only when the admin actually saved a rule — otherwise an empty section
@@ -174,7 +223,10 @@ export function buildUserPrompt(request: GenerationRequest): string {
     '',
     difficultyLine,
     '',
-    'Před odevzdáním zkontroluj každou otázku: odpovídá požadovanému typu, má platnou strukturu, jde vyřešit z materiálu a její evidence odpověď přímo dokládá.',
+    'Před odevzdáním zkontroluj každou otázku: odpovídá požadovanému typu, má platnou strukturu, jde vyřešit z materiálu a její evidence ' +
+      (subjectProfile(request.subjectName).kind === 'general'
+        ? 'odpověď přímo dokládá.'
+        : 'ukazuje slovíčko, pravidlo nebo postup, ze kterého vychází.'),
   ]
 
   if (request.avoid?.length) {

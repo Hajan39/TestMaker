@@ -1,4 +1,6 @@
-import type { QuestionType } from './question'
+import { evaluate } from '../math/expression'
+import { formatResult, numbersFor, placesIn, type NumberVariable } from '../math/numbers'
+import type { CalculationPayload, QuestionType } from './question'
 
 /**
  * Forgiving input for the question form: what a teacher types is turned into
@@ -39,6 +41,35 @@ export function formatDecimal(value: number): string {
 }
 
 type Payload = Record<string, unknown>
+
+/** Range offered for a number the teacher has just put into the prompt. */
+export const NEW_VARIABLE = { min: 2, max: 10, step: 1 }
+
+/**
+ * Ranges for the numbers in the prompt: a new `[a]` gets a usual range, one
+ * deleted from the prompt disappears. `known` may hold ranges of numbers no
+ * longer in the prompt, so retyping a place brings its range back.
+ */
+export function variablesFor(prompt: string, known: NumberVariable[]): NumberVariable[] {
+  return placesIn(prompt).map((name) => known.find((variable) => variable.name === name) ?? { name, ...NEW_VARIABLE })
+}
+
+/** A calculation has numbers from ranges exactly when its prompt has places for them. */
+function tidyCalculation(p: Payload): Payload {
+  const { variables: known, ...rest } = p
+  const variables = variablesFor(String(p.prompt ?? ''), (Array.isArray(known) ? known : []) as NumberVariable[])
+  const formula = String(p.formula ?? '')
+  const drop = (keys: string[]) => Object.fromEntries(Object.entries(rest).filter(([key, value]) => !keys.includes(key) && value !== ''))
+  if (variables.length === 0) {
+    // Fixed numbers: the answer is what the teacher wrote, unit included.
+    return drop(['formula', 'unit', 'resultAs', 'decimals', 'seed'])
+  }
+  // The result is computed on every paper; the stored one is an example for lists and exports.
+  const payload = { ...rest, variables, answer: '?' } as unknown as CalculationPayload
+  const numbers = formula ? numbersFor(payload, 'A') : null
+  const value = numbers ? evaluate(formula, numbers) : null
+  return { ...drop([]), variables, answer: value === null ? '?' : formatResult(payload, value).text }
+}
 
 const isBlank = (value: unknown) => typeof value === 'string' && value.trim() === ''
 
@@ -128,6 +159,8 @@ export function tidyPayload(type: QuestionType, payload: Payload): Payload {
       if (!labels || spots?.length) return p
       return { ...p, labels: labels.filter((label) => !isBlank(label)) }
     }
+    case 'calculation':
+      return tidyCalculation(p)
     default:
       return p
   }

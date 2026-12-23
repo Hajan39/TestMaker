@@ -3,6 +3,11 @@ import { puzzleHeadShown } from '../pdf/estimate'
 import {
   IMAGE_MAX_HEIGHT,
   LABEL_IMAGE_WIDTH,
+  GRID_SIZE,
+  RECORD_LINES,
+  STAFF_LINE,
+  STAFF_STEP,
+  backgroundCount,
   LETTERS,
   PAGE_WIDTH,
   PUZZLE_USABLE_WIDTH,
@@ -24,7 +29,7 @@ import { mm } from '../pdf/styles'
 import { buildPuzzle } from '../puzzle/index'
 import type { Block } from '../schema/blocks'
 import { puzzleInstructions, type PuzzleContent } from '../schema/puzzle'
-import type { Question } from '../schema/question'
+import type { PaperBackground, Question } from '../schema/question'
 import { DEFAULT_THEME, resolveQuestionStyle, type TemplateConfig } from '../schema/template'
 import { answerLines, totalPoints, type RenderableTest, type ResolvedTestItem } from '../schema/test'
 import { image, imageSize, packDocument, pageBreak, paragraph, run, table, type Cell, type EmbeddedImage } from './ooxml'
@@ -305,6 +310,27 @@ const ANSWER_BOX = 22
 /** Short hint on what goes into the boxes of matching and ordering. */
 const hint = (text: string): string => paragraph(run(text, { size: 8, color: GREY }), { before: 6, after: 4 })
 
+/** Room for a drawing or a calculation: an empty row whose height holds everywhere, squares or staves. */
+function space(ctx: Context, height: number, background: PaperBackground = 'blank'): string[] {
+  const room = Math.min(DRAW_SPACE_MAX, height)
+  if (background === 'blank') return [gap(6), table([[{}]], { widths: [ctx.width], border: 'none', rowHeight: room })]
+  const { columns, rows } = backgroundCount(background, ctx.width, room)
+  if (background === 'grid') {
+    return [
+      gap(6),
+      table(
+        Array.from({ length: rows }, () => Array.from({ length: columns }, () => ({ content: paragraph('', { exactLine: 1 }) }))),
+        { widths: Array.from({ length: columns }, () => GRID_SIZE), rowHeight: GRID_SIZE, exactHeight: true, padding: 0, color: '#b5b5b5' },
+      ),
+    ]
+  }
+  const staff = table(
+    Array.from({ length: 5 }, () => [{ content: paragraph('', { exactLine: 1 }) }]),
+    { widths: [ctx.width], border: 'bottom', rowHeight: STAFF_LINE, exactHeight: true, padding: 0 },
+  )
+  return Array.from({ length: rows }, (_, i) => [gap(i === 0 ? 8 : STAFF_STEP - 5 * STAFF_LINE), staff]).flat()
+}
+
 /** Words on offer in a frame; nothing when there are none. */
 const wordBank = (ctx: Context, words: string[]): string[] =>
   words.length > 0
@@ -336,15 +362,23 @@ function answerArea(ctx: Context, item: ResolvedTestItem, question: Question): s
       ]
 
     case 'draw':
-      // Empty space without lines — a frameless table row, whose height holds everywhere.
+      return space(ctx, answerLines(question, item.linesOverride ?? null) * style.answerLineHeight, question.payload.background)
+
+    case 'calculation': {
+      const { steps, background } = question.payload
+      const label = (text: string) => paragraph(run(text), { before: 6, keepNext: true })
       return [
-        gap(6),
-        table([[{}]], {
-          widths: [width],
-          border: 'none',
-          rowHeight: Math.min(DRAW_SPACE_MAX, answerLines(question, item.linesOverride ?? null) * style.answerLineHeight),
-        }),
+        ...(steps
+          ? [
+              label(t('pdf:question.record')),
+              ...space(ctx, RECORD_LINES * style.answerLineHeight, background),
+              label(t('pdf:question.working')),
+            ]
+          : []),
+        ...space(ctx, answerLines(question, item.linesOverride ?? null) * style.answerLineHeight, background),
+        paragraph(run(writeLine(ctx, t('pdf:question.answerLabel'))), { before: 8 }),
       ]
+    }
 
     case 'short_answer':
       return [paragraph(run(writeLine(ctx, t('pdf:question.answerLabel'))), { before: 6 })]

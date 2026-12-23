@@ -10,7 +10,8 @@
     "matching": "Přiřazování dvojic",
     "ordering": "Řazení",
     "table_fill": "Doplňovací tabulka",
-    "label_image": "Popis obrázku"
+    "label_image": "Popis obrázku",
+    "calculation": "Výpočet, slovní úloha"
   },
   "regenerateReasons": {
     "nesmysl": "Nedává smysl",
@@ -36,7 +37,14 @@
     "rowsColumnMismatch": "řádky nemají stejný počet sloupců jako hlavička",
     "blankCellsMismatch": "počet prázdných buněk ({{blanks}}) neodpovídá počtu answers ({{answers}})",
     "inlineOptions": "zadání obsahuje vypsané možnosti (a), b), c)…) — patří do typu s výběrem, ne sem",
-    "spotsMismatch": "Každé číslo v obrázku musí mít svůj popis."
+    "spotsMismatch": "Každé číslo v obrázku musí mít svůj popis.",
+    "calculation": {
+      "formula": "Vzorci pro výsledek nerozumím. Piš ho jako a * b nebo (a + b) / 2, násobení vždycky se znaménkem.",
+      "unknownName": "Číslo „{{name}}“ nemá rozsah. Přidej ho do zadání jako [{{name}}] a vyplň od–do.",
+      "unusedPlace": "Číslo „{{name}}“ není v zadání. Vlož ho tam jako [{{name}}].",
+      "range": "U čísla „{{name}}“ zkontroluj rozsah: od musí být menší než do a krok větší než nula.",
+      "noResult": "Pro zadané rozsahy výsledek nejde spočítat. Nedělí se někde nulou?"
+    }
   },
   "puzzleKinds": {
     "wordsearch": "Osmisměrka",
