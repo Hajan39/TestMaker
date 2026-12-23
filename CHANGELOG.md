@@ -6,6 +6,19 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Vzorce v zadání.** Zlomky a odmocniny se tisknou pod sebou a s pruhem
+  (zápis `{1}/{2}`, `√{16}`), ve Wordu jako upravitelné rovnice. V editoru
+  otázky je lišta „Vzorce a znaky" se znaménky, indexy, řeckými a cizími
+  písmeny.
+- **Výpočty a slovní úlohy.** Nový typ otázky s místem na výpočet a odpověď,
+  volitelně rozepsaný na zápis, výpočet a odpověď. Podkladem můžou být
+  čtverečky, u kreslení i notová osnova.
+- **Měnící se čísla.** Místo čísla jde do příkladu vložit `[a]` s rozsahem.
+  Varianta A, varianta B i opravná písemka pak mají jiná čísla a výsledek do
+  klíče spočítá aplikace.
+- **Generování podle předmětu.** V cizích jazycích vznikají otázky v daném
+  jazyce s českými pokyny, v matematice, fyzice a chemii i nové příklady podle
+  postupu z materiálu. Předmět se pozná podle názvu.
 - **Obrázky v otázkách.** Ke každé otázce jde přidat mapa, schéma nebo fotka:
   ze souboru, ze schránky, ze stránky PDF nebo z dokumentu Word a PowerPoint,
   i jen výřez. Nový typ „Popis obrázku": kliknutím se do obrázku vloží čísla

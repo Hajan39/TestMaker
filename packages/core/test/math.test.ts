@@ -4,7 +4,8 @@ import {
 } from '../src/math'
 import { pickReplacements } from '../src/compose'
 import {
-  calculationPayloadSchema, normalizeGeneratedQuestion, questionContentSchema, validateQuestionContent, type CalculationPayload,
+  calculationPayloadSchema, normalizeGeneratedQuestion, questionContentSchema, snapshotDiffersFromQuestion, toQuestionSnapshot,
+  validateQuestionContent, type CalculationPayload,
 } from '../src/schema'
 import { makeQuestion } from './fixtures'
 
@@ -144,6 +145,7 @@ describe('different numbers on every paper', () => {
     const question = trip()
     const [again] = pickReplacements([question], [], { seed: 'x', renumber: true })
     expect(again!.id).toBe(question.id)
+    expect(snapshotDiffersFromQuestion(toQuestionSnapshot(again!), question)).toBe(false)
     const printed = (['A', 'B'] as const).map((variant) => withNumbers(question, variant).payload.prompt)
     expect(printed).not.toContain(withNumbers(again!, 'A').payload.prompt)
     expect(pickReplacements([question], [], { seed: 'x' })).toEqual([null])

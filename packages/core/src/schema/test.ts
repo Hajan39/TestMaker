@@ -300,7 +300,10 @@ export function snapshotDiffersFromQuestion(
   snapshot: QuestionSnapshot,
   question: QuestionContent,
 ): boolean {
-  return stableKey(snapshot) !== stableKey(toQuestionSnapshot(question))
+  // A make-up test holds the same problem with other numbers; that is no edit of the question.
+  const seed = snapshot.type === 'calculation' ? snapshot.payload.seed : undefined
+  const live = question.type === 'calculation' ? { ...question, payload: { ...question.payload, seed } } : question
+  return stableKey(snapshot) !== stableKey(toQuestionSnapshot(live))
 }
 
 export interface Test {
