@@ -9,15 +9,18 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   toast,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { useDeriveTest } from '@/components/useDeriveTest'
 import { createTestVariantStream, type TestVariantDirection, type TestVariantEvent } from '@/lib/generateClient'
 
 /**
- * Creates an easier or harder version of the whole saved test — a menu in the
- * builder header, next to printing.
+ * Everything a new paper can be made of from the saved test, in one menu: a
+ * make-up test and practice (from the bank, no model needed), an easier or
+ * harder version (by the model).
  *
  * The version is always made from what is saved, not from unsaved edits in the
  * editor: `onDirty` is called instead of the request when the test has unsaved
@@ -37,6 +40,7 @@ export function TestVariantMenu({
   onDirty: () => void
 }) {
   const router = useRouter()
+  const derive = useDeriveTest(testId)
   const [busy, setBusy] = useState<TestVariantDirection | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
@@ -124,8 +128,8 @@ export function TestVariantMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" disabled={busy !== null} aria-busy={busy !== null || undefined}>
-          {busy
+        <Button size="sm" variant="outline" disabled={busy !== null || derive.isPending} aria-busy={busy !== null || derive.isPending || undefined}>
+          {derive.isPending ? t('tests:derive.creating') : busy
             ? progress
               ? t('tests:variant.progress', { done: progress.done, total: progress.total })
               : t('tests:variant.preparing')
@@ -133,7 +137,19 @@ export function TestVariantMenu({
           {!busy ? <ChevronDown className="size-3.5" /> : null}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={ai.configured ? undefined : 'max-w-xs'}>
+      <DropdownMenuContent align="end" className="max-w-[min(20rem,calc(100vw-1rem))]">
+        {(['retest', 'practice'] as const).map((kind) => (
+          <DropdownMenuItem key={kind} onSelect={() => (dirty ? onDirty() : derive.mutate({ kind }))}>
+            <span>
+              {kind === 'retest' ? t('tests:derive.retest') : t('tests:derive.practice')}
+              <span className="block text-xs text-fg-muted">
+                {kind === 'retest' ? t('tests:derive.retestHint') : t('tests:derive.practiceHint')}
+              </span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs text-fg-muted">{t('tests:derive.withAi')}</DropdownMenuLabel>
         {/* Without a model no version can be made (new questions are generated
             too), so say why up front instead of failing midway. */}
         {!ai.configured ? (

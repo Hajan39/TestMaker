@@ -426,3 +426,25 @@ it.runIf(process.env.RENDER_SAMPLES)('prints protected variants A and B with the
     await checkSample(path, [editionId, 'Kde probíhá výměna plynů v plicích?'])
   }
 })
+
+it.runIf(process.env.RENDER_SAMPLES)('generates the adjusted copy for a pupil', async () => {
+  mkdirSync(OUT, { recursive: true })
+  const items = makeItems()
+  const omit = [items.filter((item) => item.kind === 'question')[1]!.id]
+  for (const scale of [1.25, 1.5] as const) {
+    const path = resolve(OUT, `klasicka-upravene-${scale * 100}.pdf`)
+    await renderToFile(
+      createElement(TestDocument, {
+        test: makeTest({ graded: true }),
+        template: makeTemplate('klasicka'),
+        items,
+        variant: 'A',
+        withKey: false,
+        adjustments: { scale, space: true, omit },
+        assets: {},
+      }) as never,
+      path,
+    )
+    await checkSample(path, ['3.'])
+  }
+}, 30_000)

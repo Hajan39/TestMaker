@@ -1,3 +1,5 @@
 export * from './random'
 export * from './scoring'
 export * from './gradeScale'
+export * from './time'
+export * from './replace'

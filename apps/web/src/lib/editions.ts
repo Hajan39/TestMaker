@@ -11,7 +11,7 @@ import {
   type CopiesVariant,
   type PdfProtection,
 } from '@testmaker/core/pdf/protection'
-import type { RenderableTest } from '@testmaker/core/schema'
+import type { PrintAdjustments, RenderableTest } from '@testmaker/core/schema'
 import { db, pdfEditions, schools } from '@/db'
 import { newId } from './ids'
 import { loadRenderableTest } from './tests'
@@ -123,10 +123,11 @@ async function storeEdition(
 export async function renderTestPdf(
   scope: Scope,
   testId: string,
-  options: { variant: 'A' | 'B'; withKey: boolean; filled: boolean; origin: string },
+  options: { variant: 'A' | 'B'; withKey: boolean; filled: boolean; origin: string; adjustments?: PrintAdjustments },
 ): Promise<{ buffer: Buffer; title: string } | null> {
-  const renderable = await loadRenderableTest(scope, testId, options)
-  if (!renderable) return null
+  const loaded = await loadRenderableTest(scope, testId, options)
+  if (!loaded) return null
+  const renderable = options.adjustments ? { ...loaded, adjustments: options.adjustments } : loaded
   // The id is reserved (`pending`) before rendering because it is printed in
   // the PDF; the primary key keeps it unique under concurrent prints. It turns
   // `issued` only when the file exists. A failed render removes it; a render

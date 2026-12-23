@@ -5,6 +5,7 @@ import type { Question } from '../schema/question'
 import { puzzleInstructions, type PuzzleContent } from '../schema/puzzle'
 import { resolveQuestionStyle, type TemplateConfig, type TemplateTheme } from '../schema/template'
 import type { RenderableTest, ResolvedTestItem } from '../schema/test'
+import { adjustRenderable, numberedItems } from './adjust'
 import { formatAcceptedAnswers, formatAnswer, formatGradeBoundaries, formatPartialScoring } from './answerKey'
 import { puzzleHeadShown, puzzleKeepsTogether } from './estimate'
 import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT, PAGE_WIDTH, printedItems } from './layout'
@@ -65,7 +66,8 @@ function documentTitle(test: RenderableTest['test'], variant: 'A' | 'B'): string
 }
 
 /** The pages of one test (and its key) — what one copy of the paper is. */
-function TestPages({
+function TestPages(renderable: RenderableTest) {
+  const {
   test,
   template,
   items,
@@ -75,16 +77,17 @@ function TestPages({
   assets,
   gradeScale,
   protection,
-}: RenderableTest) {
+  adjustments,
+  } = adjustRenderable(renderable)
   const config = template.config
-  const ordered = printedItems(items, variant, test)
+  const numbered = numberedItems(printedItems(items, variant, test), adjustments?.omit)
+  const ordered = numbered.map(({ item }) => item)
   const questions = ordered.filter((i) => i.kind === 'question' && i.question)
   const total = questions.reduce(
     (sum, i) => sum + (i.pointsOverride ?? i.question?.points ?? 0),
     0,
   )
 
-  let questionIndex = -1
   // The letter belongs to the title only when there is something to tell
   // apart: "Kostra A" / "Kostra B". A single-variant test, a worksheet or a
   // standalone puzzle (all `variants === 1`) prints its plain title.
@@ -120,9 +123,8 @@ function TestPages({
           <Header test={test} title={title} config={config} totalPoints={total} />
         ) : null}
 
-        {ordered.map((item, index) => {
+        {numbered.map(({ item, index: questionIndex }, index) => {
           if (item.kind === 'question' && item.question) {
-            questionIndex += 1
             return (
               <QuestionView
                 key={item.id}
@@ -396,7 +398,7 @@ function QuestionView({
         ) : null}
         <Text style={{ flex: 1, fontWeight: 'bold' }}>{sanitizeText(prompt)}</Text>
         {showPoints ? (
-          <Text style={{ fontSize: 8, color: '#555', marginLeft: 6 }}>
+          <Text style={{ fontSize: 8 * config.page.textScale, color: '#555', marginLeft: 6 }}>
             {t('pdf:points', { points: formatPoints(points) })}
           </Text>
         ) : null}

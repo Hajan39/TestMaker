@@ -35,6 +35,12 @@ dělá: nahrávají se materiály, generují otázky, upravují se a vybírají 
   témat, ročníků i předmětů — hodí se na čtvrtletky a opakování z loňska. Test
   má vlastní strukturu: nadpisy částí, pokyny, zalomení stránky, libovolný počet
   otázek.
+- **Další písemky z jedné.** V editoru testu vznikne bez umělé inteligence
+  opravná písemka (stejná témata, body i obtížnost, jiné otázky) nebo pracovní
+  list na procvičení. Novou písemku jde sestavit podle zadání: počet otázek,
+  body nebo čas, od lehčích po těžší, a kteroukoli otázku hned vyměnit.
+- **Upravené zadání pro žáka** s podpůrnými opatřeními: větší písmo, víc místa,
+  vynechané úlohy. Čísla úloh zůstávají, klíč je společný a volba se neukládá.
 - **PDF na A4.** Hlavička se jménem a třídou, body u otázek, klíč správných
   odpovědí a varianty A/B s přeházeným pořadím. Test může být i bez známek —
   pak se body ani políčko na známku netisknou.

@@ -264,7 +264,7 @@ test.describe('test version in the builder', () => {
     await mockTestVariant(page, newId)
 
     await page.goto(`/tests/${testId}`)
-    await page.getByRole('button', { name: 'Verze testu' }).click()
+    await page.getByRole('button', { name: 'Vytvořit z testu' }).click()
     await page.getByRole('menuitem', { name: 'Lehčí verze testu' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/tests/${newId}$`))
@@ -278,7 +278,7 @@ test.describe('test version in the builder', () => {
     await mockTestVariant(page, newId, true)
 
     await page.goto(`/tests/${testId}`)
-    await page.getByRole('button', { name: 'Verze testu' }).click()
+    await page.getByRole('button', { name: 'Vytvořit z testu' }).click()
     await page.getByRole('menuitem', { name: 'Těžší verze testu' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/tests/${newId}$`))
@@ -306,7 +306,7 @@ test.describe('test version in the builder', () => {
     await titleInput.pressSequentially(edited)
     await expect(titleInput).toHaveValue(edited)
 
-    await page.getByRole('button', { name: 'Verze testu' }).click()
+    await page.getByRole('button', { name: 'Vytvořit z testu' }).click()
     await page.getByRole('menuitem', { name: 'Těžší verze testu' }).click()
 
     await expect(page.getByTestId('toast-save-before-variant')).toBeVisible()

@@ -56,7 +56,8 @@
     "pointsShortfall": "Dohromady to dá {{points}} b. místo požadovaných {{requested}} b. Víc vyhovujících otázek ve vybraných tématech není.",
     "oneEmptyTopic": "Jedno vybrané téma nemá žádnou otázku, která by prošla filtry.",
     "emptyTopics": "Vybraná témata bez jediné vyhovující otázky: {{n}}.",
-    "nothingMatches": "Filtrům nevyhovuje ani jedna otázka. Zkus povolit víc typů, jinou obtížnost, nebo i neschválené otázky."
+    "nothingMatches": "Filtrům nevyhovuje ani jedna otázka. Zkus povolit víc typů, jinou obtížnost, nebo i neschválené otázky.",
+    "minutesShortfall": "Dohromady to vyjde asi na {{minutes}} min místo požadovaných {{requested}} min. Víc vyhovujících otázek ve vybraných tématech není."
   },
   "sample": {
     "title": "Dýchací soustava",

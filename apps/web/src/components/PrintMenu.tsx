@@ -18,6 +18,7 @@ import { t } from '@testmaker/core/i18n'
 import { useMutation } from '@tanstack/react-query'
 import { errorMessage } from '@/lib/requestJson'
 import { ShareLinkDialog, requestShareLink } from '@/components/ShareLinkDialog'
+import { AdjustedPrintDialog } from '@/components/AdjustedPrintDialog'
 import { UniqueCopiesDialog } from '@/components/UniqueCopiesDialog'
 
 /**
@@ -107,6 +108,7 @@ export function PrintMenuItems({
   accessHistory = pdfProtection,
   onRun,
   onUniqueCopies,
+  onAdjusted,
 }: {
   testId: string
   variants: number
@@ -121,6 +123,8 @@ export function PrintMenuItems({
   onRun: (action: PrintAction) => void
   /** Opens the unique copies dialog (only offered with protection on). */
   onUniqueCopies?: () => void
+  /** Opens the dialog for a pupil with support measures. */
+  onAdjusted: () => void
 }) {
   const groups = printGroups(testId, variants)
   return (
@@ -160,9 +164,12 @@ export function PrintMenuItems({
           ))}
         </Fragment>
       ))}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={disabled} onSelect={() => onAdjusted()}>
+        {t('tests:adjusted.menuItem')}
+      </DropdownMenuItem>
       {pdfProtection && onUniqueCopies ? (
         <>
-          <DropdownMenuSeparator />
           <DropdownMenuItem disabled={disabled} onSelect={() => onUniqueCopies()}>
             <Copy aria-hidden="true" className="size-3.5" />
             {t('tests:copies.menuItem')}
@@ -210,6 +217,7 @@ export function PrintMenu({
   const [work, setWork] = useState<string | null>(null)
   const [shareOpen, setShareOpen] = useState(false)
   const [copiesOpen, setCopiesOpen] = useState(false)
+  const [adjustedOpen, setAdjustedOpen] = useState(false)
   const shareMutation = useMutation({ mutationFn: requestShareLink })
 
   /** The link points at the saved test, so unsaved changes are saved first. */
@@ -278,6 +286,7 @@ export function PrintMenu({
             accessHistory={accessHistory}
             onRun={(action) => void run(action)}
             onUniqueCopies={() => setCopiesOpen(true)}
+            onAdjusted={() => setAdjustedOpen(true)}
           />
           {share ? (
             <>
@@ -293,6 +302,12 @@ export function PrintMenu({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      <AdjustedPrintDialog
+        open={adjustedOpen}
+        onOpenChange={setAdjustedOpen}
+        variants={variants}
+        resolveTestId={async () => (unsaved || !testId ? ((await ensureSaved?.()) ?? null) : testId)}
+      />
       {pdfProtection ? (
         <UniqueCopiesDialog
           open={copiesOpen}

@@ -1,4 +1,5 @@
 import { t } from '@testmaker/core/i18n'
+import { printAdjustmentsSchema } from '@testmaker/core/schema'
 import { CopiesError, renderTestCopies, renderTestPdf } from '@/lib/editions'
 import { publicOrigin } from '@/lib/share'
 import { withScope } from '@/lib/user'
@@ -11,6 +12,8 @@ export const maxDuration = 120
  * into the test (the teacher's copy); `key=1` appends the answer key page.
  * `kopie=N` makes N unique copies of the pupil version in one file, each its
  * own protected edition; `varianty=A|B|stridat` says which variant each gets.
+ * `pismo=125|150`, `misto=1` and `bez=<item ids>` make the copy for a pupil
+ * with support measures.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withScope(async (account) => {
@@ -40,12 +43,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   // Someone else's test can't get here even with a guessed id: `renderTestPdf`
   // only lets through own or shared ones.
-  const pdf = await renderTestPdf(account, id, { variant, withKey, filled, origin: publicOrigin(request) })
+  const adjusted = ['pismo', 'misto', 'bez'].some((name) => url.searchParams.has(name))
+  const adjustments = adjusted
+    ? printAdjustmentsSchema.safeParse({
+        scale: Number(url.searchParams.get('pismo') ?? 100) / 100,
+        space: url.searchParams.get('misto') === '1',
+        omit: url.searchParams.get('bez')?.split(',').filter(Boolean) ?? [],
+      })
+    : null
+  if (adjustments && !adjustments.success) return Response.json({ error: t('api:invalidRequest') }, { status: 400 })
+  const pdf = await renderTestPdf(account, id, {
+    variant,
+    withKey,
+    filled,
+    origin: publicOrigin(request),
+    ...(adjustments ? { adjustments: adjustments.data } : {}),
+  })
   if (!pdf) return new Response(t('tests:api.testNotFound'), { status: 404 })
 
   const { buffer } = pdf
   const safeTitle = pdf.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'test'
-  const suffix = filled ? t('tests:pdfFile.filledSuffix') : withKey ? t('tests:pdfFile.keySuffix') : ''
+  const suffix = adjusted ? t('tests:pdfFile.adjustedSuffix') : filled ? t('tests:pdfFile.filledSuffix') : withKey ? t('tests:pdfFile.keySuffix') : ''
   const fileName = `${safeTitle} ${variant}${suffix}.pdf`
 
   return pdfResponse(buffer, fileName)

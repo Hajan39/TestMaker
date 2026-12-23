@@ -146,6 +146,9 @@ export async function seedQuestion(
     createdAt?: string
     reviewedAt?: string | null
     source?: 'ai' | 'manual'
+    points?: number
+    difficulty?: 1 | 2 | 3
+    variantOf?: string
   } = {},
 ): Promise<string> {
   const id = newId()
@@ -163,8 +166,9 @@ export async function seedQuestion(
     type: options.type ?? 'single_choice',
     payload,
     blocks: [],
-    points: 1,
-    difficulty: 2,
+    points: options.points ?? 1,
+    difficulty: options.difficulty ?? 2,
+    variantOf: options.variantOf ?? null,
     source: options.source ?? 'ai',
     status: options.status ?? 'approved',
     // As in the app: the search text is filled when the question is written.
