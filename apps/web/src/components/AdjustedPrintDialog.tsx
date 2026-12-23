@@ -94,7 +94,7 @@ export function AdjustedPrintDialog({
           <DialogTitle>{t('tests:adjusted.title')}</DialogTitle>
           <DialogDescription>{t('tests:adjusted.description')}</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={handleSubmit((values) => download.mutate(values))} data-testid="adjusted-form">
+        <form className="min-w-0 space-y-4" onSubmit={handleSubmit((values) => download.mutate(values))} data-testid="adjusted-form">
           <div className="flex flex-wrap gap-3">
             <div className="min-w-40 flex-1 space-y-1.5">
               <Label htmlFor={`size-${uid}`}>{t('tests:adjusted.size')}</Label>
@@ -152,7 +152,7 @@ export function AdjustedPrintDialog({
             control={control}
             name="omit"
             render={({ field }) => (
-              <fieldset className="space-y-1.5">
+              <fieldset className="min-w-0 space-y-1.5">
                 <legend className="ui-label">{t('tests:adjusted.tasks')}</legend>
                 <p className="text-xs text-fg-muted">{t('tests:adjusted.tasksHint')}</p>
                 {questions.isPending ? (

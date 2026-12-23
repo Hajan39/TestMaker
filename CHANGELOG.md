@@ -6,6 +6,14 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Opravná písemka a procvičování jedním klikem.** Nabídka „Vytvořit z testu"
+  v editoru vymění otázky za jiné schválené ze stejného tématu, s podobnou
+  obtížností a stejnými body. Když v bance náhrada chybí, řekne to.
+- **Sestavit podle zadání.** Náhodné sestavení umí i čas na vypracování (hrubý
+  odhad), řazení od lehčích po těžší a výměnu jednotlivé otázky.
+- **Upravené zadání pro žáka.** V nabídce Stáhnout: větší písmo, víc místa
+  a vynechané úlohy. Čísla úloh zůstávají, takže platí společný klíč. Nic
+  o žákovi se neukládá.
 - **Nová navigace: Třídy místo Knihovny.** Úvod aplikace ukazuje dlaždice tříd
   (ročníky v předmětech) seskupené podle předmětu. Poslední otevřená třída se
   pamatuje a otevře automaticky. Lišta zůstává jednoduchou: Třídy · Testy ·

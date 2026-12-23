@@ -55,7 +55,13 @@ test('the adjusted copy asks for exactly what was chosen', async ({ page }) => {
   await page.getByRole('button', { name: 'Stáhnout', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Upravené zadání pro žáka…' }).click()
   const dialog = page.getByRole('dialog', { name: 'Upravené zadání pro žáka' })
-  await dialog.getByRole('group', { name: 'Úlohy' }).getByRole('checkbox').first().click()
+  const tasks = dialog.getByRole('group', { name: 'Úlohy' }).getByRole('checkbox')
+  await tasks.first().click()
+  // Long prompts must be cut off, not push the dialog off a phone screen.
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  await page.setViewportSize(size)
   const answer = page.waitForResponse((response) => response.url().includes('/pdf?'))
   await dialog.getByRole('button', { name: 'Stáhnout PDF' }).click()
   const response = await answer
@@ -77,8 +83,11 @@ test('a test from a brief: by time, from easy to hard, with one question swapped
   const drawn = () => dialog.locator('ol > li').allInnerTexts()
   const before = await drawn()
   expect(before.length).toBeGreaterThan(1)
-  await dialog.getByRole('button', { name: /^Vyměnit otázku/ }).first().click()
+  // A small topic may have nothing to swap for — that is a message, not a change.
+  const swaps = dialog.getByRole('button', { name: /^Vyměnit otázku/ })
+  const changed = async () => (await drawn()).filter((text) => !before.includes(text)).length
+  for (let i = 0; i < before.length && (await changed()) === 0; i++) await swaps.nth(i).click()
   // One question left and one came; the rest of the draw stays.
-  await expect.poll(async () => (await drawn()).filter((text) => !before.includes(text)).length).toBe(1)
+  await expect.poll(changed).toBe(1)
   expect(await drawn()).toHaveLength(before.length)
 })

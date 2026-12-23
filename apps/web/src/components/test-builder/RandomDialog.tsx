@@ -114,7 +114,7 @@ export function RandomDialog({
     [allQuestions, selected, limitKind, amount, activeTypes, difficulty, seed],
   )
 
-  const steps = swaps.draw === result ? swaps.steps : []
+  const steps = useMemo(() => (swaps.draw === result ? swaps.steps : []), [swaps, result])
   const drawn = useMemo(() => {
     const list = result.questions.map((question) =>
       steps.reduce((current, step) => (current.id === step.from ? step.to : current), question),
