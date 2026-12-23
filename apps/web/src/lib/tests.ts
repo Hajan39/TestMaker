@@ -438,6 +438,27 @@ export async function loadTestItems(
   })
 }
 
+export interface NumberedQuestion {
+  /** Id of the test item, not of the bank question. */
+  id: string
+  /** Number on the paper, from 1. */
+  number: number
+  prompt: string
+  points: number
+}
+
+/** The test's questions with the numbers they have on paper (variant A). */
+export function numberedQuestions(items: ResolvedTestItem[]): NumberedQuestion[] {
+  return items
+    .filter((item) => item.kind === 'question' && item.question)
+    .map((item, index) => ({
+      id: item.id,
+      number: index + 1,
+      prompt: item.question!.payload.prompt,
+      points: item.pointsOverride ?? item.question!.points,
+    }))
+}
+
 /** Images used in the test as data URLs — react-pdf embeds them directly. */
 async function loadAssets(scope: Scope, items: ResolvedTestItem[]): Promise<Record<string, string>> {
   const ids = new Set<string>()

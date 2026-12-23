@@ -382,6 +382,7 @@ export function resolveTestItemQuestion(
     id: live?.id ?? fallbackId,
     topicId: live?.topicId ?? null,
     materialId: live?.materialId ?? null,
+    variantOf: live?.variantOf ?? null,
     source: live?.source ?? 'ai',
     status: live?.status ?? 'approved',
     createdAt: live?.createdAt ?? '',
@@ -393,6 +394,20 @@ export function resolveTestItemQuestion(
     questionMissing: !live,
   }
 }
+
+/**
+ * How one pupil's paper differs from the others (support measures). Chosen at
+ * download and stored nowhere — who gets the copy is none of the app's business.
+ */
+export const printAdjustmentsSchema = z.object({
+  /** Size of the print; 1 = as in the template. */
+  scale: z.union([z.literal(1), z.literal(1.25), z.literal(1.5)]).default(1),
+  /** More room between questions and for written answers. */
+  space: z.boolean().default(false),
+  /** Ids of test items left out. */
+  omit: z.array(z.string().min(1)).max(500).default([]),
+})
+export type PrintAdjustments = z.infer<typeof printAdjustmentsSchema>
 
 export interface RenderableTest {
   test: Test
@@ -413,6 +428,8 @@ export interface RenderableTest {
    * QR, edition id). Absent = the PDF prints exactly as without protection.
    */
   protection?: PdfProtection
+  /** Adjusted copy for one pupil; absent on the regular paper. */
+  adjustments?: PrintAdjustments
 }
 
 /** Total points of the test. */

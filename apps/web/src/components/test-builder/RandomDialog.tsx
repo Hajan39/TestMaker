@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { composeRandomTest, randomSeed, type DifficultyChoice } from '@testmaker/core/compose'
+import { composeRandomTest, pickReplacements, randomSeed, testMinutes, type DifficultyChoice } from '@testmaker/core/compose'
 import { questionTypeLabel, QUESTION_TYPES, type Question, type QuestionType } from '@testmaker/core/schema'
 import {
   Badge,
@@ -17,6 +17,7 @@ import {
   Input,
   Label,
   QuestionPreview,
+  toast,
   Select,
   SelectContent,
   SelectItem,
@@ -31,7 +32,7 @@ import { formatPoints } from './types'
 export type InsertMode = 'append' | 'replace'
 
 /**
- * Building a test at random: the teacher ticks topics, says how much and of
+ * Building a test from a brief: the teacher ticks topics, says how much and of
  * what, and the app composes the test. Nothing is saved — the result is just
  * inserted into the outline, where items can still be moved, deleted and added
  * by hand.
@@ -52,7 +53,7 @@ export function RandomDialog({
 }) {
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
-  const [limitKind, setLimitKind] = useState<'count' | 'points'>('count')
+  const [limitKind, setLimitKind] = useState<'count' | 'points' | 'minutes'>('count')
   const [amount, setAmount] = useState(10)
   // `null` = any type; otherwise an explicit list of allowed types.
   const [types, setTypes] = useState<QuestionType[] | null>(null)
@@ -61,6 +62,10 @@ export function RandomDialog({
   // The seed pins the draw: until it changes the same test comes out.
   // "Zamíchat znovu" (shuffle again) is nothing but a new seed.
   const [seed, setSeed] = useState(() => randomSeed())
+  const [easyFirst, setEasyFirst] = useState(true)
+  // Questions the teacher exchanged by hand (old id → new question). They
+  // belong to one draw: any other brief or seed makes a new `draw` and drops them.
+  const [swaps, setSwaps] = useState<{ draw: unknown; steps: { from: string; to: Question }[] }>({ draw: null, steps: [] })
 
   const allQuestions = useMemo(() => topics.flatMap((topic) => topic.questions), [topics])
   const topicName = useMemo(() => new Map(topics.map((topic) => [topic.id, topic.label])), [topics])
@@ -93,7 +98,12 @@ export function RandomDialog({
     () =>
       composeRandomTest(allQuestions, {
         topicIds: selected,
-        limit: limitKind === 'count' ? { kind: 'count', count: amount } : { kind: 'points', points: amount },
+        limit:
+          limitKind === 'count'
+            ? { kind: 'count', count: amount }
+            : limitKind === 'points'
+              ? { kind: 'points', points: amount }
+              : { kind: 'minutes', minutes: amount },
         types: activeTypes,
         difficulty,
         // An unapproved question never reaches the bank; this is just a safeguard
@@ -103,6 +113,29 @@ export function RandomDialog({
       }),
     [allQuestions, selected, limitKind, amount, activeTypes, difficulty, seed],
   )
+
+  const steps = swaps.draw === result ? swaps.steps : []
+  const drawn = useMemo(() => {
+    const list = result.questions.map((question) =>
+      steps.reduce((current, step) => (current.id === step.from ? step.to : current), question),
+    )
+    // A stable sort: questions of the same difficulty keep the drawn order.
+    return easyFirst ? [...list].sort((a, b) => a.difficulty - b.difficulty) : list
+  }, [result, steps, easyFirst])
+
+  /** Another question from the same topic, never one already offered here. */
+  function swap(question: Question) {
+    const pool = allQuestions.filter((candidate) => activeTypes.includes(candidate.type))
+    const [replacement] = pickReplacements([question], pool, {
+      seed: `${seed}:${steps.length}`,
+      avoid: [...drawn, ...result.questions, ...steps.map((step) => step.to)],
+    })
+    if (!replacement) {
+      toast.message(t('tests:random.swapNone'), { testId: 'toast-swap-none' })
+      return
+    }
+    setSwaps({ draw: result, steps: [...steps, { from: question.id, to: replacement }] })
+  }
 
   const selectedSet = new Set(selected)
   const toggleTopics = (ids: string[], add: boolean) =>
@@ -118,7 +151,7 @@ export function RandomDialog({
     })
 
   function insert() {
-    onInsert(result.questions, hasDraft ? mode : 'append')
+    onInsert(drawn, hasDraft ? mode : 'append')
     setOpen(false)
   }
 
@@ -215,8 +248,8 @@ export function RandomDialog({
                 <Select
                   value={limitKind}
                   onValueChange={(next) => {
-                    setLimitKind(next === 'points' ? 'points' : 'count')
-                    setAmount(next === 'points' ? 20 : 10)
+                    setLimitKind(next === 'points' || next === 'minutes' ? next : 'count')
+                    setAmount(next === 'count' ? 10 : 20)
                   }}
                 >
                   <SelectTrigger id="random-limit" className="w-full">
@@ -225,11 +258,18 @@ export function RandomDialog({
                   <SelectContent>
                     <SelectItem value="count">{t('tests:random.limitCount')}</SelectItem>
                     <SelectItem value="points">{t('tests:random.limitPoints')}</SelectItem>
+                    <SelectItem value="minutes">{t('tests:random.limitMinutes')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="w-28">
-                <Label htmlFor="random-amount">{limitKind === 'count' ? t('tests:random.amountQuestions') : t('tests:random.amountPoints')}</Label>
+                <Label htmlFor="random-amount">
+                  {limitKind === 'count'
+                    ? t('tests:random.amountQuestions')
+                    : limitKind === 'points'
+                      ? t('tests:random.amountPoints')
+                      : t('tests:random.amountMinutes')}
+                </Label>
                 <Input
                   id="random-amount"
                   type="number"
@@ -257,6 +297,11 @@ export function RandomDialog({
                 </Select>
               </div>
             </div>
+
+            <label className="flex items-center gap-2 text-sm text-fg-soft">
+              <Checkbox checked={easyFirst} onCheckedChange={(checked) => setEasyFirst(checked === true)} />
+              {t('tests:random.easyFirst')}
+            </label>
 
             <div>
               <div className="flex flex-wrap items-center gap-3">
@@ -314,7 +359,11 @@ export function RandomDialog({
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold text-fg">{t('tests:random.drawn')}</h3>
               <span className="text-sm text-fg-muted" data-testid="random-summary">
-                {t('tests:random.summary', { count: result.questions.length, points: formatPoints(result.totalPoints) })}
+                {t('tests:random.summary', {
+                  count: drawn.length,
+                  points: formatPoints(drawn.reduce((sum, question) => sum + question.points, 0)),
+                })}
+                {drawn.length > 0 ? ` · ${t('tests:random.minutes', { minutes: testMinutes(drawn) })}` : null}
               </span>
             </div>
 
@@ -340,9 +389,23 @@ export function RandomDialog({
             ) : null}
 
             <ol className="mt-2 max-h-80 min-h-0 flex-1 list-decimal space-y-2 overflow-y-auto pr-1 pl-5">
-              {result.questions.map((question) => (
+              {drawn.map((question) => (
                 <li key={question.id} className="text-sm">
-                  <QuestionPreview question={question} showAnswers={false} />
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <QuestionPreview question={question} showAnswers={false} />
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 shrink-0 px-2 text-xs"
+                      aria-label={t('tests:random.swapLabel', { prompt: question.payload.prompt })}
+                      onClick={() => swap(question)}
+                    >
+                      {t('tests:random.swap')}
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ol>

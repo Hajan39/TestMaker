@@ -1,3 +1,4 @@
+import type { NumberedQuestion } from '@/lib/tests'
 import type { QueueCounts, QueueJob } from '@/lib/jobs'
 import { jsonBody, requestJson } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
@@ -17,6 +18,10 @@ export const queryKeys = {
   },
   materials: {
     text: (id: string) => ['materials', 'text', id] as const,
+  },
+  tests: {
+    /** `opener` is the dialog that asks — the id is known only once the test is saved. */
+    questions: (opener: string) => ['tests', 'questions', opener] as const,
   },
 }
 
@@ -52,6 +57,16 @@ export async function fetchMaterialText(id: string): Promise<string> {
     t('library:materialPreview.loadFailed'),
   )
   return data.text ?? ''
+}
+
+/** Questions of a saved test with their numbers on paper. */
+export async function fetchTestQuestions(testId: string): Promise<NumberedQuestion[]> {
+  const data = await requestJson<{ questions: NumberedQuestion[] }>(
+    `/api/tests/${encodeURIComponent(testId)}/questions`,
+    undefined,
+    t('tests:adjusted.loadFailed'),
+  )
+  return data.questions ?? []
 }
 
 export interface EditionAccessAnswer {

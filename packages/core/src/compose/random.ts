@@ -1,5 +1,6 @@
 import { t } from '../i18n'
 import type { Question, QuestionType } from '../schema/question'
+import { questionMinutes } from './time'
 import { hashSeed, seededRandom, shuffled } from '../pdf/shuffle'
 
 /**
@@ -16,10 +17,11 @@ import { hashSeed, seededRandom, shuffled } from '../pdf/shuffle'
 /** Requested difficulty; `mix` means "difficulty does not matter". */
 export type DifficultyChoice = 1 | 2 | 3 | 'mix'
 
-/** What sets the test size: a question count or a total point count. */
+/** What sets the test size: a question count, a total point count or the working time. */
 export type RandomTestLimit =
   | { kind: 'count'; count: number }
   | { kind: 'points'; points: number }
+  | { kind: 'minutes'; minutes: number }
 
 export interface RandomTestRequest {
   /** Topics to draw from. Empty (or missing) = all supplied. */
@@ -49,8 +51,8 @@ export interface RandomTestResult {
   /** Breakdown by topic — the UI adds the names. */
   topics: RandomTestTopicShare[]
   /**
-   * How much is missing from the request: questions for a count, points for
-   * points. Zero means the request was met.
+   * How much is missing from the request, in its own unit (questions, points
+   * or minutes). Zero means the request was met.
    */
   shortfall: number
   /** Explanations for the teacher; empty when there is nothing to explain. */
@@ -120,11 +122,17 @@ export function composeRandomTest(questions: Question[], request: RandomTestRequ
   let totalPoints = 0
 
   const target = request.limit
-  const done = () => (target.kind === 'count' ? picked.length >= target.count : totalPoints >= target.points)
+  // What one question adds towards the target, and how much of it is asked for.
+  const size = (question: Question) =>
+    target.kind === 'count' ? 1 : target.kind === 'points' ? question.points : questionMinutes(question)
+  const wanted = target.kind === 'count' ? target.count : target.kind === 'points' ? target.points : target.minutes
+  let filled = 0
+  // Working time is an estimate: a missing half a minute is not worth another question.
+  const done = () => filled >= wanted - (target.kind === 'minutes' ? 0.5 : 0)
 
   /**
    * Best unused question of a topic: first one that does not overshoot a
-   * points target, then the type least represented so far. Ties are broken by
+   * points or time target, then the type least represented so far. Ties are broken by
    * draw order.
    */
   function bestCandidate(key: string): { index: number; score: [number, number] } | null {
@@ -133,14 +141,14 @@ export function composeRandomTest(questions: Question[], request: RandomTestRequ
     const from = cursors.get(key) ?? 0
     if (from >= pool.length) return null
 
-    const remaining = target.kind === 'points' ? target.points - totalPoints : 0
+    const remaining = wanted - filled
     let bestIndex = -1
     let bestScore: [number, number] | null = null
     for (let i = from; i < pool.length; i += 1) {
       const question = pool[i] as Question
       // For a points target, a question that does not overshoot wins; otherwise
       // a five-point question would be squeezed in for a single missing point.
-      const overshoot = target.kind === 'points' && question.points > remaining ? 1 : 0
+      const overshoot = target.kind !== 'count' && size(question) > remaining ? 1 : 0
       const score: [number, number] = [overshoot, typeUsage.get(question.type) ?? 0]
       if (!bestScore || score[0] < bestScore[0] || (score[0] === bestScore[0] && score[1] < bestScore[1])) {
         bestIndex = i
@@ -163,6 +171,7 @@ export function composeRandomTest(questions: Question[], request: RandomTestRequ
 
     picked.push(question)
     totalPoints += question.points
+    filled += size(question)
     typeUsage.set(question.type, (typeUsage.get(question.type) ?? 0) + 1)
     pickedPerTopic.set(key, (pickedPerTopic.get(key) ?? 0) + 1)
   }
@@ -208,17 +217,16 @@ export function composeRandomTest(questions: Question[], request: RandomTestRequ
     }))
     .sort((a, b) => b.picked - a.picked)
 
-  const shortfall =
-    target.kind === 'count'
-      ? Math.max(0, target.count - picked.length)
-      : Math.max(0, target.points - totalPoints)
+  const shortfall = done() ? 0 : Math.max(0, wanted - filled)
 
   const notes: string[] = []
   if (shortfall > 0 && picked.length > 0) {
     notes.push(
       target.kind === 'count'
         ? t('pdf:compose.countShortfall', { picked: picked.length, requested: target.count })
-        : t('pdf:compose.pointsShortfall', { points: formatPoints(totalPoints), requested: formatPoints(target.points) }),
+        : target.kind === 'points'
+          ? t('pdf:compose.pointsShortfall', { points: formatPoints(totalPoints), requested: formatPoints(target.points) })
+          : t('pdf:compose.minutesShortfall', { minutes: Math.round(filled), requested: target.minutes }),
     )
   }
   const empty = topics.filter((topic) => topic.available === 0).length

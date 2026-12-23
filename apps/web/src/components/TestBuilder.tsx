@@ -857,7 +857,7 @@ export function TestBuilder({
               testId={savedId}
               ai={ai}
               dirty={dirty}
-              onDirty={() => toast.error(t('tests:builder.saveBeforeVariant'), { testId: 'toast-save-before-variant' })}
+              onDirty={() => toast.error(t('tests:derive.saveFirst'), { testId: 'toast-save-before-variant' })}
             />
           ) : null}
           {/* Random draw and bank belong to a written test — worksheet tasks don't come from the bank. */}

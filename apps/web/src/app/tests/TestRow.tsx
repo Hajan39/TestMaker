@@ -18,6 +18,7 @@ import {
   toast,
 } from '@testmaker/ui'
 import { PrintMenuItems } from '@/components/PrintMenu'
+import { AdjustedPrintDialog } from '@/components/AdjustedPrintDialog'
 import { UniqueCopiesDialog } from '@/components/UniqueCopiesDialog'
 import { RowActions } from '@/components/RowActions'
 import { errorMessage, requestJson } from '@/lib/requestJson'
@@ -69,6 +70,7 @@ export function TestActions({
   const [pdfWork, setPdfWork] = useState<string | null>(null)
   const [pdfError, setPdfError] = useState<string | null>(null)
   const [copiesOpen, setCopiesOpen] = useState(false)
+  const [adjustedOpen, setAdjustedOpen] = useState(false)
 
   /** Rendering the PDF takes seconds; without this the click seemed to do nothing. */
   async function withPdfWork(label: string, work: () => Promise<void>) {
@@ -149,6 +151,7 @@ export function TestActions({
           accessHistory={accessHistory}
           onRun={(action) => void withPdfWork(action.busyLabel, action.run)}
           onUniqueCopies={() => setCopiesOpen(true)}
+          onAdjusted={() => setAdjustedOpen(true)}
         />
         {/* Only the author may delete — for a shared test the server would answer "not found". */}
         {row.mine ? (
@@ -163,6 +166,12 @@ export function TestActions({
           </DropdownMenuItem>
         ) : null}
       </RowActions>
+      <AdjustedPrintDialog
+        open={adjustedOpen}
+        onOpenChange={setAdjustedOpen}
+        variants={row.variants}
+        resolveTestId={async () => row.id}
+      />
       {pdfProtection ? (
         <UniqueCopiesDialog
           open={copiesOpen}

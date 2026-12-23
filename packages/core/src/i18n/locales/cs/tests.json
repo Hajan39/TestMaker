@@ -43,7 +43,8 @@
     "filledSuffix": " vyplněná",
     "copiesSuffix_one": "– 1 unikátní kopie",
     "copiesSuffix_few": "– {{count}} unikátní kopie",
-    "copiesSuffix_other": "– {{count}} unikátních kopií"
+    "copiesSuffix_other": "– {{count}} unikátních kopií",
+    "adjustedSuffix": " upravené zadání"
   },
   "table": {
     "name": "Název",
@@ -128,7 +129,7 @@
     "wordUnprotected": "Bez ochrany PDF — vytištěný Word nebude chráněný."
   },
   "variant": {
-    "menu": "Verze testu",
+    "menu": "Vytvořit z testu",
     "easier": "Lehčí verze testu",
     "harder": "Těžší verze testu",
     "partial": "Verze testu je dokončená jen částečně — zkontroluj otázky.",
@@ -182,8 +183,8 @@
     "allGrades": "Všechny ročníky"
   },
   "random": {
-    "open": "Sestavit náhodně",
-    "intro": "Zaškrtni témata a řekni, kolik toho má být. Otázky se rozprostřou mezi vybraná témata i mezi typy. Vložením na stránku se nic neukládá — dolaď si je a pak test ulož.",
+    "open": "Sestavit podle zadání",
+    "intro": "Zaškrtni témata a řekni, jak má být test dlouhý. Otázky se rozprostřou mezi témata i typy a kteroukoli můžeš hned vyměnit. Vložením na stránku se nic neukládá.",
     "topics": "Témata ({{count}})",
     "selectAll": "Vybrat vše",
     "clearSelection": "Zrušit výběr",
@@ -213,7 +214,14 @@
     "summary_other": "{{count}} otázek · {{points}} b.",
     "noTopic": "Bez tématu",
     "noTopicSelected": "Zatím není vybrané žádné téma — losuje se ze všech otázek v knihovně.",
-    "insert": "Vložit na stránku"
+    "insert": "Vložit na stránku",
+    "limitMinutes": "Čas na vypracování",
+    "amountMinutes": "Minut",
+    "easyFirst": "Od lehčích po těžší",
+    "minutes": "asi {{minutes}} min",
+    "swap": "Vyměnit",
+    "swapLabel": "Vyměnit otázku: {{prompt}}",
+    "swapNone": "V tématu už není jiná otázka na výměnu."
   },
   "page": {
     "title": "Stránka",
@@ -289,7 +297,6 @@
     "backToTopic": "← Zpět do tématu {{topic}}",
     "titleLabel": "Název testu",
     "titlePlaceholder": "Např. Čtvrtletní test – přírodopis",
-    "saveBeforeVariant": "Nejdřív ulož test — verze vzniká z uložené podoby, ne z rozpracované úpravy.",
     "sharedReadOnly": "Sdílený test — pro úpravy si vytvoř kopii.",
     "colleagueEdit": "Upravuješ práci kolegyně, kterou sdílela k úpravám. Změny uvidí i ona; platí to, co se uloží naposled.",
     "tabBank": "Banka",
@@ -436,5 +443,41 @@
     "countRange": "Počet kopií musí být 1 až {{max}}.",
     "protectionOff": "Unikátní kopie potřebují zapnutou ochranu PDF ve škole. Zapne ji správce školy ve Správě.",
     "tooBig": "Tolik kopií by bylo v jednom souboru příliš velké. Stáhněte je po menších dávkách, nejvýš po {{count}}."
+  },
+  "derive": {
+    "retest": "Opravná písemka",
+    "retestHint": "Stejná témata a body, jiné otázky z banky.",
+    "practice": "Procvičování před písemkou",
+    "practiceHint": "Pracovní list s jinými otázkami, než jsou v testu.",
+    "withAi": "S pomocí AI",
+    "creating": "Připravuji…",
+    "failed": "Nepodařilo se to vytvořit.",
+    "titleRetest": "{{title}} – opravná",
+    "titlePractice": "{{title}} – procvičování",
+    "doneRetest": "Opravná písemka je hotová.",
+    "donePractice": "Pracovní list na procvičení je hotový.",
+    "kept_one": "{{count}} otázka zůstala stejná — v bance za ni není náhrada ze stejného tématu.",
+    "kept_few": "{{count}} otázky zůstaly stejné — v bance za ně není náhrada ze stejného tématu.",
+    "kept_other": "{{count}} otázek zůstalo stejných — v bance za ně není náhrada ze stejného tématu.",
+    "skipped_one": "{{count}} otázka testu na listu chybí — v bance k ní není jiná ze stejného tématu.",
+    "skipped_few": "{{count}} otázky testu na listu chybí — v bance k nim nejsou jiné ze stejného tématu.",
+    "skipped_other": "{{count}} otázek testu na listu chybí — v bance k nim nejsou jiné ze stejného tématu.",
+    "nothingElse": "V bance nejsou k tématům tohoto testu žádné další otázky. Přidej je v tématu a zkus to znovu.",
+    "saveFirst": "Nejdřív ulož test — nový vzniká z uložené podoby, ne z rozpracované úpravy."
+  },
+  "adjusted": {
+    "menuItem": "Upravené zadání pro žáka…",
+    "title": "Upravené zadání pro žáka",
+    "description": "Tatáž písemka pro žáka s podpůrnými opatřeními. Čísla úloh zůstanou stejná, takže platí společný klíč. Volba se nikam neukládá.",
+    "size": "Velikost písma",
+    "sizeSame": "Beze změny",
+    "sizeLarger": "Větší (o čtvrtinu)",
+    "sizeLargest": "Velké (o polovinu)",
+    "variant": "Varianta",
+    "space": "Víc místa na odpovědi a mezi úlohami",
+    "tasks": "Úlohy",
+    "tasksHint": "Odškrtni ty, které má žák vynechat. Celkový počet bodů se přepočítá.",
+    "download": "Stáhnout PDF",
+    "loadFailed": "Úlohy se nepodařilo načíst."
   }
 }

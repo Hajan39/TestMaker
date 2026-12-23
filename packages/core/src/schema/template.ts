@@ -24,6 +24,11 @@ export const pageStyleSchema = z.object({
   fontFamily: z.enum(['NotoSans', 'NotoSerif']).default('NotoSans'),
   fontSize: z.number().min(7).max(16).default(10.5),
   lineHeight: z.number().min(1).max(2.5).default(1.4),
+  /**
+   * Multiplies the small print (hints, captions, points). Not a template
+   * choice: the adjusted copy for one pupil sets it (`pdf/adjust.ts`).
+   */
+  textScale: z.number().min(1).max(2).default(1),
 })
 
 export const headerStyleSchema = z.object({

@@ -35,7 +35,7 @@ export function QuestionBody({ question, style, config, variant, assets, linesOv
   return (
     <View>
       {question.blocks.map((block, i) => (
-        <BlockView key={i} block={block} assets={assets} shade={config.theme.accentSoft} />
+        <BlockView key={i} block={block} assets={assets} shade={config.theme.accentSoft} scale={config.page.textScale} />
       ))}
       <AnswerArea
         question={question}
@@ -50,7 +50,18 @@ export function QuestionBody({ question, style, config, variant, assets, linesOv
   )
 }
 
-function BlockView({ block, assets, shade }: { block: Block; assets: Record<string, string>; shade: string }) {
+function BlockView({
+  block,
+  assets,
+  shade,
+  scale,
+}: {
+  block: Block
+  assets: Record<string, string>
+  shade: string
+  /** Size of the small print (`page.textScale`). */
+  scale: number
+}) {
   if (block.kind === 'image') {
     const src = assets[block.assetId]
     return (
@@ -73,14 +84,14 @@ function BlockView({ block, assets, shade }: { block: Block; assets: Record<stri
           </View>
         )}
         {block.caption ? (
-          <Text style={{ fontSize: 8, color: '#555', marginTop: 2 }}>{sanitizeText(block.caption)}</Text>
+          <Text style={{ fontSize: 8 * scale, color: '#555', marginTop: 2 }}>{sanitizeText(block.caption)}</Text>
         ) : null}
       </View>
     )
   }
   return (
     <View style={{ marginTop: 6, marginBottom: 4 }}>
-      {block.caption ? <Text style={{ fontSize: 9, marginBottom: 2 }}>{sanitizeText(block.caption)}</Text> : null}
+      {block.caption ? <Text style={{ fontSize: 9 * scale, marginBottom: 2 }}>{sanitizeText(block.caption)}</Text> : null}
       <View style={{ border: LIGHT }}>
         {block.rows.map((row, r) => (
           <View key={r} style={{ flexDirection: 'row', borderBottom: r < block.rows.length - 1 ? LIGHT : undefined }}>
@@ -220,7 +231,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
           )}
           {question.payload.wordBank.length > 0 ? (
             <View style={{ marginTop: 6, padding: 5, border: LIGHT }}>
-              <Text style={{ fontSize: 9 }}>
+              <Text style={{ fontSize: 9 * config.page.textScale }}>
                 {t('pdf:question.wordBank', { words: question.payload.wordBank.map(sanitizeText).join(' • ') })}
               </Text>
             </View>
@@ -232,7 +243,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
     case 'matching':
       return (
         <View style={{ marginTop: 6 }}>
-          <AnswerHint text={t('pdf:question.matchingHint')} />
+          <AnswerHint text={t('pdf:question.matchingHint')} scale={config.page.textScale} />
           <View style={{ flexDirection: 'row' }}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               {question.payload.left.map((item, i) => (
@@ -268,7 +279,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
       const order = displayOrder(question, variant)
       return (
         <View style={{ marginTop: 6 }}>
-          <AnswerHint text={t('pdf:question.orderingHint')} />
+          <AnswerHint text={t('pdf:question.orderingHint')} scale={config.page.textScale} />
           {order.map((sourceIndex, i) => (
             <View key={i} style={{ flexDirection: 'row', marginBottom: 5, alignItems: 'flex-start' }}>
               {/* Items are stored in the correct order, so the source index is the answer. */}
@@ -366,8 +377,8 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
  * has to guess what is expected. It belongs to rendering, not to question
  * data, since it explains the box symbol in general, not a specific question.
  */
-function AnswerHint({ text }: { text: string }) {
-  return <Text style={{ fontSize: 8, color: '#555', marginBottom: 4 }}>{text}</Text>
+function AnswerHint({ text, scale }: { text: string; scale: number }) {
+  return <Text style={{ fontSize: 8 * scale, color: '#555', marginBottom: 4 }}>{text}</Text>
 }
 
 /** Empty answer box (matching, ordering); in the filled-in copy it holds the answer. */

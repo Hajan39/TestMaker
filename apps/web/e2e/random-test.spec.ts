@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 test.describe('randomly composed test', () => {
   test('fills the outline and can be saved', async ({ page }) => {
     await page.goto('/tests/new')
-    await page.getByRole('button', { name: 'Sestavit náhodně' }).click()
+    await page.getByRole('button', { name: 'Sestavit podle zadání' }).click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { pickReplacements } from '../src/compose/replace'
+import { questionMinutes, testMinutes } from '../src/compose/time'
 import { composeRandomTest, type RandomTestRequest } from '../src/compose/random'
 import type { Question, QuestionType } from '../src/schema/question'
 
@@ -189,5 +191,49 @@ describe('composeRandomTest', () => {
   it('the same question is never picked twice', () => {
     const result = composeRandomTest(bank(), assignment({ limit: { kind: 'count', count: 24 } }))
     expect(new Set(result.questions.map((question) => question.id)).size).toBe(24)
+  })
+})
+
+describe('time limit', () => {
+  it('fills the time without overshooting it by more than a question', () => {
+    const { questions, shortfall, notes } = composeRandomTest(bank(), assignment({ limit: { kind: 'minutes', minutes: 20 } }))
+    expect(shortfall).toBe(0)
+    expect(notes).toEqual([])
+    const minutes = questions.reduce((sum, question) => sum + questionMinutes(question), 0)
+    expect(minutes).toBeGreaterThanOrEqual(19.5)
+    expect(minutes).toBeLessThan(26)
+  })
+
+  it('says how long the test is when the bank runs out', () => {
+    const { questions, shortfall, notes } = composeRandomTest(bank(), assignment({ limit: { kind: 'minutes', minutes: 500 } }))
+    expect(questions).toHaveLength(24)
+    expect(shortfall).toBeGreaterThan(0)
+    expect(notes[0]).toContain(`${testMinutes(questions)} min`)
+  })
+})
+
+describe('replacements', () => {
+  const pool = bank()
+  const original = pool.find((question) => question.id === 't1-q0')!
+
+  it('takes the closest question of the same topic, never the original', () => {
+    const [pick] = pickReplacements([original], pool, { seed: 'x' })
+    expect(pick).toMatchObject({ topicId: 't1', type: original.type, difficulty: original.difficulty })
+    expect(pick!.id).not.toBe(original.id)
+  })
+
+  it('uses each question once and says null when the topic has nothing else', () => {
+    const topic = pool.filter((question) => question.topicId === 't1')
+    const picks = pickReplacements(topic.slice(0, 4), topic, { seed: 'x' })
+    const ids = picks.flatMap((pick) => pick?.id ?? [])
+    expect(new Set(ids)).toEqual(new Set(['t1-q4', 't1-q5']))
+    expect(picks.filter((pick) => pick === null)).toHaveLength(2)
+  })
+
+  it('does not offer an easier or harder version of the same question', () => {
+    const version = { ...q('v', 't9', 'single_choice'), variantOf: 'root' } as Question
+    const root = q('root', 't9', 'single_choice')
+    const sibling = { ...q('w', 't9', 'single_choice'), variantOf: 'root' } as Question
+    expect(pickReplacements([version], [root, sibling], { seed: 'x' })).toEqual([null])
   })
 })

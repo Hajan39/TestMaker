@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { describe, expect, it } from 'vitest'
 import { TestDocument } from '../src/pdf/TestDocument'
+import { numberedItems } from '../src/pdf/adjust'
 import { registerServerFonts } from '../src/pdf/node'
 import { buildVariant, displayOrder, shuffleQuestion } from '../src/pdf/shuffle'
 import { formatAnswer } from '../src/pdf/answerKey'
@@ -495,5 +496,48 @@ describe('ordering item order', () => {
         }
       }
     }
+  })
+})
+
+describe('adjusted copy for a pupil', () => {
+  const base = () => ({
+    test: makeTest(),
+    template: makeTemplate(),
+    items: makeItems(),
+    variant: 'A' as const,
+    withKey: false,
+    assets: {},
+  })
+  const numbers = (list: ReturnType<typeof numberedItems>) =>
+    Object.fromEntries(list.filter(({ index }) => index >= 0).map(({ item, index }) => [item.id, index]))
+
+  it('leaves the picked questions out and keeps the numbers of the others', () => {
+    for (const variant of ['A', 'B'] as const) {
+      const ordered = buildVariant(makeItems(), variant, 'test-1')
+      const all = numbers(numberedItems(ordered))
+      const omitted = ordered.filter((item) => item.kind === 'question')[1]!.id
+      const rest = numbers(numberedItems(ordered, [omitted]))
+      const { [omitted]: gone, ...expected } = all
+      expect(gone).toBe(1)
+      expect(rest).toEqual(expected)
+    }
+  })
+
+  it('drops the heading of a section left out entirely, and no other', () => {
+    const item = (id: string, kind: 'heading' | 'question'): ResolvedTestItem =>
+      ({ id, kind, ...(kind === 'question' ? { question: sampleQuestions[0] } : {}) }) as ResolvedTestItem
+    const items = [item('h1', 'heading'), item('q1', 'question'), item('h2', 'heading'), item('q2', 'question')]
+    expect(numberedItems(items, ['q1']).map(({ item: kept }) => kept.id)).toEqual(['h2', 'q2'])
+  })
+
+  it('prints larger with the total recounted', async () => {
+    const plain = await render(base())
+    const omit = [makeItems().find((item) => item.kind === 'question')!.id]
+    const large = await render({ ...base(), adjustments: { scale: 1.5, space: true, omit: [] } })
+    const [before, after] = await Promise.all([plain, large].map((buffer) => extractPdf(new Uint8Array(buffer))))
+    expect(after!.pageCount!).toBeGreaterThan(before!.pageCount!)
+    const points = (text: string) => Number(/\/ (\d+)/.exec(text)?.[1])
+    const shorter = await renderText({ ...base(), adjustments: { scale: 1, space: false, omit } })
+    expect(points(shorter)).toBeLessThan(points(before!.text))
   })
 })
