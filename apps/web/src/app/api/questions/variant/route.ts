@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { aiNotConfiguredMessage, isAiConfigured } from '@testmaker/core/ai'
 import { t } from '@testmaker/core/i18n'
 import { db, questions } from '@/db'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { createVariant, isTopicBusy, topicBusyMessage, variantDifficultyLimitMessage } from '@/lib/generation'
 import { inSchool, withScope } from '@/lib/user'
 import { reportAiFailure } from '@/lib/aiFailure'
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return Response.json({ error: t('api:invalidRequest'), detail: parsed.error.issues }, { status: 400 })
     }
+    const overLimit = await aiLimitResponse(account)
+    if (overLimit) return overLimit
 
     const [original] = await db
       .select({ id: questions.id, topicId: questions.topicId, difficulty: questions.difficulty })

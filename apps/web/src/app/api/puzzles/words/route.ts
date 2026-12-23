@@ -8,6 +8,7 @@ import {
   PUZZLE_PHRASE_MAX,
   type PuzzleEntry,
 } from '@testmaker/core/schema'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { loadPuzzleWordDraft, savePuzzleWordDraft, suggestPuzzleWords } from '@/lib/puzzles'
 import { withScope } from '@/lib/user'
 import { reportAiFailure } from '@/lib/aiFailure'
@@ -84,6 +85,8 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: t('puzzles:errors.invalidData'), detail: parsed.error.issues }, { status: 400 })
   }
+  const overLimit = await aiLimitResponse(account)
+  if (overLimit) return overLimit
 
   try {
     const { topicId, kind } = parsed.data

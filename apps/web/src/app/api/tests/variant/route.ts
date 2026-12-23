@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { aiNotConfiguredMessage, isAiConfigured } from '@testmaker/core/ai'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { createTestVariant } from '@/lib/testVariant'
 import { loadTest } from '@/lib/tests'
 import { t } from '@testmaker/core/i18n'
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
           { status: 400 },
         )
       }
+      const overLimit = await aiLimitResponse(account)
+      if (overLimit) return overLimit
 
       const source = await loadTest(account, parsed.data.testId)
       if (!source) return Response.json({ error: t('tests:api.testNotFoundShort') }, { status: 404 })

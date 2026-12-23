@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AI_SETTINGS, isAiConfigured, transcribeImage } from '@testmaker/core/ai'
 import { t } from '@testmaker/core/i18n'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { callRecorder } from '@/lib/aiUsage'
 import { withScope } from '@/lib/user'
 import { reportAiFailure } from '@/lib/aiFailure'
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
       }
       const parsed = bodySchema.safeParse(await request.json().catch(() => null))
       if (!parsed.success) return Response.json({ error: t('library:imageText.invalid') }, { status: 400 })
+      const overLimit = await aiLimitResponse(account)
+      if (overLimit) return overLimit
 
       try {
         const result = await transcribeImage(
