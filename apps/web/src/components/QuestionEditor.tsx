@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import type { AnswerCompletion } from '@testmaker/core/ai'
 import {
+  blockSchema,
   DEFAULT_POINTS,
   questionTypeLabel,
   tidyPayload,
@@ -32,9 +33,12 @@ import {
   SelectValue,
   Textarea,
 } from '@testmaker/ui'
+import { LABEL_IMAGE_WIDTH } from '@testmaker/core/pdf/layout'
 import { emptyPayload, switchPayload } from '@/lib/questionDefaults'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
+import { storeNumberedImage } from '@/lib/questionImage'
 import { PayloadFields } from './PayloadFields'
+import { ImageBlocks } from './QuestionImages'
 import { useAiConfigured } from './useRegenerateQuestion'
 import { t } from '@testmaker/core/i18n'
 
@@ -42,7 +46,7 @@ import { t } from '@testmaker/core/i18n'
  * What to fix, by the field zod rejected. Zod's English message with a path
  * like „payload.options.1: String must contain…“ tells the teacher nothing.
  */
-const PROBLEM_FIELDS = ['prompt', 'options', 'correctIndex', 'correctIndices', 'answer', 'acceptedAnswers', 'statements', 'text', 'blanks', 'wordBank', 'left', 'right', 'pairs', 'items', 'headers', 'rows', 'answers', 'lines', 'points', 'explanation'] as const
+const PROBLEM_FIELDS = ['prompt', 'options', 'correctIndex', 'correctIndices', 'answer', 'acceptedAnswers', 'statements', 'text', 'blanks', 'wordBank', 'left', 'right', 'pairs', 'items', 'headers', 'rows', 'answers', 'lines', 'points', 'explanation', 'assetId', 'labels'] as const
 type ProblemField = (typeof PROBLEM_FIELDS)[number]
 
 function fieldProblem(field: string): string {
@@ -56,7 +60,7 @@ function fieldProblem(field: string): string {
  * same `questionContentSchema` and `validateQuestionContent` as the server and
  * reports what to fix under `payload`. Built per call so messages follow the language.
  */
-function formSchema(blocks: Question['blocks']) {
+function formSchema() {
   return z
     .object({
       type: z.enum(QUESTION_TYPES),
@@ -64,6 +68,7 @@ function formSchema(blocks: Question['blocks']) {
       points: z.number(),
       difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
       explanation: z.string(),
+      blocks: z.array(blockSchema),
     })
     .transform((value, ctx): QuestionContent => {
       const fail = (message: string) => {
@@ -74,7 +79,6 @@ function formSchema(blocks: Question['blocks']) {
         ...value,
         payload: tidyPayload(value.type, value.payload),
         explanation: value.explanation.trim() || undefined,
-        blocks,
       })
       if (!parsed.success) return fail(describeIssues(parsed.error.issues.map((issue) => issue.path)))
       const problems = validateQuestionContent(parsed.data as QuestionContent)
@@ -127,13 +131,14 @@ export function QuestionEditorForm({
     clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<z.input<ReturnType<typeof formSchema>>, unknown, QuestionContent>({
-    resolver: zodResolver(formSchema(question?.blocks ?? [])),
+    resolver: zodResolver(formSchema()),
     defaultValues: {
       type: question?.type ?? 'single_choice',
       payload: question ? (question.payload as Record<string, unknown>) : emptyPayload('single_choice'),
       points: question?.points ?? DEFAULT_POINTS.single_choice,
       difficulty: question?.difficulty ?? 2,
       explanation: question?.explanation ?? '',
+      blocks: question?.blocks ?? [],
     },
   })
   const type = useWatch({ control, name: 'type' })
@@ -160,7 +165,14 @@ export function QuestionEditorForm({
     setValue('points', DEFAULT_POINTS[next])
   }
 
-  async function save(content: QuestionContent) {
+  async function save(filled: QuestionContent) {
+    let content = filled
+    try {
+      content = await withNumberedImage(filled, question)
+    } catch (imageError) {
+      setError('root', { message: errorMessage(imageError, t('library:image.saveFailed')) })
+      return
+    }
     if (onSubmit) {
       onSubmit(content)
       return
@@ -189,7 +201,7 @@ export function QuestionEditorForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {QUESTION_TYPES.filter((option) => option !== 'label_image').map((value) => (
+              {QUESTION_TYPES.map((value) => (
                 <SelectItem key={value} value={value}>
                   {questionTypeLabel(value)}
                 </SelectItem>
@@ -240,6 +252,16 @@ export function QuestionEditorForm({
         />
       </div>
 
+      {type !== 'label_image' ? (
+        <div className="mt-4">
+          <Controller
+            control={control}
+            name="blocks"
+            render={({ field }) => <ImageBlocks blocks={field.value as Question['blocks']} onChange={field.onChange} />}
+          />
+        </div>
+      ) : null}
+
       {type !== 'label_image' ? <CompleteAnswers completion={completion} promptFilled={promptFilled} /> : null}
 
       <div className="mt-4">
@@ -264,6 +286,23 @@ export function QuestionEditorForm({
       </div>
     </>
   )
+}
+
+/**
+ * Draws the numbers of an image question into its picture. Skipped when
+ * neither the picture nor the numbers changed, so an edit of the prompt does
+ * not store the same image again.
+ */
+async function withNumberedImage(content: QuestionContent, saved: Question | null): Promise<QuestionContent> {
+  if (content.type !== 'label_image') return content
+  const { sourceAssetId, spots, widthPercent = LABEL_IMAGE_WIDTH } = content.payload
+  if (!sourceAssetId || !spots) return content
+  const before = saved?.type === 'label_image' ? saved.payload : null
+  const drawn = (payload: { sourceAssetId?: string; spots?: unknown; widthPercent?: number }) =>
+    JSON.stringify([payload.sourceAssetId, payload.spots, payload.widthPercent ?? LABEL_IMAGE_WIDTH])
+  if (before && drawn(before) === drawn(content.payload)) return content
+  const { assetId } = await storeNumberedImage(sourceAssetId, spots, widthPercent)
+  return { ...content, payload: { ...content.payload, assetId } }
 }
 
 type FormApi = ReturnType<typeof useForm<z.input<ReturnType<typeof formSchema>>, unknown, QuestionContent>>

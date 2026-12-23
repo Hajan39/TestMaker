@@ -1,7 +1,8 @@
 /**
  * Regular maintenance of the PDF edition access log: deletes access events
  * past retention (180 days), clears day-old dedup keys and removes editions
- * that were reserved but never rendered. Request counters idle for a day go too.
+ * that were reserved but never rendered. Request counters idle for a day go too,
+ * and so do images uploaded a month ago that no question or test uses.
  *
  *   DATABASE_URL=… DATABASE_AUTH_TOKEN=… pnpm --filter @testmaker/web db:udrzba
  *
@@ -12,11 +13,12 @@
  */
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set — name the database to maintain.')
-  const { runEditionMaintenance } = await import('../src/lib/editionMaintenance')
+  const { cleanupUnusedImages, runEditionMaintenance } = await import('../src/lib/editionMaintenance')
   const result = await runEditionMaintenance()
+  const images = await cleanupUnusedImages()
   console.log(
     `Edition maintenance done: ${result.events} access events past retention deleted, ` +
-      `${result.pendingEditions} unfinished editions removed.`,
+      `${result.pendingEditions} unfinished editions and ${images} unused images removed.`,
   )
 }
 

@@ -55,6 +55,34 @@ export async function extractPdf(data: ArrayBuffer | Uint8Array): Promise<Extrac
   return { text, pageCount: numPages, needsOcr: perPage < 50 }
 }
 
+/** An open PDF whose pages can be drawn one by one — for picking an image out of it. */
+export interface PdfPages {
+  count: number
+  /** Draws a page (from 1) into a new canvas whose longer side is `maxSide` pixels. */
+  render(page: number, maxSide: number): Promise<HTMLCanvasElement>
+  close(): Promise<void>
+}
+
+export async function openPdfPages(data: ArrayBuffer | Uint8Array): Promise<PdfPages> {
+  const pdfjs = await loadPdfjs()
+  const task = pdfjs.getDocument({ data })
+  const doc = await task.promise
+  return {
+    count: doc.numPages,
+    async render(number, maxSide) {
+      const page = await doc.getPage(number)
+      const size = page.getViewport({ scale: 1 })
+      const viewport = page.getViewport({ scale: maxSide / Math.max(size.width, size.height) })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(viewport.width)
+      canvas.height = Math.round(viewport.height)
+      await page.render({ canvas, viewport }).promise
+      return canvas
+    },
+    close: () => task.destroy(),
+  }
+}
+
 /**
  * Draws the first page of a PDF into a canvas `cssWidth` CSS pixels wide —
  * sharp on high-density screens. Used for previews: a PDF in an iframe shows

@@ -10,6 +10,7 @@ import { SuccessLabel } from '@/components/SuccessLabel'
 import type { QuestionSuccess } from '@/lib/questionSuccess'
 import type { TestUsage } from '@/components/TopicQuestions'
 import { t } from '@testmaker/core/i18n'
+import { assetUrl } from '@/lib/assetRules'
 
 /**
  * One question card in a topic: a preview with a checkbox for the test and
@@ -84,7 +85,7 @@ export function QuestionCard({
     return (
       <div className="flex gap-3 opacity-60">
         <div className="min-w-0 flex-1">
-          <QuestionPreview question={question} />
+          <QuestionPreview question={question} assetUrl={assetUrl} />
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <Button size="sm" variant="ghost" disabled={restoring} onClick={onRestore}>
@@ -121,7 +122,7 @@ export function QuestionCard({
         </label>
       ) : null}
       <div className="min-w-0 flex-1">
-        <QuestionPreview question={question} />
+        <QuestionPreview question={question} assetUrl={assetUrl} />
         <TestUsageLabel usage={usage} />
         <SuccessLabel success={success} />
         <VersionsLabel versions={versions} onJump={onJumpToVersion} />

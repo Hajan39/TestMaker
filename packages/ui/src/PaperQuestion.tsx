@@ -1,7 +1,16 @@
 import type { Block } from '@testmaker/core/schema'
 import type { Question, QuestionContent, QuestionStyle, TemplateTheme } from '@testmaker/core/schema'
 import { answerLines, DEFAULT_THEME } from '@testmaker/core/schema'
-import { displayOrder, formatPoints, LETTERS, numberedBlanks, tableBlankNumbers } from '@testmaker/core/pdf/layout'
+import {
+  displayOrder,
+  formatPoints,
+  IMAGE_MAX_HEIGHT,
+  LABEL_IMAGE_WIDTH,
+  LETTERS,
+  numberedBlanks,
+  offeredLabels,
+  tableBlankNumbers,
+} from '@testmaker/core/pdf/layout'
 import { t } from '@testmaker/core/i18n'
 import { cn } from './cn'
 
@@ -36,7 +45,7 @@ const DEFAULT_STYLE: QuestionStyle = {
   boxed: false,
 }
 
-/** Fixed placeholder image height; matches the estimate in `pdf/estimate.ts`. */
+/** Height of the frame that stands in for an image. */
 const IMAGE_PLACEHOLDER_HEIGHT = 110
 
 export function PaperQuestion({
@@ -47,6 +56,7 @@ export function PaperQuestion({
   style,
   variant = 'A',
   theme = DEFAULT_THEME,
+  assetUrl,
   className,
 }: {
   question: Question | QuestionContent
@@ -61,6 +71,8 @@ export function PaperQuestion({
   variant?: 'A' | 'B'
   /** Colours and shapes of the template (`config.theme`); the plain look without it. */
   theme?: TemplateTheme
+  /** Address of an uploaded image; without it a frame holds its place. */
+  assetUrl?: (assetId: string) => string
   className?: string
 }) {
   const resolved: QuestionStyle = { ...DEFAULT_STYLE, ...style }
@@ -104,26 +116,61 @@ export function PaperQuestion({
         ) : null}
       </div>
       {question.blocks.map((block, i) => (
-        <PaperBlock key={i} block={block} />
+        <PaperBlock key={i} block={block} assetUrl={assetUrl} />
       ))}
-      <PaperAnswerArea question={question} style={resolved} lines={lines} variant={variant} />
+      <PaperAnswerArea question={question} style={resolved} lines={lines} variant={variant} assetUrl={assetUrl} />
     </div>
   )
 }
 
-/** A question attachment: a table is rendered, an image is replaced by a captioned frame. */
-function PaperBlock({ block }: { block: Block }) {
+type AssetUrl = ((assetId: string) => string) | undefined
+
+/** An uploaded image in its printed size; a frame of the same place when it cannot be shown. */
+function PaperPicture({
+  assetId,
+  widthPercent,
+  ratio,
+  assetUrl,
+}: {
+  assetId: string
+  widthPercent: number
+  ratio?: number
+  assetUrl: AssetUrl
+}) {
+  if (!assetId || !assetUrl) {
+    return (
+      <div
+        className="flex items-center justify-center border border-paper-line opacity-70"
+        style={{ width: `${widthPercent}%`, height: pt(IMAGE_PLACEHOLDER_HEIGHT), fontSize: pt(8) }}
+      >
+        {t('ui:paper.question.image')}
+      </div>
+    )
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={assetUrl(assetId)}
+      alt={t('ui:paper.question.image')}
+      loading="lazy"
+      draggable={false}
+      style={{
+        width: `${widthPercent}%`,
+        maxWidth: ratio ? pt(IMAGE_MAX_HEIGHT * ratio) : undefined,
+        maxHeight: ratio ? undefined : pt(IMAGE_MAX_HEIGHT),
+        aspectRatio: ratio,
+        objectFit: 'contain',
+      }}
+    />
+  )
+}
+
+/** A question attachment: an image or a table. */
+function PaperBlock({ block, assetUrl }: { block: Block; assetUrl: AssetUrl }) {
   if (block.kind === 'image') {
     return (
-      <div style={{ marginTop: pt(6), marginBottom: pt(4), width: `${block.widthPercent}%` }}>
-        {/* Attachments are not downloaded to the browser (they are large and the
-            preview redraws on every edit) — a frame of the same height holds the place. */}
-        <div
-          className="flex items-center justify-center border border-paper-line opacity-70"
-          style={{ height: pt(IMAGE_PLACEHOLDER_HEIGHT), fontSize: pt(8) }}
-        >
-          {t('ui:paper.question.image')}
-        </div>
+      <div style={{ marginTop: pt(6), marginBottom: pt(4) }}>
+        <PaperPicture assetId={block.assetId} widthPercent={block.widthPercent} ratio={block.ratio} assetUrl={assetUrl} />
         {block.caption ? (
           <p className="opacity-70" style={{ fontSize: pt(8), marginTop: pt(2) }}>{block.caption}</p>
         ) : null}
@@ -163,11 +210,13 @@ function PaperAnswerArea({
   style,
   lines,
   variant,
+  assetUrl,
 }: {
   question: Question | QuestionContent
   style: QuestionStyle
   lines: number | null | undefined
   variant: 'A' | 'B'
+  assetUrl: AssetUrl
 }) {
   switch (question.type) {
     case 'open':
@@ -274,14 +323,7 @@ function PaperAnswerArea({
           <p className="break-words" style={{ lineHeight: 1.9 }}>
             {numberedBlanks(question.payload.text)}
           </p>
-          {question.payload.wordBank.length > 0 ? (
-            <div
-              className="border border-paper-line break-words"
-              style={{ marginTop: pt(6), padding: pt(5), fontSize: pt(9) }}
-            >
-              {t('ui:paper.question.wordBank', { words: question.payload.wordBank.join(' • ') })}
-            </div>
-          ) : null}
+          <PaperWordBank words={question.payload.wordBank} />
         </div>
       )
 
@@ -379,12 +421,13 @@ function PaperAnswerArea({
     case 'label_image':
       return (
         <div style={{ marginTop: pt(6) }}>
-          <div
-            className="flex w-[70%] items-center justify-center border border-paper-line opacity-70"
-            style={{ height: pt(IMAGE_PLACEHOLDER_HEIGHT), fontSize: pt(8) }}
-          >
-            {t('ui:paper.question.imageToLabel')}
-          </div>
+          <PaperPicture
+            assetId={question.payload.assetId}
+            widthPercent={question.payload.widthPercent ?? LABEL_IMAGE_WIDTH}
+            ratio={question.payload.ratio}
+            assetUrl={assetUrl}
+          />
+          <PaperWordBank words={offeredLabels(question.payload)} />
           <ol>
             {question.payload.labels.map((_, i) => (
               <li key={i} className="flex items-end" style={{ marginTop: pt(4) }}>
@@ -402,6 +445,19 @@ function PaperAnswerArea({
     default:
       return null
   }
+}
+
+/** Words on offer below a fill-in text or an image. */
+function PaperWordBank({ words }: { words: string[] }) {
+  if (words.length === 0) return null
+  return (
+    <div
+      className="border border-paper-line break-words"
+      style={{ marginTop: pt(6), padding: pt(5), fontSize: pt(9) }}
+    >
+      {t('ui:paper.question.wordBank', { words: words.join(' • ') })}
+    </div>
+  )
 }
 
 /**

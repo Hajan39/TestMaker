@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { assetUrl } from '@/lib/assetRules'
 import type { PickerTopic } from '@/lib/questionPicker'
 import { formatPoints } from './types'
 
@@ -393,7 +394,7 @@ export function RandomDialog({
                 <li key={question.id} className="text-sm">
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
-                      <QuestionPreview question={question} showAnswers={false} />
+                      <QuestionPreview question={question} assetUrl={assetUrl} showAnswers={false} />
                     </div>
                     <Button
                       type="button"

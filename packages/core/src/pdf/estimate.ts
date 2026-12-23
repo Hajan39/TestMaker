@@ -10,6 +10,8 @@ import {
   cryptogramLayout,
   placedEntries,
   WORKSHEET_LAYOUT,
+  LABEL_IMAGE_WIDTH,
+  imageHeight,
 } from './layout'
 import { mm } from './styles'
 
@@ -17,15 +19,6 @@ import { mm } from './styles'
 const PAGE_HEIGHT_PT = 842
 /** A4 width in points. */
 const PAGE_WIDTH_PT = 595.28
-
-/**
- * Flat allowance for an image block — `QuestionBody.tsx` renders it at a
- * width given as a percentage of the column; the real height depends on the
- * image aspect ratio, which the estimate does not know. 130 pt matches a
- * typical illustration at medium scale (marginTop 6 + marginBottom 4 from
- * `BlockView` plus the image itself).
- */
-const IMAGE_BLOCK_HEIGHT = 130
 
 /** Height of one table block row — same estimate as `table_fill`. */
 const TABLE_BLOCK_ROW_HEIGHT = 20
@@ -48,8 +41,8 @@ function promptLines(prompt: string): number {
  * it a test with attachments would come out a whole page shorter than it
  * really is. Precision is not expected, just the right order of magnitude.
  */
-function blockHeight(block: Block): number {
-  if (block.kind === 'image') return IMAGE_BLOCK_HEIGHT
+function blockHeight(block: Block, columnWidth: number): number {
+  if (block.kind === 'image') return imageHeight(block.ratio, block.widthPercent, columnWidth) + (block.caption ? 22 : 10)
   return block.rows.length * TABLE_BLOCK_ROW_HEIGHT + TABLE_BLOCK_MARGIN
 }
 
@@ -368,13 +361,16 @@ function rawEstimateHeight(item: ResolvedTestItem, config: TemplateConfig): numb
       body = (question.payload.rows.length + 1) * 20
       break
     case 'label_image':
-      body = 100 + question.payload.labels.length * 17
+      body =
+        imageHeight(question.payload.ratio, question.payload.widthPercent ?? LABEL_IMAGE_WIDTH, contentWidth(config)) +
+        question.payload.labels.length * 18 +
+        (question.payload.showLabels ? 24 : 0)
       break
     default:
       body = 20
   }
 
-  const blocksHeight = question.blocks.reduce((sum, block) => sum + blockHeight(block), 0)
+  const blocksHeight = question.blocks.reduce((sum, block) => sum + blockHeight(block, contentWidth(config)), 0)
 
   return base + blocksHeight + body
 }

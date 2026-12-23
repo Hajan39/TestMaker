@@ -13,6 +13,7 @@ export function QuestionPreview({
   question,
   showAnswers = true,
   showStatus = false,
+  assetUrl,
   className,
 }: {
   question: Question | QuestionContent
@@ -21,9 +22,13 @@ export function QuestionPreview({
    *  matters (the review queue). Elsewhere it would just take space, since a
    *  question in a topic or the bank is always usable. */
   showStatus?: boolean
+  /** Address of an uploaded image; without it images are left out. */
+  assetUrl?: (assetId: string) => string
   className?: string
 }) {
   const payload = question.payload as { prompt?: string; text?: string }
+  const images = question.blocks.flatMap((block) => (block.kind === 'image' ? [block.assetId] : []))
+  if (question.type === 'label_image' && question.payload.assetId) images.push(question.payload.assetId)
   return (
     <div className={cn('text-sm', className)}>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -46,6 +51,20 @@ export function QuestionPreview({
         {'source' in question && question.source === 'manual' ? <Badge variant="secondary">{t('ui:questionPreview.manual')}</Badge> : null}
       </div>
       <p className="mt-2 font-medium text-fg">{payload.prompt ?? payload.text ?? ''}</p>
+      {assetUrl && images.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {images.map((assetId) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={assetId}
+              src={assetUrl(assetId)}
+              alt={t('ui:paper.question.image')}
+              loading="lazy"
+              className="max-h-32 max-w-full rounded-[var(--radius-inner)] border border-line bg-paper object-contain"
+            />
+          ))}
+        </div>
+      ) : null}
       <Body question={question} showAnswers={showAnswers} />
       {showAnswers && question.explanation ? (
         <p className="mt-2 text-xs text-fg-muted">{t('ui:questionPreview.keyNote', { note: question.explanation })}</p>

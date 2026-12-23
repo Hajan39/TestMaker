@@ -1,5 +1,5 @@
-import { and, eq, isNotNull, lt } from 'drizzle-orm'
-import { db, pdfEditionEvents, pdfEditions, rateLimits } from '@/db'
+import { and, eq, isNotNull, lt, sql } from 'drizzle-orm'
+import { assets, db, pdfEditionEvents, pdfEditions, questions, rateLimits, testItems } from '@/db'
 
 /**
  * Settings and housekeeping of the edition access log (`lib/editionAccess.ts`).
@@ -36,6 +36,8 @@ export const ACCESS_SETTINGS = {
   pendingEditionLifetimeMs: 60 * 60 * 1000,
   /** Shared request counters (`lib/sharedRateLimit.ts`) idle this long are dropped. */
   rateLimitLifetimeMs: 24 * 60 * 60 * 1000,
+  /** An uploaded image no question or test uses is removed after this. */
+  unusedImageDays: 30,
 } as const
 
 /** The oldest moment an event may be from and still be kept or shown. */
@@ -74,6 +76,27 @@ export async function cleanupPendingEditions(now: number = Date.now()): Promise<
 /** Drops request counters whose window is long over; a new request starts a fresh one. */
 export async function cleanupRateLimits(now: number = Date.now()): Promise<void> {
   await db.delete(rateLimits).where(lt(rateLimits.windowStartedAt, now - ACCESS_SETTINGS.rateLimitLifetimeMs))
+}
+
+/**
+ * Removes images nothing refers to: uploaded into a question that was never
+ * saved, or replaced by another one. Ids are looked for in the stored text of
+ * the bank questions and of the copies frozen in tests, whatever the type.
+ * It reads whole tables, so only the daily script runs it, never a request.
+ */
+export async function cleanupUnusedImages(now: number = Date.now()): Promise<number> {
+  const cutoff = new Date(now - ACCESS_SETTINGS.unusedImageDays * 24 * 60 * 60 * 1000).toISOString()
+  const deleted = await db
+    .delete(assets)
+    .where(
+      and(
+        lt(assets.createdAt, cutoff),
+        sql`not exists (select 1 from ${questions} where instr(${questions.payload}, ${assets.id}) > 0 or instr(coalesce(${questions.blocks}, ''), ${assets.id}) > 0)`,
+        sql`not exists (select 1 from ${testItems} where instr(coalesce(${testItems.questionSnapshot}, ''), ${assets.id}) > 0)`,
+      ),
+    )
+    .returning({ id: assets.id })
+  return deleted.length
 }
 
 /**

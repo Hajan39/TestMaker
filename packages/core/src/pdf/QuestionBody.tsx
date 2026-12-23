@@ -5,7 +5,7 @@ import { BLANK_MARK, type Question } from '../schema/question'
 import type { QuestionStyle, TemplateConfig } from '../schema/template'
 import { answerLines } from '../schema/test'
 import { formatAcceptedAnswers } from './answerKey'
-import { IMAGE_MAX_HEIGHT, numberedBlanks, tableBlankNumbers } from './layout'
+import { IMAGE_MAX_HEIGHT, LABEL_IMAGE_WIDTH, numberedBlanks, offeredLabels, tableBlankNumbers } from './layout'
 import { displayOrder } from './shuffle'
 import { LETTERS } from './styles'
 import { sanitizeText } from './text'
@@ -63,26 +63,9 @@ function BlockView({
   scale: number
 }) {
   if (block.kind === 'image') {
-    const src = assets[block.assetId]
     return (
-      <View style={{ marginTop: 6, marginBottom: 4, width: `${block.widthPercent}%` }}>
-        {src ? (
-          <Image src={src} style={{ maxHeight: IMAGE_MAX_HEIGHT, objectFit: 'contain' }} />
-        ) : (
-          // A missing attachment used to be skipped silently, leaving an
-          // unexplained gap on the printed test. A visible notice is better.
-          <View
-            style={{
-              border: LIGHT,
-              padding: 8,
-              minHeight: 32,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ fontSize: 9, color: '#a33' }}>{t('pdf:question.imageMissing')}</Text>
-          </View>
-        )}
+      <View style={{ marginTop: 6, marginBottom: 4 }}>
+        <Picture src={assets[block.assetId]} widthPercent={block.widthPercent} ratio={block.ratio} />
         {block.caption ? (
           <Text style={{ fontSize: 8 * scale, color: '#555', marginTop: 2 }}>{sanitizeText(block.caption)}</Text>
         ) : null}
@@ -115,6 +98,38 @@ function BlockView({
         ))}
       </View>
     </View>
+  )
+}
+
+/** An uploaded image, never taller than `IMAGE_MAX_HEIGHT` and never distorted. */
+function Picture({ src, widthPercent, ratio }: { src: string | undefined; widthPercent: number; ratio?: number }) {
+  if (!src) {
+    // A missing attachment used to be skipped silently, leaving an
+    // unexplained gap on the printed test. A visible notice is better.
+    return (
+      <View
+        style={{
+          width: `${widthPercent}%`,
+          border: LIGHT,
+          padding: 8,
+          minHeight: 32,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 9, color: '#a33' }}>{t('pdf:question.imageMissing')}</Text>
+      </View>
+    )
+  }
+  return (
+    <Image
+      src={src}
+      style={
+        ratio
+          ? { width: `${widthPercent}%`, maxWidth: IMAGE_MAX_HEIGHT * ratio }
+          : { width: `${widthPercent}%`, maxHeight: IMAGE_MAX_HEIGHT, objectFit: 'contain' }
+      }
+    />
   )
 }
 
@@ -335,25 +350,21 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
     }
 
     case 'label_image': {
-      const src = assets[question.payload.assetId]
+      const offered = offeredLabels(question.payload)
       return (
         <View style={{ marginTop: 6 }}>
-          {src ? (
-            <Image src={src} style={{ width: '70%', maxHeight: IMAGE_MAX_HEIGHT, objectFit: 'contain' }} />
-          ) : (
-            <View
-              style={{
-                width: '70%',
-                border: LIGHT,
-                padding: 8,
-                minHeight: 32,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 9, color: '#a33' }}>{t('pdf:question.imageMissing')}</Text>
+          <Picture
+            src={assets[question.payload.assetId]}
+            widthPercent={question.payload.widthPercent ?? LABEL_IMAGE_WIDTH}
+            ratio={question.payload.ratio}
+          />
+          {offered.length > 0 ? (
+            <View style={{ marginTop: 6, padding: 5, border: LIGHT }}>
+              <Text style={{ fontSize: 9 * config.page.textScale }}>
+                {t('pdf:question.wordBank', { words: offered.map(sanitizeText).join(' • ') })}
+              </Text>
             </View>
-          )}
+          ) : null}
           {question.payload.labels.map((label, i) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 }}>
               <Text>{i + 1}.</Text>
