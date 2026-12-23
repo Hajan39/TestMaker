@@ -35,7 +35,8 @@
     "correctOrderInvalid": "correctOrder není platná permutace indexů items",
     "rowsColumnMismatch": "řádky nemají stejný počet sloupců jako hlavička",
     "blankCellsMismatch": "počet prázdných buněk ({{blanks}}) neodpovídá počtu answers ({{answers}})",
-    "inlineOptions": "zadání obsahuje vypsané možnosti (a), b), c)…) — patří do typu s výběrem, ne sem"
+    "inlineOptions": "zadání obsahuje vypsané možnosti (a), b), c)…) — patří do typu s výběrem, ne sem",
+    "spotsMismatch": "Každé číslo v obrázku musí mít svůj popis."
   },
   "puzzleKinds": {
     "wordsearch": "Osmisměrka",

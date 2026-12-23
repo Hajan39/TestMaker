@@ -6,6 +6,11 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Obrázky v otázkách.** Ke každé otázce jde přidat mapa, schéma nebo fotka:
+  ze souboru, ze schránky, ze stránky PDF nebo z dokumentu Word a PowerPoint,
+  i jen výřez. Nový typ „Popis obrázku": kliknutím se do obrázku vloží čísla
+  a žáci je popíšou. Tiskne se v PDF i ve Wordu. Obrázky, které měsíc nikdo
+  nepoužívá, smaže denní údržba.
 - **Vzorce a cizí písma v PDF.** Indexy a mocniny (H₂O, 10⁻³), řecká písmena,
   matematické značky (√ ≤ ≈ → ∠), azbuka a výslovnost se tisknou tak, jak jsou
   napsané. Dřív z nich byl otazník nebo náhradní zápis.

@@ -167,7 +167,21 @@ export function puzzleForVariant(puzzle: PuzzleContent, variant: 'A' | 'B'): Puz
  * scanned photo) could take the whole page and push the rest of the question
  * onto the next page, with no way to see that from the data upfront.
  */
-export const IMAGE_MAX_HEIGHT = 260
+export const IMAGE_MAX_HEIGHT = 380
+
+/** Width of the image a question asks to label, unless the teacher chose another. */
+export const LABEL_IMAGE_WIDTH = 70
+
+/** Printed height of an image in points; without a known shape a middling guess. */
+export function imageHeight(ratio: number | undefined, widthPercent: number, columnWidth: number): number {
+  if (!ratio) return 110
+  return Math.min(IMAGE_MAX_HEIGHT, (columnWidth * widthPercent) / 100 / ratio)
+}
+
+/** The labels on offer under an image: alphabetical, so the order gives nothing away. */
+export function offeredLabels(payload: { labels: string[]; showLabels?: boolean }): string[] {
+  return payload.showLabels ? [...payload.labels].sort((a, b) => a.localeCompare(b, 'cs')) : []
+}
 
 /**
  * Test items as one variant prints them: the variant's order, its puzzle seed

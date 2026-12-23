@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * Attachment blocks of a question — rendered between the prompt and the answer space.
- * In phase 1 images are uploaded manually by the teacher (table `assets`).
+ * Images are uploaded by the teacher (table `assets`); the model never makes them.
  */
 
 export const imageBlockSchema = z.object({
@@ -11,6 +11,8 @@ export const imageBlockSchema = z.object({
   caption: z.string().max(300).optional(),
   /** Width as a percentage of the column width (10–100). */
   widthPercent: z.number().int().min(10).max(100).default(100),
+  /** Width divided by height, so the preview and pagination know the size without the file. */
+  ratio: z.number().positive().optional(),
 })
 
 export const tableCellSchema = z.object({

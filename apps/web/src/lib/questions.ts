@@ -349,8 +349,9 @@ function referencedAssetIds(row: {
     if (block.kind === 'image') ids.push(block.assetId)
   }
   if (row.type === 'label_image') {
-    const payload = row.payload as { assetId?: string }
+    const payload = row.payload as { assetId?: string; sourceAssetId?: string }
     if (payload.assetId) ids.push(payload.assetId)
+    if (payload.sourceAssetId) ids.push(payload.sourceAssetId)
   }
   return ids
 }

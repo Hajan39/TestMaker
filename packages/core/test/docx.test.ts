@@ -131,8 +131,8 @@ describe('Word export', () => {
     const stored = await zip.file('word/media/image1.png')!.async('base64')
     expect(stored).toBe(TALL_IMAGE_DATA_URL.split(',')[1])
     const xml = await zip.file('word/document.xml')!.async('string')
-    // 400 × 3200 px capped at 260 pt of height keeps its 1 : 8 ratio (12 700 EMU per point).
-    expect(xml).toContain('<wp:extent cx="412750" cy="3302000"/>')
+    // 400 × 3200 px capped at 380 pt of height keeps its 1 : 8 ratio (12 700 EMU per point).
+    expect(xml).toContain('<wp:extent cx="603250" cy="4826000"/>')
     expect(await zip.file('word/_rels/document.xml.rels')!.async('string')).toContain('Target="media/image1.png"')
   })
 

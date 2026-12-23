@@ -40,7 +40,7 @@ export function emptyPayload(type: QuestionType): Record<string, unknown> {
     case 'table_fill':
       return { prompt: '', headers: ['', ''], rows: [['', null]], answers: [''] }
     case 'label_image':
-      return { prompt: '', assetId: '', labels: [''] }
+      return { prompt: t('library:questionDefaults.labelImagePrompt'), assetId: '', spots: [], labels: [] }
     default:
       return {}
   }

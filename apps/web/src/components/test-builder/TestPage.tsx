@@ -38,6 +38,7 @@ import {
   PaperSheet,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { assetUrl } from '@/lib/assetRules'
 import { dndAccessibility } from '@/lib/dndAnnouncements'
 import { formatPoints, type DraftItem, type WorksheetControls } from './types'
 import { TableItemEditor, TextItemEditor } from './WorksheetItems'
@@ -614,6 +615,7 @@ function PageRow({
             lines={item.linesOverride}
             style={resolveQuestionStyle(config, question.type)}
             theme={config.theme}
+            assetUrl={assetUrl}
             variant={variant}
           />
           {revealed ? (

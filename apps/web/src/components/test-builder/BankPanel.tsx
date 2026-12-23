@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { assetUrl } from '@/lib/assetRules'
 import { useMemo } from 'react'
 import Link from 'next/link'
 import type { PickerTopic } from '@/lib/questionPicker'
@@ -246,7 +247,7 @@ export function BankPanel({
                             onCheckedChange={() => onToggle(question)}
                           />
                           <div className="min-w-0 flex-1">
-                            <QuestionPreview question={question} showAnswers={false} />
+                            <QuestionPreview question={question} assetUrl={assetUrl} showAnswers={false} />
                             <SuccessLabel success={topic.success[question.id]} />
                           </div>
                         </label>

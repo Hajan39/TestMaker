@@ -30,7 +30,8 @@
   "questionDefaults": {
     "trueFalsePrompt": "Rozhodni, zda jsou tvrzení pravdivá.",
     "fillBlankPrompt": "Doplň chybějící výrazy.",
-    "matchingPrompt": "Přiřaď k sobě odpovídající dvojice."
+    "matchingPrompt": "Přiřaď k sobě odpovídající dvojice.",
+    "labelImagePrompt": "Popiš očíslovaná místa na obrázku."
   },
   "questionStatus": {
     "saveFailed": "Změnu se nepodařilo uložit. Zkus to prosím znovu."
@@ -192,7 +193,9 @@
       "lines": "Počet řádků na odpověď je moc velký — zvol menší číslo.",
       "points": "Body musí být číslo od 0 do 100.",
       "explanation": "Poznámka do klíče je moc dlouhá — zkrať ji pod 1000 znaků.",
-      "incomplete": "Otázka není vyplněná celá. Zkontroluj zadání, odpovědi a správné řešení."
+      "incomplete": "Otázka není vyplněná celá. Zkontroluj zadání, odpovědi a správné řešení.",
+      "assetId": "Přidej obrázek, který mají žáci popsat.",
+      "labels": "Klikni do obrázku aspoň na jedno místo a ke každému číslu napiš správný popis."
     },
     "saveFailed": "Otázku se nepodařilo uložit.",
     "type": "Typ",
@@ -538,5 +541,42 @@
     "deleteHint": "Témata ani otázky se nesmažou.",
     "deleteFailed": "Výstup se nepodařilo smazat.",
     "gone": "Tahle třída nebo výstup už neexistuje. Načti stránku znovu."
+  },
+  "image": {
+    "title": "Vložit obrázek",
+    "file": "Soubor s obrázkem",
+    "pickHint": "Vyber obrázek, fotku, stránku PDF nebo dokument Word či PowerPoint, ze kterého si obrázek vybereš. Obrázek jde i vložit ze schránky (Ctrl+V) nebo sem přetáhnout.",
+    "chooseHint": "Vyber obrázek, který chceš do otázky.",
+    "cropHint": "Když chceš jen část, táhni přes ni myší nebo prstem.",
+    "pick": "Vybrat soubor",
+    "pickOther": "Vybrat jiný soubor",
+    "backToList": "Zpět na výběr",
+    "opening": "Otevírám…",
+    "use": "Použít obrázek",
+    "useCrop": "Použít výřez",
+    "cancelCrop": "Zrušit výřez",
+    "pictureNumber": "Obrázek {{number}}",
+    "cannotShow": "Nejde zobrazit",
+    "truncated": "Ukazuje se prvních 40 stránek. Potřebuješ-li další, ulož si stránku zvlášť.",
+    "noneInDocument": "V dokumentu není žádný obrázek, který by šel použít. Zkus z něj udělat PDF nebo snímek obrazovky.",
+    "unreadable": "Tenhle obrázek nejde otevřít. Zkus ho uložit jako JPG nebo PNG.",
+    "tooLarge": "Obrázek je moc velký. Zkus menší výřez.",
+    "saveFailed": "Obrázek se nepodařilo uložit.",
+    "add": "Přidat obrázek",
+    "replace": "Vyměnit obrázek",
+    "remove": "Odebrat obrázek",
+    "caption": "Popisek pod obrázkem",
+    "width": "Velikost",
+    "widths": {
+      "small": "Malý",
+      "medium": "Střední",
+      "full": "Přes celou šířku"
+    },
+    "numberHint": "Klikni do obrázku na místo, které mají žáci popsat. Číslo pak jde posunout tažením nebo šipkami.",
+    "spot": "Číslo {{number}} v obrázku",
+    "labelFor": "Co je pod číslem {{number}}",
+    "labelPlaceholder": "Správný popis",
+    "removeSpot": "Odebrat číslo {{number}}",
+    "showLabels": "Dát žákům popisy na výběr"
   }
 }

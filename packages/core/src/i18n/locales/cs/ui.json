@@ -46,7 +46,6 @@
     "question": {
       "points": "({{points}} b.)",
       "image": "obrázek",
-      "imageToLabel": "obrázek k popisu",
       "answer": "Odpověď:",
       "statement": "Tvrzení",
       "yes": "ANO",

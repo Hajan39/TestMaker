@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import { puzzleHeadShown } from '../pdf/estimate'
 import {
   IMAGE_MAX_HEIGHT,
+  LABEL_IMAGE_WIDTH,
   LETTERS,
   PAGE_WIDTH,
   PUZZLE_USABLE_WIDTH,
@@ -13,6 +14,7 @@ import {
   displayOrder,
   formatPoints,
   numberedBlanks,
+  offeredLabels,
   placedEntries,
   printedItems,
   questionLabel,
@@ -303,6 +305,17 @@ const ANSWER_BOX = 22
 /** Short hint on what goes into the boxes of matching and ordering. */
 const hint = (text: string): string => paragraph(run(text, { size: 8, color: GREY }), { before: 6, after: 4 })
 
+/** Words on offer in a frame; nothing when there are none. */
+const wordBank = (ctx: Context, words: string[]): string[] =>
+  words.length > 0
+    ? [
+        gap(6),
+        boxed(ctx, paragraph(run(t('pdf:question.wordBank', { words: words.join(' • ') }), { size: SMALL })), {
+          frame: RULE,
+        }),
+      ]
+    : []
+
 /** Everything below the prompt: lines, options, tables — the space for the answer. */
 function answerArea(ctx: Context, item: ResolvedTestItem, question: Question): string[] {
   const { config, width } = ctx
@@ -373,16 +386,7 @@ function answerArea(ctx: Context, item: ResolvedTestItem, question: Question): s
     case 'fill_blank':
       return [
         paragraph(run(numberedBlanks(question.payload.text)), { before: 6, line: 1.9 }),
-        ...(question.payload.wordBank.length > 0
-          ? [
-              gap(6),
-              boxed(
-                ctx,
-                paragraph(run(t('pdf:question.wordBank', { words: question.payload.wordBank.join(' • ') }), { size: SMALL })),
-                { frame: RULE },
-              ),
-            ]
-          : []),
+        ...wordBank(ctx, question.payload.wordBank),
       ]
 
     case 'matching': {
@@ -434,7 +438,8 @@ function answerArea(ctx: Context, item: ResolvedTestItem, question: Question): s
 
     case 'label_image':
       return [
-        picture(ctx, question.payload.assetId, 70),
+        picture(ctx, question.payload.assetId, question.payload.widthPercent ?? LABEL_IMAGE_WIDTH),
+        ...wordBank(ctx, offeredLabels(question.payload)),
         ...question.payload.labels.map((_, i) => paragraph(run(writeLine(ctx, `${i + 1}.`)), { before: 4 })),
       ]
 

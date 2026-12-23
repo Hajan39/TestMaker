@@ -175,10 +175,22 @@ export const tableFillPayloadSchema = z.object({
 
 export const labelImagePayloadSchema = z.object({
   prompt: z.string().min(3),
+  /** The printed image, with the numbers already drawn into it. */
   assetId: z.string().min(1),
+  /** The image without numbers, so the teacher can move them later. */
+  sourceAssetId: z.string().min(1).optional(),
+  /** Centres of the numbers as fractions of the image size, in the order of `labels`. */
+  spots: z.array(z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })).max(20).optional(),
+  /** Width divided by height, as for image blocks. */
+  ratio: z.number().positive().optional(),
+  widthPercent: z.number().int().min(10).max(100).optional(),
+  /** Offer the labels (in alphabetical order) to choose from. */
+  showLabels: z.boolean().optional(),
   /** Labels of the numbered spots in the image. */
   labels: z.array(z.string().min(1)).min(1).max(20),
 })
+
+export type LabelImagePayload = z.infer<typeof labelImagePayloadSchema>
 
 /* ------------------------------------------------------------------ question */
 
@@ -595,6 +607,11 @@ export function validateQuestionContent(q: QuestionContent): string[] {
       }
       break
     }
+    case 'label_image':
+      if (q.payload.spots && q.payload.spots.length !== q.payload.labels.length) {
+        errors.push(t('core:validation.spotsMismatch'))
+      }
+      break
     default:
       break
   }

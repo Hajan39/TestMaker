@@ -51,7 +51,7 @@ async function shrinkToJpeg(file: File): Promise<Blob> {
  * Safari decodes HEIC itself; Chrome and Firefox cannot, so the iPhone photo
  * is converted by heic2any first (loaded only for HEIC).
  */
-async function decode(file: File): Promise<ImageBitmap> {
+export async function decode(file: File): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file)
   } catch (error) {

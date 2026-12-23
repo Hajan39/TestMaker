@@ -124,6 +124,12 @@ cestu s kontrolou školy — adresa blobu se do prohlížeče nedostane. Když
 nahrání originálu selže, materiál zůstane uložený, jen bez originálu. Bez
 tokenu vše funguje jako dřív a náhled textu taky.
 
+Třetí výjimka jsou obrázky v otázkách (tabulka `assets`): prohlížeč je vyřízne
+a zmenší podle `lib/assetRules.ts` a na server pošle jen výsledek (PNG nebo
+JPEG, typ se pozná z obsahu). Čísla u „Popisu obrázku" se kreslí přímo do
+obrázku při uložení, takže PDF, Word i náhled tisknou totéž; původní obrázek
+zůstává v `sourceAssetId`, aby šla čísla posunout.
+
 **Generuje se ze skupiny, ne ze souboru.** Vstupem generování je téma se všemi
 svými materiály. Materiál označený jako duplicitní obsah se vynechává.
 

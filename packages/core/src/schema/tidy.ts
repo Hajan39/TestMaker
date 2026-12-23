@@ -121,6 +121,13 @@ export function tidyPayload(type: QuestionType, payload: Payload): Payload {
         pairs: pairs.map(([a, b]) => [l.newIndex.get(a) ?? a, r.newIndex.get(b) ?? b]),
       }
     }
+    case 'label_image': {
+      const labels = list('labels')
+      const spots = list('spots')
+      // An empty label with a number in the image is a forgotten answer, not a spare row.
+      if (!labels || spots?.length) return p
+      return { ...p, labels: labels.filter((label) => !isBlank(label)) }
+    }
     default:
       return p
   }

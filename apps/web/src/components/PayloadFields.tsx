@@ -15,6 +15,7 @@ import {
   Textarea,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { LabelImageFields } from './QuestionImages'
 
 type Payload = Record<string, unknown>
 
@@ -428,6 +429,14 @@ export function PayloadFields({
         </div>
       )
     }
+
+    case 'label_image':
+      return (
+        <div className="space-y-3">
+          {prompt}
+          <LabelImageFields payload={payload} onChange={(change) => onChange({ ...payload, ...change })} />
+        </div>
+      )
 
     default:
       return prompt
