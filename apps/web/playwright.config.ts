@@ -19,6 +19,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 const PORT = Number(process.env.E2E_PORT ?? 3100)
 
+// Without a locale (a bare container) Chromium cannot write Czech letters in
+// file names and saves every such download as „download“.
+if (!process.env.LC_ALL && !process.env.LANG) process.env.LC_ALL = 'C.UTF-8'
+
 export default defineConfig({
   testDir: './e2e',
   // Needs a signed-in author and an anonymous visitor — runs in `playwright.login.config.ts`.

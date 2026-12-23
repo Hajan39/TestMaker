@@ -171,10 +171,11 @@ test.describe('topic tiles', () => {
     // Navigation is client-side: the network goes idle before the page swaps
     // (reliably in WebKit), so wait for the class URL.
     await page.waitForURL(/\/tridy\//)
-    await page.waitForLoadState('networkidle')
+    // The home page has a grid of tiles too; without waiting for this name the
+    // check could measure that one and pass for nothing.
+    await expect(page.locator('ul.grid').getByRole('link', { name: /^prirodopis-6_pl-bezobratli/ })).toBeVisible()
 
-    // The library has names like `prirodopis-6_pl-bezobratli-vztahy._test_2018`.
-    const offenders = await page.evaluate(() => {
+    const findOffenders = () => page.evaluate(() => {
       const bad: string[] = []
       const grid = Array.from(document.querySelectorAll('ul.grid')).find(
         (candidate) => candidate.getBoundingClientRect().width > 300,
@@ -188,7 +189,12 @@ test.describe('topic tiles', () => {
         for (const child of Array.from(tile.querySelectorAll('*'))) {
           // Truncated text may have an ellipsis; only text sticking out of the tile is a bug.
           if (getComputedStyle(child).overflowX !== 'visible') continue
-          if (child.getBoundingClientRect().right > limit + 1) {
+          // The visible right edge: a parent that truncates cuts its children off.
+          let right = child.getBoundingClientRect().right
+          for (let parent = child.parentElement; parent && parent !== tile; parent = parent.parentElement) {
+            if (getComputedStyle(parent).overflowX !== 'visible') right = Math.min(right, parent.getBoundingClientRect().right)
+          }
+          if (right > limit + 1) {
             bad.push(`${(child.textContent ?? '').slice(0, 45)} sticks out of the tile`)
           }
         }
@@ -196,7 +202,11 @@ test.describe('topic tiles', () => {
       return bad.slice(0, 5)
     })
 
-    expect(offenders, 'topic name overflows the tile').toEqual([])
+    expect(await findOffenders(), 'topic name overflows the tile').toEqual([])
+
+    // Without truncation the name does stick out — the check above can see it.
+    await page.addStyleTag({ content: '.truncate { overflow: visible !important }' })
+    expect(await findOffenders()).not.toEqual([])
   })
 })
 

@@ -139,7 +139,12 @@ interface Glyph {
 }
 
 async function pagesOf(buffer: Buffer, pageHeight = 842): Promise<Glyph[][]> {
-  const pdfjs = await import('pdfjs-dist')
+  // The same build as the app reads PDFs with; the modern one needs a newer Node.
+  const [pdfjs, worker] = await Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.mjs'),
+  ])
+  ;(globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = worker
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: true }).promise
   const pages: Glyph[][] = []
   for (let p = 1; p <= doc.numPages; p += 1) {
