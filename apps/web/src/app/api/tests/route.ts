@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
@@ -57,6 +58,9 @@ const itemSchema = z.object({
   question: questionContentSchema.nullable().default(null),
 })
 
+/** Far above any real test; stops a request that would store thousands of rows. */
+const MAX_ITEMS = 500
+
 const testSchema = z.object({
   title: z.string().min(1).max(200),
   /** Sharing with colleagues; shared with the school by default (the author can hide it). */
@@ -71,16 +75,24 @@ const testSchema = z.object({
   /** How variant B is built; `null` = defaults. */
   variantOptions: variantOptionsSchema.nullable().default(null),
   showKey: z.boolean().default(true),
-  items: z.array(itemSchema).default([]),
+  items: z.array(itemSchema).max(MAX_ITEMS).default([]),
   /** Written test or worksheet. Set only on creation. */
   kind: testKindSchema.default('pisemka'),
   /** Worksheet topic; checked against the school. Set only on creation. */
   topicId: z.string().min(1).nullable().default(null),
   /** Worksheet brief (JSON per `worksheetBriefSchema`). Set only on creation. */
   brief: z.string().max(40_000).nullable().default(null),
+  /**
+   * Made up by the browser once per new test. A first save sent twice (double
+   * click, a retry after a lost answer) then lands in one test, not two.
+   */
+  createKey: z.string().min(8).max(100).optional(),
 })
 
 type Item = z.infer<typeof itemSchema>
+
+/** The same key always gives the same test id. */
+const idFromKey = (key: string): string => createHash('sha256').update(key).digest('base64url').slice(0, 22)
 
 /**
  * Rejected request body. The editor checks title and items itself, so this is
@@ -178,8 +190,9 @@ export async function POST(request: Request) {
       if (!parsed.success) {
         return Response.json({ error: invalidTest(), detail: parsed.error.issues }, { status: 400 })
       }
-      const id = newId()
-      const { items, kind, topicId: topicInput, brief, ...test } = parsed.data
+      const { items, kind, topicId: topicInput, brief, createKey, ...test } = parsed.data
+      // The key is bound to the account, so nobody can aim it at someone else's test.
+      const id = createKey ? idFromKey(`${account.schoolId}:${account.userId}:${createKey}`) : newId()
       const invalid = checkItems(kind, items)
       if (invalid) return invalid
       if (!(await ownTemplate(account, test.templateId))) return Response.json({ error: invalidTest() }, { status: 400 })
@@ -194,19 +207,22 @@ export async function POST(request: Request) {
 
       // Test and items in one batch — otherwise a failed insert would leave an
       // empty test in the overview.
+      const values = {
+        ...test,
+        kind,
+        topicId: topic?.id ?? null,
+        brief: worksheet ? brief : null,
+        // Nothing on a worksheet is graded — regardless of what the client sends.
+        graded: worksheet ? false : test.graded,
+        gradeId,
+      }
       await db.batch([
-        db.insert(tests).values({
-          id,
-          schoolId: account.schoolId,
-          ownerId: account.userId,
-          ...test,
-          kind,
-          topicId: topic?.id ?? null,
-          brief: worksheet ? brief : null,
-          // Nothing on a worksheet is graded — regardless of what the client sends.
-          graded: worksheet ? false : test.graded,
-          gradeId,
-        }),
+        // The same first save arriving again overwrites the test it created.
+        db
+          .insert(tests)
+          .values({ id, schoolId: account.schoolId, ownerId: account.userId, ...values })
+          .onConflictDoUpdate({ target: tests.id, set: values }),
+        ...(createKey ? [db.delete(testItems).where(eq(testItems.testId, id))] : []),
         ...(rows.length > 0 ? [db.insert(testItems).values(rows)] : []),
       ])
 
@@ -228,7 +244,7 @@ export async function PUT(request: Request) {
   // Kind, topic and brief don't change on edit — the editor doesn't send them
   // and schema defaults would otherwise silently clear them. The only part of
   // a worksheet brief the editor may change is `onlyMaterials`.
-  const schema = testSchema.omit({ kind: true, topicId: true, brief: true }).extend({
+  const schema = testSchema.omit({ kind: true, topicId: true, brief: true, createKey: true }).extend({
     id: z.string().min(1),
     gradeId: z.string().min(1).nullable().optional(),
     onlyMaterials: z.boolean().optional(),

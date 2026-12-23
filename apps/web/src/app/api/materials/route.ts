@@ -107,23 +107,29 @@ export async function POST(request: Request) {
 
     if (prior) {
       // A file at this path was imported before, but with different content —
-      // the old version is replaced so the topic doesn't keep both.
-      await db.delete(materials).where(and(inSchool(account, materials), eq(materials.id, prior.id)))
-      await deleteOriginals([prior.originalPathname])
+      // the old version is replaced so the topic doesn't keep both. It is
+      // deleted below, together with the insert of the new one.
       known.delete(knownKey(prior.topicId, prior.contentHash))
       priorByPath.delete(material.relativePath)
       touchedTopics.add(prior.topicId)
       replaced += 1
     }
+    const deletePrior = (id: string) =>
+      db.delete(materials).where(and(inSchool(account, materials), eq(materials.id, id)))
 
     if (known.has(knownKey(topicId, material.contentHash))) {
+      if (prior) {
+        await deletePrior(prior.id)
+        await deleteOriginals([prior.originalPathname])
+      }
       // The same content is already in this topic (maybe under another file name).
       duplicates += 1
       continue
     }
 
     const id = newId()
-    await db.insert(materials).values({
+    // One batch: if the insert fails, the old version must still be there.
+    const insertNew = db.insert(materials).values({
       id,
       schoolId: account.schoolId,
       createdBy: account.userId,
@@ -142,6 +148,12 @@ export async function POST(request: Request) {
       // generation without her deciding again.
       excluded: prior?.excluded ?? false,
     })
+    if (prior) {
+      await db.batch([deletePrior(prior.id), insertNew])
+      await deleteOriginals([prior.originalPathname])
+    } else {
+      await insertNew
+    }
     known.add(knownKey(topicId, material.contentHash))
     touchedTopics.add(topicId)
     imported += 1

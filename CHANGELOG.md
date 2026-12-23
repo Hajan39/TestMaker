@@ -156,6 +156,18 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Opraveno
 
+- **Odkaz na tisk bez IP adres.** Limit stahování se počítá na test, v databázi
+  pro celé nasazení (150 za 5 minut), a adresa žáka se k němu nepoužívá.
+  Odkaz přestane platit, když je účet autorky zablokovaný.
+- **Nový test se nezaloží dvakrát** ani při dvojkliku nebo opakování po výpadku.
+- **Sloučení témat** nic neztratí: duplicity a otázky se převěsí na stejný
+  materiál v cílovém tématu, pracovní listy a hlavolamy zůstanou u tématu.
+  Dokud nad některým z témat běží generování, sloučit nejde.
+- **Limit AI na účet:** 200 požadavků za hodinu, aby zaseknutá stránka
+  nevyčerpala limit celé škole.
+- **Drobnější:** stejné téma se nezařadí do fronty dvakrát, nová verze souboru
+  nahradí starou až ve chvíli, kdy se uloží, chybná hesla poslaná naráz se
+  počítají všechna a přihlášení neprozradí, který e-mail je registrovaný.
 - **Závěrečná kontrola izolace škol.** Do testu jde uložit jen otázka z banky
   vlastní školy; přihlášená učitelka zpracovává jen frontu generování své
   školy; úprava nebo smazání záznamu, který není, vrací 404 a hromadné akce

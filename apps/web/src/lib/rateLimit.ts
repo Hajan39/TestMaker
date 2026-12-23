@@ -2,7 +2,8 @@
  * Fixed-window counter in memory, for public endpoints that anyone can call.
  * Per server instance only — on Vercel each instance counts on its own, so it
  * caps a flood from one place rather than enforcing an exact quota. Keys
- * should already be hashed when they come from an address.
+ * should already be hashed when they come from an address. Where the limit must
+ * hold for the whole deployment, use `sharedRateLimit.ts`.
  */
 export interface RateLimiter {
   /** Counts one hit; `false` once the key is over its limit in this window. */

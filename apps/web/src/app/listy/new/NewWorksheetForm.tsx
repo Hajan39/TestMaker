@@ -23,6 +23,7 @@ import {
   Textarea,
 } from '@testmaker/ui'
 import { emptyHeader } from '@/components/test-builder/defaults'
+import { newId } from '@/lib/ids'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 import { formatList, t } from '@testmaker/core/i18n'
 import { KindMark } from '@/components/KindMark'
@@ -156,6 +157,9 @@ export function NewWorksheetForm({
     return { id: data.id, dropped: data.dropped }
   }
 
+  // One form makes one worksheet, however many times the request is sent.
+  const createKey = useRef(newId())
+
   async function run(kind: 'generate' | 'blank', values: WorksheetValues) {
     setBusy(kind)
     const brief = { instructions: values.instructions, ownText: values.ownText, onlyMaterials: values.onlyMaterials }
@@ -174,6 +178,7 @@ export function NewWorksheetForm({
             ? formatList((grade?.topics ?? []).filter((item) => values.topicIds.includes(item.id)).map((item) => item.name))
             : values.title
         const { id } = await post('/api/tests', {
+          createKey: createKey.current,
           kind: 'pracovni_list',
           title: name,
           description: null,

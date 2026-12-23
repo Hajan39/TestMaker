@@ -209,5 +209,8 @@
   "regenerateApi": {
     "noteNeedsReason": "Poznámka patří k důvodu — nejdřív vyber, proč se otázka nahrazuje.",
     "questionGone": "Otázka mezitím zmizela, obnov stránku."
-  }
+  },
+  "userLimit_one": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minutu.",
+  "userLimit_few": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minuty.",
+  "userLimit_other": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minut."
 }

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { aiNotConfiguredMessage, isAiConfigured } from '@testmaker/core/ai'
 import { AI_QUESTION_TYPES } from '@testmaker/core/schema'
 import { t } from '@testmaker/core/i18n'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { regenerateWorksheetPart } from '@/lib/tests'
 import { withScope } from '@/lib/user'
 import { reportAiFailure } from '@/lib/aiFailure'
@@ -39,6 +40,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           { status: 400 },
         )
       }
+      const overLimit = await aiLimitResponse(account)
+      if (overLimit) return overLimit
       try {
         const item = await regenerateWorksheetPart(account, id, parsed.data.target, parsed.data.existing, {
           signal: request.signal,

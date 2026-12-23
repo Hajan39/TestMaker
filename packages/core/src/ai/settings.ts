@@ -6,6 +6,12 @@
 export const AI_SETTINGS = {
   /** Ladder used when `AI_MODELS` is missing. */
   defaultModels: ['google:gemini-flash-latest'],
+  /**
+   * AI requests one account may make per hour, all features together. Far above
+   * what a teacher can click through; it stops a runaway script or a stuck
+   * page from using up the whole school's allowance with the provider.
+   */
+  requestsPerUserPerHour: 200,
   /** How many times the AI SDK retries a failed call to one model on its own. */
   maxRetries: 2,
   /**

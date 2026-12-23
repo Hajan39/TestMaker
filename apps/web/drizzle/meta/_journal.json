@@ -85,6 +85,13 @@
       "when": 1797788842727,
       "tag": "0011_stav_vydani",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798015912785,
+      "tag": "0012_sdilene_limity",
+      "breakpoints": true
     }
   ]
 }

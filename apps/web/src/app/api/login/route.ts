@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { t } from '@testmaker/core/i18n'
 import { db, users } from '@/db'
@@ -68,10 +68,12 @@ export async function POST(request: Request) {
     )
   }
 
-  const password = await verifyPassword(parsed.data.password, account?.passwordHash ?? null)
+  // Without an account (or its password) a throw-away hash is computed all the
+  // same: a faster refusal would tell which e-mails are registered.
+  const password = await verifyPassword(parsed.data.password, account?.passwordHash ?? null, { constantWork: true })
   if (!account || !password) {
     await new Promise((resolve) => setTimeout(resolve, WRONG_PASSWORD_DELAY_MS))
-    if (account) await recordFailure(account.id, account.schoolId, account.failedLogins, ip)
+    if (account) await recordFailure(account.id, account.schoolId, ip)
     return Response.json(
       {
         error:
@@ -122,16 +124,20 @@ export async function POST(request: Request) {
 async function recordFailure(
   userId: string,
   schoolId: string,
-  previous: number,
   ip: string,
 ): Promise<void> {
-  const count = previous + 1
-  const lock =
-    count >= LOCK_AFTER_ATTEMPTS ? new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString() : null
-  await db
+  // Counted by the database: guesses sent all at once would each read the same
+  // old number and together count as one.
+  const lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString()
+  const [row] = await db
     .update(users)
-    .set({ failedLogins: count, lockedUntil: lock })
-    .where(and(eq(users.id, userId)))
+    .set({
+      failedLogins: sql`${users.failedLogins} + 1`,
+      lockedUntil: sql`case when ${users.failedLogins} + 1 >= ${LOCK_AFTER_ATTEMPTS} then ${lockedUntil} else null end`,
+    })
+    .where(eq(users.id, userId))
+    .returning({ count: users.failedLogins })
+  const count = row?.count ?? 0
   await writeAudit({
     schoolId,
     userId,

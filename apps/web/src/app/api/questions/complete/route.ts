@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { aiNotConfiguredMessage, completeQuestionAnswers, isAiConfigured } from '@testmaker/core/ai'
 import { t } from '@testmaker/core/i18n'
 import { QUESTION_TYPES } from '@testmaker/core/schema'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { callRecorder } from '@/lib/aiUsage'
 import { reportAiFailure } from '@/lib/aiFailure'
 import { loadTopicSource } from '@/lib/generation'
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return Response.json({ error: t('api:invalidRequest'), detail: parsed.error.issues }, { status: 400 })
     }
+    const overLimit = await aiLimitResponse(account)
+    if (overLimit) return overLimit
     const { topicId, question, allowGeneralKnowledge } = parsed.data
 
     let source: Awaited<ReturnType<typeof loadTopicSource>> = null

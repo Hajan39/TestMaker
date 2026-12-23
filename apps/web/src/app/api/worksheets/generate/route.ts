@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { aiNotConfiguredMessage, AI_SETTINGS, isAiConfigured } from '@testmaker/core/ai'
 import { t } from '@testmaker/core/i18n'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { createGeneratedWorksheet } from '@/lib/tests'
 import { withScope } from '@/lib/user'
 import { reportAiFailure } from '@/lib/aiFailure'
@@ -63,6 +64,8 @@ export async function POST(request: Request) {
           { status: 400 },
         )
       }
+      const overLimit = await aiLimitResponse(account)
+      if (overLimit) return overLimit
       const body = parsed.data
       const source = body.source === 'topic' ? { topicIds: body.topicIds } : { title: body.title, gradeId: body.gradeId }
 

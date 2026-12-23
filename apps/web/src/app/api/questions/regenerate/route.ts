@@ -4,6 +4,7 @@ import { aiNotConfiguredMessage, isAiConfigured } from '@testmaker/core/ai'
 import { t } from '@testmaker/core/i18n'
 import { AI_QUESTION_TYPES, REGENERATE_REASONS, type RegenerateReason } from '@testmaker/core/schema'
 import { db, questions } from '@/db'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { convertQuestion, isTopicBusy, regenerateQuestion, topicBusyMessage } from '@/lib/generation'
 import { inSchool, withScope } from '@/lib/user'
 import { reportAiFailure } from '@/lib/aiFailure'
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: t('api:invalidRequest'), detail: parsed.error.issues }, { status: 400 })
   }
+  const overLimit = await aiLimitResponse(account)
+  if (overLimit) return overLimit
   // A note without a reason has nowhere to go — in the prompt the "why the
   // question is replaced" sentence only hangs off a chosen reason; a bare note makes no sense.
   if (parsed.data.note && !parsed.data.reason) {

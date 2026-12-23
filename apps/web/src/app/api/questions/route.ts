@@ -34,7 +34,7 @@ const updateSchema = z.object({
 })
 
 const bulkSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1),
+  ids: z.array(z.string().min(1)).min(1).max(5000),
   status: z.enum(['draft', 'approved', 'rejected']),
 })
 
@@ -228,6 +228,8 @@ export async function DELETE(request: Request) {
   return withScope(async (account) => {
     const ids = new URL(request.url).searchParams.getAll('id')
     if (ids.length === 0) return Response.json({ error: t('api:invalidRequest') }, { status: 400 })
-    return Response.json({ deleted: await deleteQuestionsWithAssets(account, ids) })
+    const deleted = await deleteQuestionsWithAssets(account, ids)
+    if (deleted === 0) return Response.json({ error: t('library:libraryApi.itemGone') }, { status: 404 })
+    return Response.json({ deleted })
   }, { write: true })
 }

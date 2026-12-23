@@ -1,6 +1,6 @@
 import 'server-only'
 import { and, eq } from 'drizzle-orm'
-import { db, tests } from '@/db'
+import { db, tests, users } from '@/db'
 import { base64urlDecode, base64urlEncode, equalConstantTime, hmac } from './session'
 import type { Scope } from './user'
 
@@ -12,7 +12,9 @@ import type { Scope } from './user'
  * The link is stateless — `base64url(JSON).hex(HMAC-SHA256)` like the session
  * cookie in `lib/session.ts`, signed with `AUTH_SECRET`. No table, so a link
  * cannot be revoked one by one; it stops working when it expires, when the
- * test is deleted, or for all links at once when `AUTH_SECRET` changes.
+ * test is deleted or its author's account is no longer active, or for all links
+ * at once when `AUTH_SECRET` changes. Hiding the test from colleagues does not
+ * stop it: the author handed this link out on purpose.
  */
 
 /** How long a print link works. The dialog, the e-mail and the token all read it from here. */
@@ -76,7 +78,8 @@ export async function verifyShareToken(
  * in one school; the test is looked up by both, so a token can never read
  * another school. Printing then runs as the test's author — she issued the
  * link, so the paper is the same as her own pupil print. `null` for an
- * invalid or expired token and for a test that no longer exists.
+ * invalid or expired token, for a test that no longer exists and for an author
+ * whose account is blocked — nothing prints in the name of a closed account.
  */
 export async function resolveShareToken(
   token: string,
@@ -90,7 +93,8 @@ export async function resolveShareToken(
   const [row] = await db
     .select({ ownerId: tests.ownerId })
     .from(tests)
-    .where(and(eq(tests.id, payload.t), eq(tests.schoolId, payload.s)))
+    .innerJoin(users, eq(users.id, tests.ownerId))
+    .where(and(eq(tests.id, payload.t), eq(tests.schoolId, payload.s), eq(users.status, 'aktivni')))
     .limit(1)
   if (!row) return null
   return {

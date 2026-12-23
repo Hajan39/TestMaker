@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
-import { db, grades, materials, questions, topics } from '@/db'
+import { db, grades, materials, puzzles, questions, tests, topics } from '@/db'
 import { recomputeTopicContent } from '@/lib/duplicates'
+import { isTopicBusy, topicBusyMessage } from '@/lib/generation'
 import { newId } from '@/lib/ids'
 import { deleteOriginals } from '@/lib/originals'
 import { inSchool, withScope, type Scope } from '@/lib/user'
@@ -214,34 +215,68 @@ export async function POST(request: Request) {
   }
   if (!(await schoolTopic(account, sourceId)) || !(await schoolTopic(account, targetId))) return topicNotFound()
 
-  // Content the target topic already has won't fit a second time (the same
-  // content may be in a topic only once) — so it's dropped from the removed topic.
-  const targetHashes = (
-    await db
-      .select({ hash: materials.contentHash })
-      .from(materials)
-      .where(and(inSchool(account, materials), eq(materials.topicId, targetId)))
-  ).map((row) => row.hash)
-  if (targetHashes.length > 0) {
-    const dropped = and(
-      inSchool(account, materials),
-      eq(materials.topicId, sourceId),
-      inArray(materials.contentHash, targetHashes),
-    )
-    const originals = await db.select({ pathname: materials.originalPathname }).from(materials).where(dropped)
-    await db.delete(materials).where(dropped)
-    await deleteOriginals(originals.map((row) => row.pathname))
-  }
+  // A running generation writes into the topic it claimed; merging it away
+  // would cut the run off or throw its queued job out without a word.
+  const busy = (await isTopicBusy(account, sourceId)) ?? (await isTopicBusy(account, targetId))
+  if (busy) return Response.json({ error: topicBusyMessage(busy.who) }, { status: 409 })
 
-  await db
-    .update(materials)
-    .set({ topicId: targetId })
-    .where(and(inSchool(account, materials), eq(materials.topicId, sourceId)))
-  await db
-    .update(questions)
-    .set({ topicId: targetId })
-    .where(and(inSchool(account, questions), eq(questions.topicId, sourceId)))
-  await db.delete(topics).where(and(inSchool(account, topics), eq(topics.id, sourceId)))
+  // Content the target topic already has won't fit a second time (the same
+  // content may be in a topic only once) — so it's dropped from the removed
+  // topic. What pointed at the dropped copy is moved to its twin first:
+  // otherwise the foreign key would clear the link, a duplicate would start
+  // counting as new material and questions would lose their source.
+  const [sourceMaterials, targetMaterials] = await Promise.all(
+    [sourceId, targetId].map((topicId) =>
+      db
+        .select({
+          id: materials.id,
+          hash: materials.contentHash,
+          duplicateOfId: materials.duplicateOfId,
+          pathname: materials.originalPathname,
+        })
+        .from(materials)
+        .where(and(inSchool(account, materials), eq(materials.topicId, topicId))),
+    ),
+  )
+  const twins = new Map(targetMaterials!.map((row) => [row.hash, row]))
+  const dropped = sourceMaterials!.flatMap((row) => {
+    const twin = twins.get(row.hash)
+    return twin ? [{ ...row, twin }] : []
+  })
+
+  // One batch: a failure in between must not leave the topic half merged.
+  await db.batch([
+    db
+      .update(questions)
+      .set({ topicId: targetId })
+      .where(and(inSchool(account, questions), eq(questions.topicId, sourceId))),
+    ...dropped.flatMap(({ id, twin }) => [
+      db
+        .update(materials)
+        .set({ duplicateOfId: twin.duplicateOfId ?? twin.id })
+        .where(and(inSchool(account, materials), eq(materials.duplicateOfId, id))),
+      db
+        .update(questions)
+        .set({ materialId: twin.id })
+        .where(and(inSchool(account, questions), eq(questions.materialId, id))),
+      db.delete(materials).where(and(inSchool(account, materials), eq(materials.id, id))),
+    ]),
+    db
+      .update(materials)
+      .set({ topicId: targetId })
+      .where(and(inSchool(account, materials), eq(materials.topicId, sourceId))),
+    // Worksheets and puzzles made from the topic keep belonging to it.
+    db
+      .update(tests)
+      .set({ topicId: targetId })
+      .where(and(inSchool(account, tests), eq(tests.topicId, sourceId))),
+    db
+      .update(puzzles)
+      .set({ topicId: targetId })
+      .where(and(inSchool(account, puzzles), eq(puzzles.topicId, sourceId))),
+    db.delete(topics).where(and(inSchool(account, topics), eq(topics.id, sourceId))),
+  ])
+  await deleteOriginals(dropped.map((row) => row.pathname))
 
   await recomputeTopicContent(account, targetId)
 

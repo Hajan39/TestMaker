@@ -296,7 +296,8 @@ prostředí:
 | `MAIL_FROM_NAME` | volitelně, jméno odesílatele; výchozí „TestMaker“ |
 
 Odkaz na tisk platí 7 dní a podepisuje se `AUTH_SECRET` — změnou tajemství
-přestanou platit všechny vydané odkazy. E-mail přes Brevo zapneš takto:
+přestanou platit všechny vydané odkazy. Odkaz přestane platit i tehdy, když je
+účet autorky zablokovaný; skrytí testu před kolegyněmi ho nezruší. E-mail přes Brevo zapneš takto:
 1. Založ si účet na brevo.com (bezplatný tarif stačí).
 2. V **Senders, Domains & Dedicated IPs** přidej a ověř adresu odesílatele — tu dej do `MAIL_FROM`.
 3. V **SMTP & API → API keys** vytvoř klíč a dej ho do `BREVO_API_KEY`.
