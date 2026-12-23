@@ -2,7 +2,7 @@
 
 import { useId } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Loader2 } from 'lucide-react'
@@ -71,7 +71,10 @@ export function AdjustedPrintDialog({
     staleTime: Infinity,
     retry: false,
   })
-  const list = questions.data?.list ?? []
+  const onB = useWatch({ control, name: 'variant' }) === 'B'
+  const list = (questions.data?.list ?? [])
+    .map((question) => ({ ...question, number: (onB ? question.numberB : null) ?? question.number }))
+    .sort((a, b) => a.number - b.number)
   const download = useMutation({
     mutationFn: async (values: AdjustedForm) => {
       const id = questions.data?.id
@@ -173,10 +176,8 @@ export function AdjustedPrintDialog({
                               )
                             }
                           />
-                          {/* In variant B the order differs, so a number would point at another task. */}
                           <span className="min-w-0 flex-1 truncate">
-                            {variants === 2 ? null : `${question.number}. `}
-                            {question.prompt}
+                            {question.number}. {question.prompt}
                           </span>
                         </label>
                       </li>

@@ -10,6 +10,8 @@ import { isUsableMaterial } from '@/lib/materials'
 import { originalsConfigured } from '@/lib/originals'
 import { TopicWorkspace } from './TopicWorkspace'
 import { inSchool, pageAccount } from '@/lib/user'
+import { loadTopicOutcomes } from '@/lib/outcomes'
+import { loadQuestionSuccess } from '@/lib/results'
 
 export const dynamic = 'force-dynamic'
 
@@ -81,6 +83,8 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
     questionList.items.map((question) => question.id),
   )
 
+  const [success, outcomes] = await Promise.all([loadQuestionSuccess(account, id), loadTopicOutcomes(account, id)])
+
   // Easier and harder versions by root — for the „Verze: …" row on the card.
   // Roots (not the questions themselves): a version's card needs to find its
   // siblings' versions too, not just its own, and `loadVariantLinks` looks up
@@ -104,6 +108,8 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
         questions={questionList.items}
         usableQuestionCount={usableQuestionCount}
         usage={usage}
+        success={success}
+        outcomes={outcomes}
         rejectedCount={rejectedCount}
         variantLinks={variantLinks}
         listTruncated={questionList.truncated}

@@ -507,5 +507,36 @@
   "meta": {
     "topic": "Téma – TestMaker",
     "class": "Třída – TestMaker"
+  },
+  "outcomes": {
+    "title": "Výstupy RVP",
+    "empty": "Pro tenhle ročník tu zatím žádné výstupy nejsou.",
+    "paste": "Výstupy pro tenhle ročník",
+    "pasteHint": "Vlož je ze svého ŠVP, každý na samostatný řádek. Kód na začátku není povinný. Když vložíš kód, který tu už je, změní se jen jeho text.",
+    "add": "Přidat výstupy",
+    "addMore": "Přidat výstupy",
+    "nothingPasted": "Vlož aspoň jeden výstup, každý na samostatný řádek.",
+    "added_one": "Přidán {{count}} výstup.",
+    "added_few": "Přidány {{count}} výstupy.",
+    "added_other": "Přidáno {{count}} výstupů.",
+    "addFailed": "Výstupy se nepodařilo přidat.",
+    "byTopicHint": "Otázky se k výstupu počítají podle témat, která k němu přiřadíš.",
+    "allCovered_one": "Výstup má aspoň jednu otázku.",
+    "allCovered_few": "Všechny {{count}} výstupy mají aspoň jednu otázku.",
+    "allCovered_other": "Všech {{count}} výstupů má aspoň jednu otázku.",
+    "uncovered_one": "{{count}} výstup z {{total}} nemá žádnou otázku.",
+    "uncovered_few": "{{count}} výstupy z {{total}} nemají žádnou otázku.",
+    "uncovered_other": "{{count}} výstupů z {{total}} nemá žádnou otázku.",
+    "onlyUncovered": "Jen výstupy bez otázky",
+    "noTopic": "Zatím bez tématu",
+    "noQuestion": "Bez otázky",
+    "assign": "Témata",
+    "assignLabel": "Přiřadit témata k výstupu {{name}}",
+    "assignFailed": "Témata se nepodařilo přiřadit.",
+    "delete": "Smazat výstup",
+    "deleteTitle": "Smazat výstup {{name}}?",
+    "deleteHint": "Témata ani otázky se nesmažou.",
+    "deleteFailed": "Výstup se nepodařilo smazat.",
+    "gone": "Tahle třída nebo výstup už neexistuje. Načti stránku znovu."
   }
 }

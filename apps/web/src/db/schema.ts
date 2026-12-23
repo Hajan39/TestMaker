@@ -265,6 +265,39 @@ export const topics = sqliteTable(
   ],
 )
 
+/**
+ * Expected outcomes of a class, pasted by the school from its own curriculum.
+ * Questions belong to them through their topic, not one by one — nobody would
+ * keep tagging hundreds of questions.
+ */
+export const outcomes = sqliteTable(
+  'outcomes',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    gradeId: text('grade_id').notNull().references(() => grades.id, { onDelete: 'cascade' }),
+    /** E.g. "M-5-1-01"; empty when the school does not use codes. */
+    code: text('code').notNull().default(''),
+    text: text('text').notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (table) => [index('outcomes_grade_idx').on(table.schoolId, table.gradeId)],
+)
+
+export const topicOutcomes = sqliteTable(
+  'topic_outcomes',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    topicId: text('topic_id').notNull().references(() => topics.id, { onDelete: 'cascade' }),
+    outcomeId: text('outcome_id').notNull().references(() => outcomes.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('topic_outcomes_pair_idx').on(table.topicId, table.outcomeId),
+    index('topic_outcomes_outcome_idx').on(table.outcomeId),
+  ],
+)
+
 export const materials = sqliteTable(
   'materials',
   {
@@ -757,6 +790,48 @@ export const aiCalls = sqliteTable(
   (table) => [
     index('ai_calls_created_idx').on(table.createdAt),
     index('ai_calls_school_idx').on(table.schoolId, table.createdAt),
+  ],
+)
+
+/**
+ * How one class did on a test: only counts, never a pupil. The author of the
+ * record is the only one who sees it; the bank shows sums across the school.
+ */
+export const testResults = sqliteTable(
+  'test_results',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    ownerId: text('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    /** The counts stay with the questions after the test is deleted. */
+    testId: text('test_id').references(() => tests.id, { onDelete: 'set null' }),
+    /** The teacher's own name for the group, e.g. "6. A". */
+    label: text('label').notNull(),
+    pupils: integer('pupils').notNull(),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (table) => [index('test_results_test_idx').on(table.schoolId, table.testId, table.ownerId)],
+)
+
+export const testResultItems = sqliteTable(
+  'test_result_items',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    resultId: text('result_id').notNull().references(() => testResults.id, { onDelete: 'cascade' }),
+    /**
+     * Item of the test. No foreign key on purpose: saving a test deletes its
+     * items and writes them back under the same ids — a cascade would take
+     * the results with them.
+     */
+    itemId: text('item_id').notNull(),
+    questionId: text('question_id').references(() => questions.id, { onDelete: 'set null' }),
+    /** Pupils who did not get full points. */
+    wrong: integer('wrong').notNull(),
+  },
+  (table) => [
+    uniqueIndex('test_result_items_item_idx').on(table.resultId, table.itemId),
+    index('test_result_items_question_idx').on(table.schoolId, table.questionId),
   ],
 )
 

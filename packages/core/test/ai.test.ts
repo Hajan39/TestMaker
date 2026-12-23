@@ -506,6 +506,19 @@ describe('salvaging a failed answer', () => {
   })
 })
 
+describe('weak spots in the prompt', () => {
+  it('are listed only when pupils got something wrong', () => {
+    const base = {
+      text: 'Hrtan je tvořen chrupavkami.', topicName: 'Dýchání', subjectName: 'Přírodopis', gradeName: null,
+      count: 1, types: ['open' as const], difficulty: 'mix' as const,
+    }
+    expect(buildUserPrompt(base)).not.toContain('nejvíc chybovali')
+    const prompt = buildUserPrompt({ ...base, weakSpots: ['Z čeho je hrtan? → z chrupavek'] })
+    expect(prompt).toContain('nejvíc chybovali')
+    expect(prompt).toContain('- Z čeho je hrtan? → z chrupavek')
+  })
+})
+
 describe('avoid list in the prompt', () => {
   it('keeps fresh questions from the running generation even for a topic with a long history', () => {
     // Simulates the reported state: the topic already has 40 old questions,

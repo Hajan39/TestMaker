@@ -216,6 +216,14 @@
 }
 
 /* Screen title — the single definition for the whole app. */
+/* Heading of a card or a part of a page — one look everywhere. */
+.ui-section-title {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
 .ui-page-title {
   font-size: 19px;
   font-weight: 700;

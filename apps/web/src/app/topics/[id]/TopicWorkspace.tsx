@@ -32,6 +32,7 @@ import { errorMessage } from '@/lib/requestJson'
 import { materialExhausted } from '@/lib/queueSummary'
 import { isUsableMaterial, MIN_GENERATE_CHARS } from '@/lib/materials'
 import { useCanEdit, useCanManage } from '@/components/Permissions'
+import type { QuestionSuccess } from '@/lib/questionSuccess'
 
 export function TopicWorkspace({
   topic,
@@ -40,6 +41,8 @@ export function TopicWorkspace({
   questions,
   usableQuestionCount,
   usage,
+  success,
+  outcomes,
   rejectedCount,
   variantLinks,
   listTruncated,
@@ -59,6 +62,9 @@ export function TopicWorkspace({
   usableQuestionCount: number
   /** Tests that already contain the questions — only those the caller can see. */
   usage: Record<string, TestUsage[]>
+  success: Record<string, QuestionSuccess>
+  /** Expected outcomes the topic covers; nothing is shown when the class uses none. */
+  outcomes: { id: string; code: string; text: string }[]
   /** Number of the topic's deleted (rejected) questions — for the „Smazané" toggle. */
   rejectedCount: number
   /** Easier and harder versions by root, for the „Verze: …" row on the question card. */
@@ -268,6 +274,15 @@ export function TopicWorkspace({
             </Button>
           ) : null}
         </div>
+        {outcomes.length > 0 ? (
+          <p className="mt-1 text-xs text-fg-muted" data-testid="topic-outcomes">
+            <Link href={`/tridy/${topic.gradeId}/vystupy`} className="underline hover:no-underline">
+              {t('library:outcomes.title')}
+            </Link>
+            {': '}
+            {outcomes.map((outcome) => outcome.code || outcome.text).join(', ')}
+          </p>
+        ) : null}
       </div>
 
       {/* Rename, regrade, merge and delete — right under the name they change,
@@ -420,6 +435,7 @@ export function TopicWorkspace({
           defaultTemplateId={defaultTemplateId}
           questions={shownQuestions}
           usage={usage}
+          success={success}
           rejectedCount={rejectedCount}
           variantLinks={variantLinks}
           freshIds={freshIds}

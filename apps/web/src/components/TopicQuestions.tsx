@@ -25,6 +25,7 @@ import { useCanEdit } from '@/components/Permissions'
 import { rejectQuestions, restoreStatuses } from '@/lib/questionStatusClient'
 import { errorMessage } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
+import type { QuestionSuccess } from '@/lib/questionSuccess'
 
 interface Filters {
   type: QuestionType | ''
@@ -71,6 +72,7 @@ export const TopicQuestions = forwardRef<
     questions: Question[]
     /** Tests that already contain the question — only those visible to the caller. Missing key = none. */
     usage: Record<string, TestUsage[]>
+    success: Record<string, QuestionSuccess>
     /**
      * Number of the topic's deleted (rejected) questions, loaded with the page.
      * The list of deleted cards is fetched separately, only once the toggle is on.
@@ -84,7 +86,7 @@ export const TopicQuestions = forwardRef<
     /** Questions generated on this page visit — tinted so the teacher sees what is new. */
     freshIds?: ReadonlySet<string>
   }
->(function TopicQuestions({ topic, defaultTemplateId, questions, usage, rejectedCount, variantLinks, freshIds }, ref) {
+>(function TopicQuestions({ topic, defaultTemplateId, questions, usage, success, rejectedCount, variantLinks, freshIds }, ref) {
   const router = useRouter()
   const canEdit = useCanEdit()
   const [creating, setCreating] = useState(false)
@@ -587,6 +589,7 @@ export const TopicQuestions = forwardRef<
                 selected={cart.has(question.id)}
                 busy={busyIds.has(question.id)}
                 usage={usage[question.id]}
+                success={success[question.id]}
                 versions={versionsFor(question)}
                 onEditStart={() => setEditingId(question.id)}
                 onEditCancel={() => setEditingId(null)}

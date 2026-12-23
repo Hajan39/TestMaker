@@ -50,6 +50,8 @@ export const TABLES = {
   subjects: schema.subjects,
   grades: schema.grades,
   topics: schema.topics,
+  outcomes: schema.outcomes,
+  topic_outcomes: schema.topicOutcomes,
   materials: schema.materials,
   assets: schema.assets,
   questions: schema.questions,
@@ -58,6 +60,8 @@ export const TABLES = {
   prompt_rules: schema.promptRules,
   tests: schema.tests,
   test_items: schema.testItems,
+  test_results: schema.testResults,
+  test_result_items: schema.testResultItems,
 } as const
 
 export type TableName = keyof typeof TABLES

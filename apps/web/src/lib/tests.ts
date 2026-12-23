@@ -39,6 +39,7 @@ import {
   type WorksheetTarget,
 } from '@testmaker/core/ai'
 import { formatList, t } from '@testmaker/core/i18n'
+import { printedItems } from '@testmaker/core/pdf/layout'
 import { editableTest, inSchool, visibleTest, ownedBy, type Scope } from './user'
 import { loadTopicSource } from './generation'
 import { newId } from './ids'
@@ -441,22 +442,24 @@ export async function loadTestItems(
 export interface NumberedQuestion {
   /** Id of the test item, not of the bank question. */
   id: string
-  /** Number on the paper, from 1. */
+  /** Number on paper A, from 1. */
   number: number
+  /** Number on paper B, `null` for a test with one variant. */
+  numberB: number | null
   prompt: string
-  points: number
 }
 
-/** The test's questions with the numbers they have on paper (variant A). */
-export function numberedQuestions(items: ResolvedTestItem[]): NumberedQuestion[] {
-  return items
-    .filter((item) => item.kind === 'question' && item.question)
-    .map((item, index) => ({
-      id: item.id,
-      number: index + 1,
-      prompt: item.question!.payload.prompt,
-      points: item.pointsOverride ?? item.question!.points,
-    }))
+/** The test's questions with the numbers they have on paper. */
+export function numberedQuestions(test: Test, items: ResolvedTestItem[]): NumberedQuestion[] {
+  const onPaper = (variant: 'A' | 'B') =>
+    printedItems(items, variant, test).filter((item) => item.kind === 'question' && item.question)
+  const inB = test.variants === 2 ? new Map(onPaper('B').map((item, index) => [item.id, index + 1])) : null
+  return onPaper('A').map((item, index) => ({
+    id: item.id,
+    number: index + 1,
+    numberB: inB?.get(item.id) ?? null,
+    prompt: item.question!.payload.prompt,
+  }))
 }
 
 /** Images used in the test as data URLs — react-pdf embeds them directly. */

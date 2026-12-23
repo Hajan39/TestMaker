@@ -71,6 +71,39 @@ test('the adjusted copy asks for exactly what was chosen', async ({ page }) => {
   await expect(dialog).toBeHidden()
 })
 
+test('results of a class: from the numbers to practice of what went badly', async ({ page }) => {
+  const id = await createTest(page.request, `Výsledky ${Date.now()}`)
+  await page.goto(`/tests/${id}`)
+  await page.getByRole('link', { name: 'Výsledky třídy' }).click()
+  const form = page.getByTestId('result-form')
+  await form.getByLabel('Třída', { exact: true }).fill('6. A')
+  await form.getByLabel('Počet žáků').fill('20')
+  await form.getByLabel(/^1\. /).fill('15')
+  await form.getByLabel(/^2\. /).fill('25')
+  await form.getByRole('button', { name: 'Uložit' }).click()
+  await expect(page.getByTestId('result-count-error')).toBeVisible()
+  await form.getByLabel(/^2\. /).fill('1')
+  await form.getByRole('button', { name: 'Uložit' }).click()
+
+  await expect(form).toBeHidden()
+  await expect(page.getByTestId('results-summary')).toHaveAttribute('data-weak', '1')
+  // The worst first.
+  const rows = page.getByTestId('result-question')
+  await expect(rows.first()).toHaveAttribute('data-percent', '25')
+  await expect(rows.nth(1)).toHaveAttribute('data-percent', '95')
+
+  await page.getByRole('button', { name: 'Procvičit, co se nepovedlo' }).click()
+  await expect(page).toHaveURL(/\/listy\/[^/]+$/)
+  await expect(page.getByTestId('question-prompt')).toHaveCount(1)
+
+  // The record can go again; the success then leaves the bank too.
+  await page.goto(`/tests/${id}/vysledky`)
+  await page.getByTestId('class-result').getByRole('button', { name: 'Smazat' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Smazat' }).click()
+  await expect(page.getByTestId('class-result')).toBeHidden()
+  await expect(page.getByTestId('result-form')).toBeVisible()
+})
+
 test('a test from a brief: by time, from easy to hard, with one question swapped', async ({ page }) => {
   await page.goto('/tests/new')
   await page.getByRole('button', { name: 'Sestavit podle zadání' }).click()

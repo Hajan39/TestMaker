@@ -6,6 +6,8 @@ import type { Question } from '@testmaker/core/schema'
 import { Button, Checkbox, QuestionPreview } from '@testmaker/ui'
 import { QuestionEditorForm } from '@/components/QuestionEditor'
 import { RegenerateButton } from '@/components/RegenerateButton'
+import { SuccessLabel } from '@/components/SuccessLabel'
+import type { QuestionSuccess } from '@/lib/questionSuccess'
 import type { TestUsage } from '@/components/TopicQuestions'
 import { t } from '@testmaker/core/i18n'
 
@@ -25,6 +27,7 @@ export function QuestionCard({
   selected,
   busy,
   usage,
+  success,
   versions,
   onEditStart,
   onEditCancel,
@@ -48,6 +51,8 @@ export function QuestionCard({
   busy: boolean
   /** Tests that already contain the question — only those visible to the caller. */
   usage: TestUsage[] | undefined
+  /** How classes did on it; absent until enough pupils had it. */
+  success?: QuestionSuccess
   /**
    * Easier and harder versions of the root the question belongs to (or is
    * itself) — for the „Verze: …" row. Empty when the question has no versions.
@@ -118,6 +123,7 @@ export function QuestionCard({
       <div className="min-w-0 flex-1">
         <QuestionPreview question={question} />
         <TestUsageLabel usage={usage} />
+        <SuccessLabel success={success} />
         <VersionsLabel versions={versions} onJump={onJumpToVersion} />
       </div>
       {canEdit ? (

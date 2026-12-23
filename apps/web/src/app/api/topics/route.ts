@@ -1,6 +1,6 @@
 import { and, asc, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
-import { db, grades, materials, puzzles, questions, tests, topics } from '@/db'
+import { db, grades, materials, puzzles, questions, tests, topicOutcomes, topics } from '@/db'
 import { recomputeTopicContent } from '@/lib/duplicates'
 import { isTopicBusy, topicBusyMessage } from '@/lib/generation'
 import { newId } from '@/lib/ids'
@@ -244,6 +244,11 @@ export async function POST(request: Request) {
     return twin ? [{ ...row, twin }] : []
   })
 
+  const links = await db
+    .select({ outcomeId: topicOutcomes.outcomeId })
+    .from(topicOutcomes)
+    .where(and(inSchool(account, topicOutcomes), eq(topicOutcomes.topicId, sourceId)))
+
   // One batch: a failure in between must not leave the topic half merged.
   await db.batch([
     db
@@ -274,6 +279,13 @@ export async function POST(request: Request) {
       .update(puzzles)
       .set({ topicId: targetId })
       .where(and(inSchool(account, puzzles), eq(puzzles.topicId, sourceId))),
+    // The questions now count towards the target topic, so its outcomes do too.
+    ...links.map(({ outcomeId }) =>
+      db
+        .insert(topicOutcomes)
+        .values({ id: newId(), schoolId: account.schoolId, topicId: targetId, outcomeId })
+        .onConflictDoNothing(),
+    ),
     db.delete(topics).where(and(inSchool(account, topics), eq(topics.id, sourceId))),
   ])
   await deleteOriginals(dropped.map((row) => row.pathname))

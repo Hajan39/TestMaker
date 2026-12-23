@@ -3,7 +3,9 @@ import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { Question, QuestionStatus } from '@testmaker/core/schema'
 import { db, grades, questions, subjects, topics } from '@/db'
 import { inSchool, type Scope } from './user'
+import type { QuestionSuccess } from './questionSuccess'
 import { toQuestion } from './questions'
+import { loadQuestionSuccess } from './results'
 
 export interface PickerTopic {
   id: string
@@ -14,6 +16,8 @@ export interface PickerTopic {
   gradeId: string
   name: string
   questions: Question[]
+  /** How classes did on the questions, by question id; only those with enough pupils. */
+  success: Record<string, QuestionSuccess>
 }
 
 /**
@@ -57,6 +61,7 @@ export async function loadPickerTopics(
     .where(and(inSchool(scope, questions), inArray(questions.status, statuses)))
     .orderBy(asc(subjects.name), asc(grades.position), asc(topics.name), asc(questions.createdAt))
 
+  const success = await loadQuestionSuccess(scope)
   const byTopic = new Map<string, PickerTopic>()
   for (const row of rows) {
     let entry = byTopic.get(row.topicId)
@@ -69,10 +74,13 @@ export async function loadPickerTopics(
         gradeId: row.gradeId,
         name: row.topicName,
         questions: [],
+        success: {},
       }
       byTopic.set(row.topicId, entry)
     }
     entry.questions.push(toQuestion(row.question))
+    const known = success[row.question.id]
+    if (known) entry.success[row.question.id] = known
   }
 
   return [...byTopic.values()]

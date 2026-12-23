@@ -21,6 +21,11 @@ export interface GenerationRequest {
    */
   avoid?: string[]
   /**
+   * Questions of the topic most pupils got wrong (`questionSummary`) — the
+   * model should come back to that subject matter from another side.
+   */
+  weakSpots?: string[]
+  /**
    * Quote (`evidence.quote`) of the question being replaced. When set,
    * generation uses the chunk containing that quote — the replacement should
    * cover the same subject matter.
@@ -179,6 +184,15 @@ export function buildUserPrompt(request: GenerationRequest): string {
       'Ptej se na fakta a pojmy z materiálu, na které se tu ještě nikdo neptá. Neptej se na totéž jinými slovy,',
       'neptej se na stejnou odpověď z druhé strany a střídej, na co se ptáš (pojem, příčina, následek, pořadí, srovnání, příklad).',
       ...request.avoid.slice(0, AI_SETTINGS.avoidLimit).map((q) => `- ${truncateAvoidItem(q)}`),
+    )
+  }
+
+  if (request.weakSpots?.length) {
+    sections.push(
+      '',
+      'V těchto otázkách žáci nejvíc chybovali (zadání → správná odpověď). Pokud to materiál dovolí,',
+      'věnuj části nových otázek stejnou látku, ale ptej se jinak a na jiný fakt než tyto otázky.',
+      ...request.weakSpots.slice(0, AI_SETTINGS.weakSpots).map((q) => `- ${truncateAvoidItem(q)}`),
     )
   }
 
