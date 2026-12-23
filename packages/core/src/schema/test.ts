@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { withNumbers } from '../math/numbers'
 import { t } from '../i18n'
 import { questionContentSchema, type Question, type QuestionContent } from './question'
 import { parsePuzzleSnapshot, toPuzzleSnapshot, type Puzzle, type PuzzleContent } from './puzzle'
@@ -214,6 +215,11 @@ export function answerLines(
   return typeof payload.lines === 'number' ? payload.lines : 1
 }
 
+/** Types whose space for writing is set in lines, so a test can give more or less of it. */
+export function hasWritingSpace(type: string): boolean {
+  return type === 'open' || type === 'draw' || type === 'calculation'
+}
+
 /**
  * The question as this test prints it: item settings that change the
  * content (a hidden word bank) applied to the question. The PDF, its page
@@ -222,7 +228,10 @@ export function answerLines(
 export function itemQuestion<Q extends { type: string; payload: unknown }>(
   question: Q,
   item: { wordBankHidden?: boolean },
+  variant: 'A' | 'B' = 'A',
 ): Q {
+  // Changing numbers are filled in here, so paper, key, Word and preview agree.
+  if (question.type === 'calculation') return withNumbers(question as unknown as QuestionContent, variant) as unknown as Q
   if (!item.wordBankHidden || question.type !== 'fill_blank') return question
   return { ...question, payload: { ...(question.payload as object), wordBank: [] } }
 }

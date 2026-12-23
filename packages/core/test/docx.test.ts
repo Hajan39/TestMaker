@@ -193,3 +193,27 @@ describe('Word export', () => {
     expect(xml.match(/w:sz="12" w:space="0" w:color="111111"/g)).toHaveLength(3 * 4)
   })
 })
+
+describe('calculations and formulas', () => {
+  it('fractions and roots are Word equations and squares are a table with the printed numbers', async () => {
+    const question = makeQuestion({
+      type: 'calculation',
+      payload: {
+        prompt: 'Vypočítej {[a]}/{2} + √{16}.',
+        lines: 3,
+        background: 'grid',
+        steps: true,
+        answer: '?',
+        formula: 'a / 2 + 4',
+        variables: [{ name: 'a', min: 6, max: 6, step: 1 }],
+      },
+    })
+    const zip = await JSZip.loadAsync(await render({ items: [item({ question })] }))
+    const xml = await zip.file('word/document.xml')!.async('string')
+    expect(new DOMParser().parseFromString(xml, 'application/xml').querySelector('parsererror')).toBeNull()
+    expect(xml).toContain('<m:num><m:r><m:t xml:space="preserve">6</m:t></m:r></m:num>')
+    expect(xml).toContain('<m:rad>')
+    expect(xml).not.toContain('[a]')
+    for (const label of ['Zápis:', 'Výpočet:', 'Odpověď:']) expect(xml).toContain(label)
+  })
+})

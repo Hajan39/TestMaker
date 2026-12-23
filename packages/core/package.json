@@ -15,6 +15,7 @@
     "./pdf/node": "./src/pdf/node.ts",
     "./pdf/layout": "./src/pdf/layout.ts",
     "./pdf/protection": "./src/pdf/protection.ts",
+    "./math": "./src/math/index.ts",
     "./docx": "./src/docx/index.ts",
     "./puzzle": "./src/puzzle/index.ts",
     "./i18n": "./src/i18n/index.ts",

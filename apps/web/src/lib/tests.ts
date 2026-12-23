@@ -1,4 +1,5 @@
 import 'server-only'
+import { plainMath } from '@testmaker/core/math'
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import {
   parseItemContent,
@@ -458,7 +459,7 @@ export function numberedQuestions(test: Test, items: ResolvedTestItem[]): Number
     id: item.id,
     number: index + 1,
     numberB: inB?.get(item.id) ?? null,
-    prompt: item.question!.payload.prompt,
+    prompt: plainMath(item.question!.payload.prompt),
   }))
 }
 

@@ -3,7 +3,14 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { AI_QUESTION_TYPES, questionTypeLabel, type QuestionType } from '@testmaker/core/schema'
+import {
+  AI_QUESTION_TYPES,
+  BASIC_AI_TYPES,
+  hasCalculations,
+  questionTypeLabel,
+  subjectProfile,
+  type QuestionType,
+} from '@testmaker/core/schema'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import {
   Button,
@@ -131,6 +138,11 @@ export function GenerateSettingsForm({
   )
 }
 
+/** Types that can be ticked in a subject; without one (bulk generation) all of them. */
+export function offeredTypes(subjectName?: string): readonly QuestionType[] {
+  return subjectName === undefined || hasCalculations(subjectName) ? AI_QUESTION_TYPES : BASIC_AI_TYPES
+}
+
 /**
  * Which question types to generate — in a topic and in bulk generation alike.
  * An empty choice is allowed while clicking, but explained right here and the
@@ -141,13 +153,18 @@ export function QuestionTypesField({
   value,
   onChange,
   disabled,
+  subjectName,
 }: {
   value: QuestionType[]
   onChange: (next: QuestionType[]) => void
   disabled?: boolean
+  /** Calculations are offered only in subjects that have them; without a subject always. */
+  subjectName?: string
 }) {
   const errorId = useId()
-  const empty = value.length === 0
+  const offered = offeredTypes(subjectName)
+  const empty = !offered.some((type) => value.includes(type))
+  const profile = subjectProfile(subjectName)
   // Kept in `AI_QUESTION_TYPES` order — generation schedules types in that order (`distributeTypes`).
   const toggle = (type: QuestionType) =>
     onChange(AI_QUESTION_TYPES.filter((item) => (item === type ? !value.includes(item) : value.includes(item))))
@@ -156,10 +173,11 @@ export function QuestionTypesField({
     <fieldset aria-describedby={empty ? errorId : undefined} aria-invalid={empty || undefined}>
       <legend className="ui-label mb-2">{t('generation:generateDialog.types')}</legend>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        {AI_QUESTION_TYPES.map((type) => (
+        {offered.map((type) => (
           <label key={type} className="flex items-center gap-1.5 text-sm text-fg-soft">
             <Checkbox checked={value.includes(type)} disabled={disabled} onCheckedChange={() => toggle(type)} />
             {questionTypeLabel(type)}
+            {type === 'calculation' && subjectName === undefined ? t('generation:generateDialog.calculationSubjects') : null}
           </label>
         ))}
         {/* There are nine types; clicking them back one by one is needless work. */}
@@ -167,13 +185,18 @@ export function QuestionTypesField({
           type="button"
           size="sm"
           variant="ghost"
-          disabled={disabled || value.length === AI_QUESTION_TYPES.length}
+          disabled={disabled || offered.every((type) => value.includes(type))}
           className="h-6 px-1.5 text-xs"
           onClick={() => onChange([...AI_QUESTION_TYPES])}
         >
           {t('generation:generateDialog.selectAll')}
         </Button>
       </div>
+      {profile.kind === 'language' ? (
+        <p className="mt-1.5 text-sm text-fg-muted" data-testid="generate-language">
+          {t(`generation:generateDialog.language.${profile.language}`)}
+        </p>
+      ) : null}
       {empty ? (
         <p id={errorId} className="mt-1.5 text-sm text-danger" data-testid="generate-types-error">
           {t('generation:generateDialog.typesRequired')}
@@ -193,6 +216,12 @@ export function QuestionTypesField({
 const useTypesStore = create<{ types: QuestionType[]; setTypes: (types: QuestionType[]) => void }>()(
   persist((set) => ({ types: [...AI_QUESTION_TYPES], setTypes: (types) => set({ types }) }), {
     name: 'testmaker:typy-otazek',
+    // Choices stored before calculations existed could not have left them out on purpose.
+    version: 1,
+    migrate: (stored) => {
+      const types = (stored as { types?: unknown } | undefined)?.types
+      return Array.isArray(types) ? { types: [...types, 'calculation'] } : {}
+    },
     storage: createJSONStorage(() => localStorage),
     partialize: (store) => (store.types.length > 0 ? { types: store.types } : {}),
     merge: (stored, current) => {

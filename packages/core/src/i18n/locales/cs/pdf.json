@@ -22,7 +22,9 @@
     "statement": "Tvrzení",
     "wordBank": "Nabídka: {{words}}",
     "matchingHint": "Do rámečku napiš písmeno možnosti vpravo, která patří k položce vlevo.",
-    "orderingHint": "Do rámečku napiš pořadové číslo (1, 2, 3, …), v jakém pořadí položky jdou za sebou."
+    "orderingHint": "Do rámečku napiš pořadové číslo (1, 2, 3, …), v jakém pořadí položky jdou za sebou.",
+    "record": "Zápis:",
+    "working": "Výpočet:"
   },
   "puzzle": {
     "notInGrid": "{{word}}: v mřížce není",

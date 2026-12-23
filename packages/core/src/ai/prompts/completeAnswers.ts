@@ -1,9 +1,10 @@
 import { countBlanks, questionTypeLabel, type QuestionType } from '../../schema/question'
+import { subjectProfile } from '../../schema/subject'
 import { AI_SETTINGS } from '../settings'
-import { describeGradeAudience } from './questions'
+import { describeGradeAudience, LANGUAGE_ADVERBS } from './questions'
 
 /** Types whose answers can be completed — everything the editor offers except image labelling. */
-export type CompletableType = Exclude<QuestionType, 'label_image'>
+export type CompletableType = Exclude<QuestionType, 'label_image' | 'calculation'>
 
 /**
  * A question as the teacher has it in the editor so far: the payload is
@@ -82,7 +83,8 @@ function typeTask(draft: QuestionDraft): string {
   }
 }
 
-export function buildCompletionSystemPrompt(gradeName: string | null): string {
+export function buildCompletionSystemPrompt(gradeName: string | null, subjectName: string | null = null): string {
+  const profile = subjectProfile(subjectName)
   return [
     'Jsi zkušený učitel na české základní škole. Kolegyně napsala vlastní otázku do písemky',
     'a potřebuje k ní doplnit odpovědi do klíče.',
@@ -91,7 +93,9 @@ export function buildCompletionSystemPrompt(gradeName: string | null): string {
     '',
     'Pravidla, která platí bez výjimky:',
     '1. Zadání ani nic, co učitelka už vyplnila, neměníš. Doplňuješ jen to, co chybí.',
-    '2. Piš jednoduchou spisovnou češtinou.',
+    profile.kind === 'language'
+      ? `2. Odpovědi piš jazykem, na který se otázka ptá — v tomto předmětu obvykle ${LANGUAGE_ADVERBS[profile.language]}. Ostatní texty česky.`
+      : '2. Piš jednoduchou spisovnou češtinou.',
     '3. Fakta piš jen ta, kterými si jsi jistý. Nevymýšlej čísla, jména ani data.',
     '4. `foundInMaterials` je `true` jen tehdy, když se odpověď dá doložit dodanými materiály.',
     '5. Do `reason` napiš jednu krátkou větu česky: kde v materiálech odpověď je, nebo proč tam není.',

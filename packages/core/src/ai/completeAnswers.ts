@@ -210,7 +210,7 @@ export async function completeQuestionAnswers(
     return { status: 'not_found', reason: completionNoMaterialsMessage() }
   }
   const materials = fitMaterials(request.materials, S.materialChars, S.materialChunkChars)
-  const system = buildCompletionSystemPrompt(request.gradeName)
+  const system = buildCompletionSystemPrompt(request.gradeName, request.subjectName)
   const prompt = buildCompletionPrompt(request, materials)
   const ladder = startLadder(options.models ?? readAiLadder(), options.signal, options.onCall)
   const call: CompletionCall = options.callModel ?? objectCall(completionResponseSchema)

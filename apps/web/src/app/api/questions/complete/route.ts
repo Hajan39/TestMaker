@@ -11,9 +11,9 @@ import { withScope } from '@/lib/user'
 export const runtime = 'nodejs'
 export const maxDuration = 120
 
-const COMPLETABLE = QUESTION_TYPES.filter((type) => type !== 'label_image') as [
-  Exclude<(typeof QUESTION_TYPES)[number], 'label_image'>,
-  ...Exclude<(typeof QUESTION_TYPES)[number], 'label_image'>[],
+const COMPLETABLE = QUESTION_TYPES.filter((type) => type !== 'label_image' && type !== 'calculation') as [
+  Exclude<(typeof QUESTION_TYPES)[number], 'label_image' | 'calculation'>,
+  ...Exclude<(typeof QUESTION_TYPES)[number], 'label_image' | 'calculation'>[],
 ]
 
 const bodySchema = z.object({

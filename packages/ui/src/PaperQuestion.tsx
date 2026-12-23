@@ -1,8 +1,13 @@
 import type { Block } from '@testmaker/core/schema'
-import type { Question, QuestionContent, QuestionStyle, TemplateTheme } from '@testmaker/core/schema'
+import type { PaperBackground, Question, QuestionContent, QuestionStyle, TemplateTheme } from '@testmaker/core/schema'
 import { answerLines, DEFAULT_THEME } from '@testmaker/core/schema'
 import {
+  backgroundCount,
   displayOrder,
+  GRID_SIZE,
+  RECORD_LINES,
+  STAFF_LINE,
+  STAFF_STEP,
   formatPoints,
   IMAGE_MAX_HEIGHT,
   LABEL_IMAGE_WIDTH,
@@ -13,6 +18,7 @@ import {
 } from '@testmaker/core/pdf/layout'
 import { t } from '@testmaker/core/i18n'
 import { cn } from './cn'
+import { MathText } from './MathText'
 
 /**
  * A question rendered as it will print — number, prompt, points and below them
@@ -108,7 +114,9 @@ export function PaperQuestion({
         ) : label ? (
           <span className="font-bold" style={{ marginRight: pt(5) }}>{label}</span>
         ) : null}
-        <span className="min-w-0 flex-1 font-bold break-words" data-testid="question-prompt">{prompt}</span>
+        <span className="min-w-0 flex-1 font-bold break-words" data-testid="question-prompt">
+          <MathText text={prompt} />
+        </span>
         {points != null ? (
           <span className="shrink-0 opacity-70" style={{ fontSize: pt(8), marginLeft: pt(6) }}>
             {t('ui:paper.question.points', { points: formatPoints(points) })}
@@ -194,7 +202,7 @@ function PaperBlock({ block, assetUrl }: { block: Block; assetUrl: AssetUrl }) {
                   )}
                   style={{ padding: pt(4) }}
                 >
-                  {cell.blank ? '' : cell.text}
+                  {cell.blank ? '' : <MathText text={cell.text} />}
                 </td>
               ))}
             </tr>
@@ -235,22 +243,31 @@ function PaperAnswerArea({
 
     case 'draw':
       return (
-        <div
-          data-slot="paper-draw"
-          style={{ marginTop: pt(6), height: pt(answerLines(question, lines ?? null) * style.answerLineHeight) }}
+        <PaperSpace
+          height={answerLines(question, lines ?? null) * style.answerLineHeight}
+          background={question.payload.background}
         />
       )
 
-    case 'short_answer':
+    case 'calculation': {
+      const { steps, background } = question.payload
+      const step = (label: string) => <p style={{ marginTop: pt(6) }}>{label}</p>
       return (
-        <div className="flex items-end" style={{ marginTop: pt(6) }}>
-          <span>{t('ui:paper.question.answer')}</span>
-          <span
-            className="flex-1 border-b border-paper-line"
-            style={{ marginLeft: pt(6), height: pt(14) }}
+        <div>
+          {steps ? step(t('ui:paper.question.record')) : null}
+          {steps ? <PaperSpace height={RECORD_LINES * style.answerLineHeight} background={background} /> : null}
+          {steps ? step(t('ui:paper.question.working')) : null}
+          <PaperSpace
+            height={answerLines(question, lines ?? null) * style.answerLineHeight}
+            background={background}
           />
+          <PaperAnswerLine />
         </div>
       )
+    }
+
+    case 'short_answer':
+      return <PaperAnswerLine />
 
     case 'single_choice':
     case 'multi_choice': {
@@ -276,7 +293,9 @@ function PaperAnswerArea({
               ) : (
                 <span className="shrink-0" style={{ marginRight: pt(4) }}>{LETTERS[i] ?? i + 1})</span>
               )}
-              <span className="min-w-0 flex-1 break-words">{option}</span>
+              <span className="min-w-0 flex-1 break-words">
+                <MathText text={option} />
+              </span>
             </li>
           ))}
         </ol>
@@ -307,7 +326,7 @@ function PaperAnswerArea({
               <tr key={i}>
                 {/* The statement number is in the key too — without it the teacher would count rows while marking. */}
                 <td className="border border-paper-line break-words" style={{ padding: pt(4) }}>
-                  {i + 1}. {statement.text}
+                  {i + 1}. <MathText text={statement.text} />
                 </td>
                 <td className="border border-paper-line" />
                 <td className="border border-paper-line" />
@@ -321,7 +340,7 @@ function PaperAnswerArea({
       return (
         <div style={{ marginTop: pt(6) }}>
           <p className="break-words" style={{ lineHeight: 1.9 }}>
-            {numberedBlanks(question.payload.text)}
+            <MathText text={numberedBlanks(question.payload.text)} />
           </p>
           <PaperWordBank words={question.payload.wordBank} />
         </div>
@@ -341,7 +360,7 @@ function PaperAnswerArea({
                     style={{ width: pt(22), height: pt(14), marginRight: pt(6) }}
                   />
                   <span className="min-w-0 flex-1 break-words">
-                    {i + 1}. {item}
+                    {i + 1}. <MathText text={item} />
                   </span>
                 </li>
               ))}
@@ -349,7 +368,7 @@ function PaperAnswerArea({
             <ol className="min-w-0 flex-1 border-l border-paper-line" style={{ paddingLeft: pt(8) }}>
               {question.payload.right.map((item, i) => (
                 <li key={i} className="break-words" style={{ marginBottom: pt(5) }}>
-                  {LETTERS[i] ?? i + 1}) {item}
+                  {LETTERS[i] ?? i + 1}) <MathText text={item} />
                 </li>
               ))}
             </ol>
@@ -371,7 +390,9 @@ function PaperAnswerArea({
                   className="shrink-0 border border-paper-fg"
                   style={{ width: pt(22), height: pt(14), marginRight: pt(6) }}
                 />
-                <span className="min-w-0 flex-1 break-words">{question.payload.items[sourceIndex] ?? ''}</span>
+                <span className="min-w-0 flex-1 break-words">
+                  <MathText text={question.payload.items[sourceIndex] ?? ''} />
+                </span>
               </li>
             ))}
           </ol>
@@ -394,7 +415,7 @@ function PaperAnswerArea({
                   className="border border-paper-line text-left font-bold break-words"
                   style={{ padding: pt(4) }}
                 >
-                  {header}
+                  <MathText text={header} />
                 </th>
               ))}
             </tr>
@@ -408,7 +429,7 @@ function PaperAnswerArea({
                     className={cn('border border-paper-line align-top break-words', !cell && 'opacity-70')}
                     style={{ padding: pt(4) }}
                   >
-                    {cell ?? `(${blankNumbers[r]?.[c]})`}
+                    <MathText text={cell ?? `(${blankNumbers[r]?.[c]})`} />
                   </td>
                 ))}
               </tr>
@@ -445,6 +466,50 @@ function PaperAnswerArea({
     default:
       return null
   }
+}
+
+/** „Odpověď:“ with a line to write on. */
+function PaperAnswerLine() {
+  return (
+    <div className="flex items-end" style={{ marginTop: pt(6) }}>
+      <span>{t('ui:paper.question.answer')}</span>
+      <span className="flex-1 border-b border-paper-line" style={{ marginLeft: pt(6), height: pt(14) }} />
+    </div>
+  )
+}
+
+/** Room for a drawing or a calculation: empty, squared, or with music staves. */
+function PaperSpace({ height, background }: { height: number; background?: PaperBackground }) {
+  const line = 'var(--color-paper-line)'
+  const size = pt(GRID_SIZE)
+  // Whole squares and staves only, as the PDF draws them.
+  const rows = background === 'grid' || background === 'staff' ? backgroundCount(background, 1, height).rows : 0
+  return (
+    <div data-slot="paper-draw" style={{ marginTop: pt(6), height: pt(height) }}>
+      {background === 'grid' ? (
+        <div
+          data-testid="paper-grid"
+          className="border-r border-b border-paper-line"
+          style={{
+            // The width is cut to whole squares too.
+            width: `round(down, 100%, ${size})`,
+            height: pt(rows * GRID_SIZE),
+            backgroundImage: `linear-gradient(to right, ${line} 1px, transparent 1px), linear-gradient(to bottom, ${line} 1px, transparent 1px)`,
+            backgroundSize: `${size} ${size}`,
+          }}
+        />
+      ) : null}
+      {background === 'staff'
+        ? Array.from({ length: rows }, (_, staff) => (
+            <div key={staff} data-testid="paper-staff" style={{ paddingTop: pt(staff === 0 ? 8 : STAFF_STEP - 4 * STAFF_LINE) }}>
+              {Array.from({ length: 5 }, (__, i) => (
+                <div key={i} className="border-t border-paper-fg" style={{ height: i === 4 ? 0 : pt(STAFF_LINE) }} />
+              ))}
+            </div>
+          ))
+        : null}
+    </div>
+  )
 }
 
 /** Words on offer below a fill-in text or an image. */

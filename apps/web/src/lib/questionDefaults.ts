@@ -41,6 +41,8 @@ export function emptyPayload(type: QuestionType): Record<string, unknown> {
       return { prompt: '', headers: ['', ''], rows: [['', null]], answers: [''] }
     case 'label_image':
       return { prompt: t('library:questionDefaults.labelImagePrompt'), assetId: '', spots: [], labels: [] }
+    case 'calculation':
+      return { prompt: '', lines: 6, answer: '' }
     default:
       return {}
   }

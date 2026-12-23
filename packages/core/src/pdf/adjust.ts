@@ -1,4 +1,4 @@
-import { answerLines, type RenderableTest, type ResolvedTestItem } from '../schema/test'
+import { answerLines, hasWritingSpace, type RenderableTest, type ResolvedTestItem } from '../schema/test'
 import type { TemplateConfig } from '../schema/template'
 
 /** Written answers get this much more room with `space` on. */
@@ -44,7 +44,7 @@ export function adjustRenderable(renderable: RenderableTest): RenderableTest {
   if (!adjustments) return renderable
   const { scale, space } = adjustments
   const roomier = (item: ResolvedTestItem): ResolvedTestItem => {
-    if (!space || !item.question || (item.question.type !== 'open' && item.question.type !== 'draw')) return item
+    if (!space || !item.question || (!hasWritingSpace(item.question.type))) return item
     return { ...item, linesOverride: Math.ceil(answerLines(item.question, item.linesOverride) * SPACE_FACTOR) }
   }
   return {

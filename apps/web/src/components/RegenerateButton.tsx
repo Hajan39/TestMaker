@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Question } from '@testmaker/core/schema'
 import {
-  AI_QUESTION_TYPES,
+  BASIC_AI_TYPES,
   REGENERATE_REASONS,
   questionTypeLabel,
   type AiQuestionType,
@@ -140,7 +140,7 @@ export function RegenerateButton({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>{t('generation:convert.menu')}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              {AI_QUESTION_TYPES.filter((target) => target !== type).map((target) => (
+              {BASIC_AI_TYPES.filter((target) => target !== type).map((target) => (
                 <DropdownMenuItem key={target} onSelect={() => pickType(target)}>
                   {questionTypeLabel(target)}
                 </DropdownMenuItem>

@@ -1,13 +1,23 @@
-import { Image, Text, View } from '@react-pdf/renderer'
+import { Image, Path, Svg, Text, View } from '@react-pdf/renderer'
 import { t } from '../i18n'
 import type { Block } from '../schema/blocks'
-import { BLANK_MARK, type Question } from '../schema/question'
+import { BLANK_MARK, type PaperBackground, type Question } from '../schema/question'
 import type { QuestionStyle, TemplateConfig } from '../schema/template'
 import { answerLines } from '../schema/test'
 import { formatAcceptedAnswers } from './answerKey'
-import { IMAGE_MAX_HEIGHT, LABEL_IMAGE_WIDTH, numberedBlanks, offeredLabels, tableBlankNumbers } from './layout'
+import {
+  backgroundCount,
+  GRID_SIZE,
+  PAGE_WIDTH,
+  RECORD_LINES,
+  STAFF_LINE,
+  STAFF_STEP,
+  IMAGE_MAX_HEIGHT, LABEL_IMAGE_WIDTH, numberedBlanks, offeredLabels, tableBlankNumbers } from './layout'
 import { displayOrder } from './shuffle'
 import { LETTERS } from './styles'
+import { hasMath, plainMath } from '../math/rich'
+import { MathText } from './MathText'
+import { mm } from './styles'
 import { sanitizeText } from './text'
 
 interface Props {
@@ -89,9 +99,7 @@ function BlockView({
                   backgroundColor: cell.header ? shade : undefined,
                 }}
               >
-                <Text style={{ fontWeight: cell.header ? 'bold' : 'normal' }}>
-                  {cell.blank ? '' : sanitizeText(cell.text)}
-                </Text>
+                <MathText text={cell.blank ? '' : cell.text} style={{ fontWeight: cell.header ? 'bold' : 'normal' }} />
               </View>
             ))}
           </View>
@@ -140,20 +148,45 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
         <Lines
           count={answerLines(question, linesOverride ?? null)}
           height={style.answerLineHeight}
-          text={filled ? question.payload.answer : undefined}
+          text={filled ? plainMath(question.payload.answer) : undefined}
           fontSize={config.page.fontSize}
         />
       )
 
     case 'draw':
-      // Empty space without lines — the pupil draws into it.
+      // Empty space, squares or staves — the pupil draws into it.
       return (
-        <View
-          style={{ marginTop: 6, height: answerLines(question, linesOverride ?? null) * style.answerLineHeight }}
+        <Space
+          height={answerLines(question, linesOverride ?? null) * style.answerLineHeight}
+          background={question.payload.background}
+          config={config}
+          boxed={style.boxed}
         >
-          {filled ? <Text style={{ color: ANSWER, fontSize: 9 }}>{sanitizeText(question.payload.answer)}</Text> : null}
+          {filled ? <MathText text={question.payload.answer} style={{ color: ANSWER, fontSize: 9 }} /> : null}
+        </Space>
+      )
+
+    case 'calculation': {
+      const { steps, background } = question.payload
+      const label = (text: string) => <Text style={{ marginTop: 6 }}>{text}</Text>
+      const space = (lines: number) => (
+        <Space height={lines * style.answerLineHeight} background={background} config={config} boxed={style.boxed} />
+      )
+      return (
+        <View>
+          {steps ? label(t('pdf:question.record')) : null}
+          {steps ? space(RECORD_LINES) : null}
+          {steps ? label(t('pdf:question.working')) : null}
+          {space(answerLines(question, linesOverride ?? null))}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 8 }}>
+            <Text>{t('pdf:question.answerLabel')}</Text>
+            <View style={{ flex: 1, borderBottom: LIGHT, marginLeft: 6, minHeight: 14 }}>
+              {filled ? <MathText text={question.payload.answer} style={{ color: ANSWER }} fontSize={config.page.fontSize} /> : null}
+            </View>
+          </View>
         </View>
       )
+    }
 
     case 'short_answer': {
       // The teacher's filled-in copy also lists the other answers she accepts.
@@ -163,7 +196,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 }}>
             <Text>{t('pdf:question.answerLabel')}</Text>
             <View style={{ flex: 1, borderBottom: LIGHT, marginLeft: 6, minHeight: 14 }}>
-              {filled ? <Text style={{ color: ANSWER }}>{sanitizeText(question.payload.answer)}</Text> : null}
+              {filled ? <MathText text={question.payload.answer} style={{ color: ANSWER }} fontSize={config.page.fontSize} /> : null}
             </View>
           </View>
           {accepted ? <Text style={{ color: ANSWER, fontSize: 8, marginTop: 2 }}>{sanitizeText(accepted)}</Text> : null}
@@ -180,7 +213,13 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
           ? [question.payload.correctIndex]
           : question.payload.correctIndices
       return (
-        <Options options={question.payload.options} columns={style.optionColumns} marker={marker} correct={correct} />
+        <Options
+          options={question.payload.options}
+          columns={style.optionColumns}
+          marker={marker}
+          correct={correct}
+          fontSize={config.page.fontSize}
+        />
       )
     }
 
@@ -208,9 +247,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
             >
               <View style={{ flex: 1, padding: 4 }}>
                 {/* The statement number is in the key too — without it the teacher would count rows while grading. */}
-                <Text>
-                  {i + 1}. {sanitizeText(statement.text)}
-                </Text>
+                <MathText text={`${i + 1}. ${statement.text}`} fontSize={config.page.fontSize} />
               </View>
               <Mark show={Boolean(filled) && statement.isTrue} />
               <Mark show={Boolean(filled) && !statement.isTrue} />
@@ -226,7 +263,14 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
       const text = numberedBlanks(sanitizeText(question.payload.text))
       return (
         <View style={{ marginTop: 6 }}>
-          {filled ? (
+          {hasMath(question.payload.text) ? (
+            // A formula cannot be split into coloured parts; the answers stay in their places.
+            <MathText
+              text={filled ? filledBlanks(question.payload.text, question.payload.blanks) : numberedBlanks(question.payload.text)}
+              style={{ lineHeight: 1.9 }}
+              fontSize={config.page.fontSize}
+            />
+          ) : filled ? (
             <Text style={{ lineHeight: 1.9 }}>
               {sanitizeText(question.payload.text)
                 .split(BLANK_MARK)
@@ -273,17 +317,13 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
                         : ''
                     }
                   />
-                  <Text style={{ flex: 1 }}>
-                    {i + 1}. {sanitizeText(item)}
-                  </Text>
+                  <MathText text={`${i + 1}. ${item}`} style={{ flex: 1 }} fontSize={config.page.fontSize} />
                 </View>
               ))}
             </View>
             <View style={{ flex: 1, paddingLeft: 8, borderLeft: LIGHT }}>
               {question.payload.right.map((item, i) => (
-                <Text key={i} style={{ marginBottom: 5 }}>
-                  {LETTERS[i] ?? i + 1}) {sanitizeText(item)}
-                </Text>
+                <MathText key={i} text={`${LETTERS[i] ?? i + 1}) ${item}`} style={{ marginBottom: 5 }} fontSize={config.page.fontSize} />
               ))}
             </View>
           </View>
@@ -299,7 +339,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
             <View key={i} style={{ flexDirection: 'row', marginBottom: 5, alignItems: 'flex-start' }}>
               {/* Items are stored in the correct order, so the source index is the answer. */}
               <AnswerBox value={filled ? String(sourceIndex + 1) : ''} />
-              <Text style={{ flex: 1 }}>{sanitizeText(question.payload.items[sourceIndex] ?? '')}</Text>
+              <MathText text={question.payload.items[sourceIndex] ?? ''} style={{ flex: 1 }} fontSize={config.page.fontSize} />
             </View>
           ))}
         </View>
@@ -318,7 +358,7 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
                 key={i}
                 style={{ flex: 1, padding: 4, borderRight: i < question.payload.headers.length - 1 ? LIGHT : undefined }}
               >
-                <Text style={{ fontWeight: 'bold' }}>{sanitizeText(header)}</Text>
+                <MathText text={header} style={{ fontWeight: 'bold' }} fontSize={config.page.fontSize} />
               </View>
             ))}
           </View>
@@ -333,11 +373,13 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
                   style={{ flex: 1, padding: 4, minHeight: 18, borderRight: c < row.length - 1 ? LIGHT : undefined }}
                 >
                   {cell ? (
-                    <Text>{sanitizeText(cell)}</Text>
+                    <MathText text={cell} fontSize={config.page.fontSize} />
                   ) : filled ? (
-                    <Text style={{ color: ANSWER }}>
-                      {sanitizeText(question.payload.answers[(blankNumbers[r]?.[c] ?? 0) - 1] ?? '')}
-                    </Text>
+                    <MathText
+                      text={question.payload.answers[(blankNumbers[r]?.[c] ?? 0) - 1] ?? ''}
+                      style={{ color: ANSWER }}
+                      fontSize={config.page.fontSize}
+                    />
                   ) : (
                     <Text style={{ color: '#777' }}>{`(${blankNumbers[r]?.[c]})`}</Text>
                   )}
@@ -380,6 +422,48 @@ function AnswerArea({ question, style, config, variant, assets, linesOverride, f
     default:
       return null
   }
+}
+
+/** Blank text with the answers in place of the blanks — for texts with a formula. */
+function filledBlanks(text: string, blanks: string[]): string {
+  let blank = 0
+  return text.replace(BLANK_MARK, () => ` (${(blank += 1)}) ${blanks[blank - 1] ?? ''} `)
+}
+
+/** Room for a drawing or a calculation, empty or on squares or staves. */
+function Space({
+  height,
+  background,
+  config,
+  boxed,
+  children,
+}: {
+  height: number
+  background: PaperBackground | undefined
+  config: TemplateConfig
+  boxed: boolean
+  children?: React.ReactNode
+}) {
+  if (!background || background === 'blank') return <View style={{ marginTop: 6, height }}>{children}</View>
+  const width = PAGE_WIDTH - mm(config.page.marginLeftMm) - mm(config.page.marginRightMm) - (boxed ? 14 : 0)
+  const { columns, rows } = backgroundCount(background, width, height)
+  const path =
+    background === 'grid'
+      ? [
+          ...Array.from({ length: rows + 1 }, (_, r) => `M0.5 ${r * GRID_SIZE + 0.5}H${columns * GRID_SIZE + 0.5}`),
+          ...Array.from({ length: columns + 1 }, (_, c) => `M${c * GRID_SIZE + 0.5} 0.5V${rows * GRID_SIZE + 0.5}`),
+        ]
+      : Array.from({ length: rows }, (_, staff) =>
+          Array.from({ length: 5 }, (__, line) => `M0 ${8 + staff * STAFF_STEP + line * STAFF_LINE}H${width}`),
+        ).flat()
+  return (
+    <View style={{ marginTop: 6, height }}>
+      <Svg width={width} height={height} style={{ position: 'absolute', top: 0, left: 0 }}>
+        <Path d={path.join('')} stroke={background === 'grid' ? '#b5b5b5' : '#555555'} strokeWidth={0.5} fill="none" />
+      </Svg>
+      {children}
+    </View>
+  )
 }
 
 /**
@@ -448,12 +532,14 @@ function Options({
   columns,
   marker,
   correct,
+  fontSize,
 }: {
   options: string[]
   columns: 1 | 2
   marker: 'letter' | 'box'
   /** Correct option indices to mark in the filled-in copy; empty for pupils. */
   correct: number[]
+  fontSize: number
 }) {
   const rendered = options.map((option, i) => {
     const isCorrect = correct.includes(i)
@@ -479,14 +565,16 @@ function Options({
             marginTop: 1.5,
           }}
         />
-      ) : (
+      ) : hasMath(option) ? null : (
         <Text style={{ marginRight: 4, color: isCorrect ? ANSWER : undefined, fontWeight: isCorrect ? 'bold' : 'normal' }}>
           {LETTERS[i] ?? i + 1})
         </Text>
       )}
-      <Text style={{ flex: 1, color: isCorrect ? ANSWER : undefined, fontWeight: isCorrect ? 'bold' : 'normal' }}>
-        {sanitizeText(option)}
-      </Text>
+      <MathText
+        text={marker === 'letter' && hasMath(option) ? `${LETTERS[i] ?? i + 1}) ${option}` : option}
+        style={{ flex: 1, color: isCorrect ? ANSWER : undefined, fontWeight: isCorrect ? 'bold' : 'normal' }}
+        fontSize={fontSize}
+      />
     </View>
     )
   })

@@ -5,6 +5,7 @@ import { scoredParts } from './scoring'
 const WHOLE: Partial<Record<QuestionType, number>> = {
   open: 4,
   draw: 5,
+  calculation: 4,
   short_answer: 1.5,
   single_choice: 1,
 }

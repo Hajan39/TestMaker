@@ -2,6 +2,7 @@ import { Text, View } from '@react-pdf/renderer'
 import { DEFAULT_THEME, type TemplateConfig } from '../schema/template'
 import type { TableItemContent, TextItemVariant } from '../schema/test'
 import { WORKSHEET_LAYOUT as L } from './layout'
+import { MathText } from './MathText'
 import { sanitizeText } from './text'
 
 const LIGHT = '0.6pt solid #999'
@@ -12,7 +13,7 @@ const LIGHT = '0.6pt solid #999'
  */
 export function TextBlock({ text, variant, config }: { text: string; variant: TextItemVariant; config: TemplateConfig }) {
   if (variant === 'text') {
-    return <Text style={{ marginTop: L.textSpacing }}>{sanitizeText(text)}</Text>
+    return <MathText text={text} style={{ marginTop: L.textSpacing }} fontSize={config.page.fontSize} />
   }
   const { label, border, shaded } = config.funFact
   const { theme } = config
@@ -30,7 +31,7 @@ export function TextBlock({ text, variant, config }: { text: string; variant: Te
       wrap={false}
     >
       {label ? <Text style={{ fontWeight: 'bold', color: themed ? theme.accent : undefined }}>{sanitizeText(label)}</Text> : null}
-      <Text>{sanitizeText(text)}</Text>
+      <MathText text={text} fontSize={config.page.fontSize} />
     </View>
   )
 }
@@ -62,7 +63,7 @@ export function TableBlock({
       <View fixed style={{ flexDirection: 'row', border: LIGHT, backgroundColor: shade }}>
         {table.header.map((title, c) => (
           <View key={c} style={cell(c === columns - 1)}>
-            <Text style={{ fontWeight: 'bold' }}>{sanitizeText(title)}</Text>
+            <MathText text={title} style={{ fontWeight: 'bold' }} />
           </View>
         ))}
       </View>
@@ -75,9 +76,9 @@ export function TableBlock({
           {row.map((value, c) => (
             <View key={c} style={cell(c === columns - 1)}>
               {value.blank ? (
-                solved ? <Text style={{ color: '#555', fontStyle: 'italic' }}>{sanitizeText(value.value)}</Text> : null
+                solved ? <MathText text={value.value} style={{ color: '#555', fontStyle: 'italic' }} /> : null
               ) : (
-                <Text>{sanitizeText(value.value)}</Text>
+                <MathText text={value.value} />
               )}
             </View>
           ))}

@@ -48,7 +48,7 @@ export async function createRetest(scope: Scope, sourceId: string): Promise<Deri
   const picks = pickReplacements(
     items.map((item) => item.question),
     await loadPool(scope, items),
-    { seed: newId() },
+    { seed: newId(), renumber: true },
   )
   const replaced = picks.filter(Boolean).length
   // A copy with the very same questions is no make-up test.
@@ -100,7 +100,7 @@ export async function createPractice(
   const picks = pickReplacements(
     items.map((item) => item.question),
     await loadPool(scope, items),
-    { seed: newId(), avoid: all.map((item) => item.question) },
+    { seed: newId(), renumber: true, avoid: all.map((item) => item.question) },
   )
   const chosen = picks.flatMap((pick, index) => (pick ? [{ pick, item: items[index]! }] : []))
   const unmatched = items.length - chosen.length

@@ -172,6 +172,20 @@ export const IMAGE_MAX_HEIGHT = 380
 /** Width of the image a question asks to label, unless the teacher chose another. */
 export const LABEL_IMAGE_WIDTH = 70
 
+/** Side of a printed square: 5 mm, as in a school exercise book. */
+export const GRID_SIZE = 14.17
+/** Distance of two lines of a music staff, and from the top of one staff to the next. */
+export const STAFF_LINE = 6
+export const STAFF_STEP = 56
+/** Height of the „Zápis“ part of a word problem in lines. */
+export const RECORD_LINES = 3
+
+/** Number of squares or staves that fit a space. */
+export function backgroundCount(background: 'grid' | 'staff', width: number, height: number): { columns: number; rows: number } {
+  if (background === 'grid') return { columns: Math.floor(width / GRID_SIZE), rows: Math.max(1, Math.floor(height / GRID_SIZE)) }
+  return { columns: 1, rows: Math.max(1, Math.floor((height + STAFF_STEP - 4 * STAFF_LINE - 8) / STAFF_STEP)) }
+}
+
 /** Printed height of an image in points; without a known shape a middling guess. */
 export function imageHeight(ratio: number | undefined, widthPercent: number, columnWidth: number): number {
   if (!ratio) return 110
@@ -197,7 +211,7 @@ export function printedItems(
     item.kind === 'puzzle' && item.puzzle
       ? { ...item, puzzle: puzzleForVariant(item.puzzle, variant) }
       : item.kind === 'question' && item.question
-        ? { ...item, question: itemQuestion(item.question, item) }
+        ? { ...item, question: itemQuestion(item.question, item, variant) }
         : item,
   )
 }

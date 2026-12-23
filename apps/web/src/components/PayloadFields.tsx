@@ -15,6 +15,7 @@ import {
   Textarea,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { BackgroundSelect, CalculationFields } from './CalculationFields'
 import { LabelImageFields } from './QuestionImages'
 
 type Payload = Record<string, unknown>
@@ -56,6 +57,9 @@ export function PayloadFields({
   )
 
   switch (type) {
+    case 'calculation':
+      return <CalculationFields payload={payload} onChange={onChange} />
+
     case 'open':
       return (
         <div className="space-y-3">
@@ -100,6 +104,7 @@ export function PayloadFields({
                 onChange={(event) => set('lines', Number(event.target.value) || 1)}
               />
             </div>
+            <BackgroundSelect value={payload.background} onChange={(background) => set('background', background)} />
           </div>
           <div>
             <Label htmlFor={id('draw-answer')}>{t('library:payloadFields.drawAnswer')}</Label>

@@ -2,9 +2,11 @@ import { z } from 'zod'
 import { t } from '../i18n'
 import {
   normalizeGeneratedQuestion,
-  aiQuestionContentSchema,
+  aiQuestionSchema,
+  AI_QUESTION_TYPES,
   validateQuestionContent,
   type QuestionContent,
+  type QuestionType,
 } from '../schema/question'
 import {
   TEXT_ITEM_VARIANTS,
@@ -20,6 +22,7 @@ import {
   buildWorksheetPrompt,
   buildWorksheetSystemPrompt,
   topicMaterialsHeading,
+  worksheetQuestionTypes,
   type WorksheetRequest,
   type WorksheetTarget,
 } from './prompts/worksheet'
@@ -85,16 +88,20 @@ export function worksheetItemFailedMessage(): string {
 const fromMaterials = z.boolean()
 
 /** Item as the model returns it. Table without cross-field checks — those happen in code. */
-const modelItemSchema = z.discriminatedUnion('kind', [
+const modelItemSchema = (types: QuestionType[]) => z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('heading'), text: z.string(), fromMaterials }),
   z.object({ kind: z.literal('instruction'), text: z.string(), fromMaterials }),
   z.object({ kind: z.literal('text'), variant: z.enum(TEXT_ITEM_VARIANTS), text: z.string(), fromMaterials }),
   z.object({ kind: z.literal('table'), table: tableItemShapeSchema, fromMaterials }),
-  z.object({ kind: z.literal('question'), question: aiQuestionContentSchema, fromMaterials }),
+  z.object({ kind: z.literal('question'), question: aiQuestionSchema(types), fromMaterials }),
 ])
 
-const worksheetResponseSchema = z.object({ title: z.string(), items: z.array(modelItemSchema).min(1) })
-const itemResponseSchema = z.object({ item: modelItemSchema })
+/** Reads any answer, whichever types the request offered. */
+const anyItemSchema = modelItemSchema([...AI_QUESTION_TYPES])
+
+const worksheetResponseSchema = (types: QuestionType[]) =>
+  z.object({ title: z.string(), items: z.array(modelItemSchema(types)).min(1) })
+const itemResponseSchema = (types: QuestionType[]) => z.object({ item: modelItemSchema(types) })
 
 interface CheckOptions {
   hasSource: boolean
@@ -104,7 +111,7 @@ interface CheckOptions {
 
 /** Verifies one item; a broken one returns `null`. */
 function checkItem(raw: unknown, options: CheckOptions): WorksheetItemDraft | null {
-  const parsed = modelItemSchema.safeParse(raw)
+  const parsed = anyItemSchema.safeParse(raw)
   if (!parsed.success) return null
   const item = parsed.data
   const structural = item.kind === 'heading' || item.kind === 'instruction'
@@ -231,9 +238,10 @@ export async function generateWorksheet(
   request: WorksheetRequest,
   options: WorksheetAiOptions = {},
 ): Promise<WorksheetResult> {
+  const types = worksheetQuestionTypes(request.subjectName)
   const { value, models } = await callWorksheet(
-    worksheetResponseSchema,
-    buildWorksheetSystemPrompt(request.gradeName),
+    worksheetResponseSchema(types),
+    buildWorksheetSystemPrompt(request.gradeName, request.subjectName, types),
     buildWorksheetPrompt(request, materialsFor(request)),
     options,
   )
@@ -283,9 +291,11 @@ export async function regenerateWorksheetItem(
   existing: string[],
   options: WorksheetAiOptions = {},
 ): Promise<WorksheetItemDraft> {
+  // One item of a known type needs no other shapes; a replaced task keeps its type.
+  const types = target.kind === 'question' ? [target.questionType] : worksheetQuestionTypes(request.subjectName)
   const { value } = await callWorksheet(
-    itemResponseSchema,
-    buildWorksheetSystemPrompt(request.gradeName),
+    itemResponseSchema(types),
+    buildWorksheetSystemPrompt(request.gradeName, request.subjectName, types),
     buildWorksheetItemPrompt(request, materialsFor(request), target, existing),
     options,
   )

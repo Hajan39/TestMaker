@@ -11,6 +11,7 @@ import {
   placedEntries,
   WORKSHEET_LAYOUT,
   LABEL_IMAGE_WIDTH,
+  RECORD_LINES,
   imageHeight,
 } from './layout'
 import { mm } from './styles'
@@ -330,6 +331,12 @@ function rawEstimateHeight(item: ResolvedTestItem, config: TemplateConfig): numb
 
   let body: number
   switch (question.type) {
+    case 'calculation':
+      body =
+        (answerLines(question, item.linesOverride) + (question.payload.steps ? RECORD_LINES : 0)) * style.answerLineHeight +
+        (question.payload.steps ? 2 * (line + 12) : 6) +
+        22
+      break
     case 'open':
     case 'draw':
       body = answerLines(question, item.linesOverride) * style.answerLineHeight
@@ -372,7 +379,10 @@ function rawEstimateHeight(item: ResolvedTestItem, config: TemplateConfig): numb
 
   const blocksHeight = question.blocks.reduce((sum, block) => sum + blockHeight(block, contentWidth(config)), 0)
 
-  return base + blocksHeight + body
+  // A fraction needs about one more line; those side by side share it.
+  const fractions = (JSON.stringify(question.payload).match(/\}\s*\/\s*\{/g) ?? []).length
+
+  return base + blocksHeight + body + Math.min(fractions, 6) * line * 0.8
 }
 
 /**

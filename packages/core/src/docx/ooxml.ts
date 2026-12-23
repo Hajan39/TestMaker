@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { hasMath, parseMath, type MathNode } from '../math/rich'
 
 /**
  * Minimal WordprocessingML writer — only what a test needs: paragraphs, runs,
@@ -29,8 +30,16 @@ export interface RunStyle {
   size?: number
 }
 
-/** A run of text; `\n` becomes a line break and `\t` a tab. */
+/**
+ * A run of text; `\n` becomes a line break and `\t` a tab. Fractions and roots
+ * become Word's own equations, so the teacher can still edit them.
+ */
 export function run(text: string, style: RunStyle = {}): string {
+  if (hasMath(text)) {
+    return parseMath(text)
+      .map((node) => (node.kind === 'text' ? run(node.text, style) : `<m:oMath>${equation([node])}</m:oMath>`))
+      .join('')
+  }
   const size = style.size ? Math.round(style.size * 2) : 0
   const props =
     (style.bold ? '<w:b/>' : '') +
@@ -45,6 +54,18 @@ export function run(text: string, style: RunStyle = {}): string {
     )
     .join('')
   return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}${content}</w:r>`
+}
+
+/** Formula nodes as Office MathML. */
+function equation(nodes: MathNode[]): string {
+  return nodes
+    .map((node) => {
+      if (node.kind === 'text') return `<m:r><m:t xml:space="preserve">${escapeXml(node.text)}</m:t></m:r>`
+      if (node.kind === 'fraction') return `<m:f><m:num>${equation(node.top)}</m:num><m:den>${equation(node.bottom)}</m:den></m:f>`
+      const degree = node.sign === '∛' ? '<m:deg><m:r><m:t>3</m:t></m:r></m:deg>' : '<m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/>'
+      return `<m:rad>${degree}<m:e>${equation(node.body)}</m:e></m:rad>`
+    })
+    .join('')
 }
 
 export interface ParagraphStyle {
@@ -250,7 +271,7 @@ export async function packDocument(body: string, options: DocumentOptions): Prom
   )
   zip.file(
     'word/document.xml',
-    `${XML}<w:document xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">` +
+    `${XML}<w:document xmlns:w="${W}" xmlns:r="${R}" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">` +
       `<w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>` +
       `<w:pgMar w:top="${twips(margins.top)}" w:right="${twips(margins.right)}" w:bottom="${twips(margins.bottom)}" w:left="${twips(margins.left)}" w:header="708" w:footer="708" w:gutter="0"/>` +
       '</w:sectPr></w:body></w:document>',
