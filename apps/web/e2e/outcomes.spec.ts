@@ -14,7 +14,7 @@ test('outcomes of a class: paste them, assign a topic and see what no question c
     data: {
       topicId,
       question: {
-        type: 'short_answer', difficulty: 1, points: 1, tags: [], explanation: null, blocks: [], evidence: null,
+        type: 'short_answer', difficulty: 1, points: 1, blocks: [],
         payload: { prompt: `Kolik je polovina ze čtyř? ${stamp}`, answer: '2', acceptedAnswers: [] },
       },
     },

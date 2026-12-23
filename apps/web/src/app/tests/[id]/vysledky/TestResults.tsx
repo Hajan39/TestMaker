@@ -159,7 +159,7 @@ function Overview({
               </div>
               <Progress value={percent} aria-label={t('tests:results.barLabel', { number: question.number })} className="mt-1 h-1.5" />
               {verdict === 'suspicious' || verdict === 'easy' ? (
-                <p className="mt-0.5 text-xs text-fg-muted">{t(`tests:results.verdict.${verdict}`)}</p>
+                <p className="mt-0.5 text-xs text-fg-muted first-letter:uppercase">{t(`tests:results.verdict.${verdict}`)}</p>
               ) : null}
             </li>
           )
