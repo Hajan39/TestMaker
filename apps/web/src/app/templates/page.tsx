@@ -38,7 +38,7 @@ export default async function TemplatesPage() {
             if (group.length === 0) return null
             return (
               <section key={kind} className="space-y-3">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
+                <h2 className="ui-section-title flex items-center gap-2">
                   <KindMark kind={kind} />
                   {kind === 'pracovni_list' ? t('worksheets:overview.title') : t('tests:overview.title')}
                 </h2>

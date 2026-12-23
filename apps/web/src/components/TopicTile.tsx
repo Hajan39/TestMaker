@@ -44,41 +44,41 @@ export function TopicTile({
   actions?: ReactNode
 }) {
   return (
-    <Card className="flex flex-col gap-1.5 p-3 hover:border-brand">
-      {/* Renaming belongs to the name, so it's inside the card, not next to it.
-          The name is a link like the rest of the tile — clicking it used to do
-          nothing; the pencil and the rename field stop the click themselves. */}
+    <Card className="relative flex flex-col gap-1.5 p-3 hover:border-brand">
+      {/* The whole tile is clickable, but for the keyboard and screen readers
+          the name is its only link. Whatever has its own action sits above
+          this area (`relative`), never inside a link. */}
+      <Link href={`/topics/${id}`} aria-hidden tabIndex={-1} className="absolute inset-0 rounded-[inherit]" />
       <Tooltip>
         <TooltipTrigger asChild>
-          <Link href={`/topics/${id}`} className="flex min-w-0 items-center gap-1">
+          <div className="relative flex min-w-0 items-center gap-1">
             <InlineName
               kind="topic"
               id={id}
               name={name}
+              href={`/topics/${id}`}
               className="text-sm font-medium text-fg"
               label={t('library:itemDialogs.topic.rename')}
             />
-          </Link>
+          </div>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-md">
           {name}
         </TooltipContent>
       </Tooltip>
 
-      <Link href={`/topics/${id}`} className="block">
-        <p
-          className="truncate text-xs text-fg-muted"
-          data-testid="topic-tile-status"
-          data-materials={materialCount}
-          data-questions={questionCount}
-        >
-          {t('library:count.materials', { count: materialCount })}
-          {questionCount > 0 ? ` · ${t('library:count.questions', { count: questionCount })}` : ''}
-        </p>
-      </Link>
+      <p
+        className="truncate text-xs text-fg-muted"
+        data-testid="topic-tile-status"
+        data-materials={materialCount}
+        data-questions={questionCount}
+      >
+        {t('library:count.materials', { count: materialCount })}
+        {questionCount > 0 ? ` · ${t('library:count.questions', { count: questionCount })}` : ''}
+      </p>
 
       {questionCount === 0 || lowContent || jobState ? (
-        <Link href={`/topics/${id}`} className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {jobState === 'running' ? (
             <Badge variant="status">
               <Loader2 className="size-3 animate-spin" aria-hidden />
@@ -87,13 +87,15 @@ export function TopicTile({
           ) : null}
           {jobState === 'queued' ? <Badge variant="status">{t('library:topicTile.queued')}</Badge> : null}
           {questionCount === 0 ? <Badge variant="status">{t('library:topicTile.noQuestions')}</Badge> : null}
-          {lowContent ? <Badge variant="status" data-testid="topic-low-content">
+          {lowContent ? (
+            <Badge variant="status" data-testid="topic-low-content">
               {t('library:topicTile.lowContent')}
-            </Badge> : null}
-        </Link>
+            </Badge>
+          ) : null}
+        </div>
       ) : null}
 
-      {actions ? <div className="flex items-center gap-1">{actions}</div> : null}
+      {actions ? <div className="relative flex w-fit items-center gap-1">{actions}</div> : null}
     </Card>
   )
 }

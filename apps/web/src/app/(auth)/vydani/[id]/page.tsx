@@ -72,7 +72,7 @@ export default async function EditionNoticePage({ params }: { params: Promise<{ 
       aria-labelledby="ai-instruction-title"
       className="rounded-[var(--radius-inner)] border border-brand bg-brand-bg px-4 py-3"
     >
-      <h2 id="ai-instruction-title" className="text-sm font-semibold text-fg">
+      <h2 id="ai-instruction-title" className="ui-section-title">
         {t('tests:protection.notice.aiTitle')}
       </h2>
       <p className="mt-1 text-sm text-fg-soft" data-testid="ai-instruction">

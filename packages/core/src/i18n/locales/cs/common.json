@@ -34,7 +34,12 @@
     "loadHintWithCode": "Zkus to za chvíli znovu. Když to nepomůže, dej vědět správci a pošli mu kód {{code}}.",
     "appErrorTitle": "TestMaker – chyba"
   },
-  "leaveConfirm": "Máš neuložené změny. Opravdu odejít?",
+  "leave": {
+    "title": "Odejít bez uložení?",
+    "description": "Poslední změny ještě nejsou uložené a odchodem o ně přijdeš.",
+    "stay": "Zůstat",
+    "leave": "Odejít bez uložení"
+  },
   "items_one": "{{count}} položka",
   "items_few": "{{count}} položky",
   "items_other": "{{count}} položek",

@@ -65,7 +65,7 @@ export function AdminScreen({
       {aiUsage}
 
       <Card>
-        <h2 className="mb-3 font-medium text-fg">{t('admin:schools.newSchool')}</h2>
+        <h2 className="ui-section-title mb-3">{t('admin:schools.newSchool')}</h2>
         <SchoolForm
           initial={EMPTY}
           submitLabel={t('admin:schools.createSchool')}
@@ -77,7 +77,7 @@ export function AdminScreen({
         {schools.map((school) => (
           <Card key={school.id} className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-medium text-fg">{school.name}</h2>
+              <h2 className="ui-section-title">{school.name}</h2>
               {school.id === homeSchool ? <Badge variant="secondary">{t('admin:schools.home')}</Badge> : null}
               {school.id === current ? <Badge>{t('admin:schools.current')}</Badge> : null}
               <span className="ui-numeric text-xs text-fg-muted">

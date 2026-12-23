@@ -6,6 +6,9 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Odchod z rozepsané písemky** se potvrzuje dialogem aplikace místo okna
+  prohlížeče. Nadpisy částí mají všude stejnou podobu a dlaždice tématu je pro
+  klávesnici a čtečku jediný odkaz.
 - **Výstupy RVP.** Na stránce ročníku jde vložit výstupy z vlastního ŠVP,
   přiřadit k nim témata a vidět, ke kterým ještě není žádná otázka. Otázky se
   počítají přes téma, jednotlivě se neštítkují. Aplikace žádné texty RVP

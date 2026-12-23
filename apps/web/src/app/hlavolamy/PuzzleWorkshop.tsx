@@ -767,7 +767,7 @@ export function PuzzleWorkshop({
           row is `1fr`, so the first one only takes the preview's height. */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
         <Card className="scroll-mt-4 self-start xl:col-start-2 xl:row-start-2" id="ulozene-hlavolamy">
-          <h2 className="font-medium text-fg">{t('puzzles:workshop.saved.heading')}</h2>
+          <h2 className="ui-section-title">{t('puzzles:workshop.saved.heading')}</h2>
           {list.length === 0 ? (
             <p className="mt-3 text-sm text-fg-muted">{t('puzzles:workshop.saved.empty')}</p>
           ) : (
@@ -1017,7 +1017,7 @@ export function PuzzleWorkshop({
           <Card>
             <fieldset disabled={!canEdit} className="contents">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-medium text-fg">
+              <h2 className="ui-section-title">
                 {t('puzzles:workshop.entries.heading', { words: t('puzzles:words', { count: draft.entries.length }) })}
               </h2>
               <Button
@@ -1165,7 +1165,7 @@ export function PuzzleWorkshop({
 
         <div className="space-y-3 xl:col-start-2 xl:row-start-1">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-medium text-fg">{t('puzzles:workshop.preview.heading')}</h2>
+            <h2 className="ui-section-title">{t('puzzles:workshop.preview.heading')}</h2>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={solved} onCheckedChange={(checked) => setSolved(checked === true)} />
               {t('puzzles:workshop.preview.showSolution')}

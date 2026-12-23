@@ -369,7 +369,7 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
         <>
           <Card className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-fg">
+              <h2 className="ui-section-title">
                 {t('library:import.previewTitle', {
                   topics: t('library:count.topics', { count: groups.length }),
                   files: t('library:import.files', { count: selected.length }),
@@ -536,7 +536,7 @@ function BulkAssign({
   return (
     <Card className="flex flex-col gap-3 p-5" data-testid="import-bulk">
       <div>
-        <h2 className="text-sm font-semibold text-fg">{t('library:import.bulk.title')}</h2>
+        <h2 className="ui-section-title">{t('library:import.bulk.title')}</h2>
         <p className="mt-1 text-sm text-fg-muted">{t('library:import.bulk.hint')}</p>
       </div>
       <form

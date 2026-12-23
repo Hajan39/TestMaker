@@ -96,7 +96,7 @@ export function BankPanel({
 
   return (
     <Card className="flex h-full flex-col">
-      <h2 className="text-sm font-semibold text-fg">{t('tests:bank.title')}</h2>
+      <h2 className="ui-section-title">{t('tests:bank.title')}</h2>
       <p className="mt-1 text-sm text-fg-muted">
         {t('tests:bank.intro')}
       </p>

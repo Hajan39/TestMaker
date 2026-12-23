@@ -34,6 +34,9 @@ stojí doménové komponenty (`AppShell`, `ThreePane`, `NavList`, `StatRow`,
 `EmptyState`, `QuestionPreview`), které skládají vzhled aplikace
 z těchto základních dílů.
 
+Nadpis stránky má třídu `ui-page-title`, nadpis karty nebo části
+`ui-section-title`; vlastní velikost ani tučnost se u nich nenastavuje.
+
 Tmavý režim je jen druhá sada hodnot týchž tokenů (`:root.dark` ve stejném
 souboru). Komponenty o něm nevědí a nikdy nesmějí mít barvu natvrdo — kdo
 napíše `bg-white`, rozsvítí v tmavém režimu bílou díru. Variantu `dark:`
@@ -158,6 +161,16 @@ mají. Veřejná stránka `/vydani/[id]` smí tvrdit „zaznamenáno" až po pot
 serveru a nikdy neprozradí školu ani test. Záznamy starší než 180 dní maže
 denní workflow `udrzba-databaze.yml`. Provoz a postup fyzického ověření tisku
 jsou v `docs/ochrana-pdf.md`.
+
+**Výsledky tříd jsou jen počty a jen pro autorku.** `lib/results.ts` ukládá,
+kolik žáků v úloze chybovalo, nikdy jména. Zápis vidí jen ta, kdo ho udělala
+(ani správce ne), v bance je pouze součet za školu od
+`SUCCESS_SETTINGS.minPupils` žáků. `test_result_items.item_id` nemá cizí klíč
+schválně: uložení testu položky maže a vkládá zpět pod stejným id. Upravené
+zadání pro žáka (`pdf/adjust.ts`) se neukládá vůbec.
+
+**Výstupy RVP vkládá škola.** Aplikace žádné texty výstupů nedodává a nic si
+nedomýšlí. Otázky patří k výstupu přes téma (`topic_outcomes`), ne jednotlivě.
 
 **Do brány se nesmí databáze.** `src/proxy.ts` běží v Edge runtime a smí
 importovat jedině `lib/session.ts`, který sám nesahá na `@/db` ani na

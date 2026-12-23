@@ -339,7 +339,7 @@ export function ManagementScreen({
           {/* The account list first: approving waiting accounts is the everyday
               job here; the school's details change once in a long while. */}
           <section className="space-y-2" aria-labelledby="accounts-heading">
-            <h2 id="accounts-heading" className="font-medium text-fg">
+            <h2 id="accounts-heading" className="ui-section-title">
               {t('admin:management.accounts.listHeading', { count: users.length })}
             </h2>
             {sortedUsers.map((account) => (
@@ -496,7 +496,7 @@ export function ManagementScreen({
           </section>
 
           <Card>
-            <h2 className="font-medium text-fg">{t('admin:management.accounts.newAccount')}</h2>
+            <h2 className="ui-section-title">{t('admin:management.accounts.newAccount')}</h2>
             <NewAccountForm
               onCreated={(created) => {
                 setPassword(created)

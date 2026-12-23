@@ -455,7 +455,7 @@ export const TopicQuestions = forwardRef<
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-sm font-semibold text-fg">{t('library:topicQuestions.heading', { count: active.length })}</h2>
+        <h2 className="ui-section-title">{t('library:topicQuestions.heading', { count: active.length })}</h2>
         <div className="flex flex-wrap items-end gap-2">
           <div className="w-44">
             <Label htmlFor="topic-question-type-filter">{t('library:topicQuestions.type')}</Label>
