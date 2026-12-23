@@ -50,6 +50,8 @@ export const TABLES = {
   subjects: schema.subjects,
   grades: schema.grades,
   topics: schema.topics,
+  outcomes: schema.outcomes,
+  topic_outcomes: schema.topicOutcomes,
   materials: schema.materials,
   assets: schema.assets,
   questions: schema.questions,

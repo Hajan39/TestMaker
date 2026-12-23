@@ -6,6 +6,10 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Výstupy RVP.** Na stránce ročníku jde vložit výstupy z vlastního ŠVP,
+  přiřadit k nim témata a vidět, ke kterým ještě není žádná otázka. Otázky se
+  počítají přes téma, jednotlivě se neštítkují. Aplikace žádné texty RVP
+  nedodává. **Migrace 0014** přidává dvě tabulky, stávající data nemění.
 - **Výsledky třídy a úspěšnost otázek.** U uložené písemky jde zapsat, kolik
   žáků v které úloze chybovalo (bez jmen). Stránka ukáže úlohy od nejhorších
   a jedním klikem udělá procvičení toho, co se nepovedlo. V tématu i v bance je

@@ -36,6 +36,10 @@ export function ClassTopics({
           </div>
           <p className="mt-1 text-sm text-fg-soft">
             {t('library:count.topics', { count: classInfo.topics.length })} · {t('library:count.questions', { count: questionCount })}
+            {' · '}
+            <Link href={`/tridy/${classInfo.gradeId}/vystupy`} className="underline hover:no-underline">
+              {t('library:outcomes.title')}
+            </Link>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

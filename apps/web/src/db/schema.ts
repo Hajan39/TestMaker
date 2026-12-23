@@ -265,6 +265,39 @@ export const topics = sqliteTable(
   ],
 )
 
+/**
+ * Expected outcomes of a class, pasted by the school from its own curriculum.
+ * Questions belong to them through their topic, not one by one — nobody would
+ * keep tagging hundreds of questions.
+ */
+export const outcomes = sqliteTable(
+  'outcomes',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    gradeId: text('grade_id').notNull().references(() => grades.id, { onDelete: 'cascade' }),
+    /** E.g. "M-5-1-01"; empty when the school does not use codes. */
+    code: text('code').notNull().default(''),
+    text: text('text').notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (table) => [index('outcomes_grade_idx').on(table.schoolId, table.gradeId)],
+)
+
+export const topicOutcomes = sqliteTable(
+  'topic_outcomes',
+  {
+    id: text('id').primaryKey(),
+    schoolId: schoolId(),
+    topicId: text('topic_id').notNull().references(() => topics.id, { onDelete: 'cascade' }),
+    outcomeId: text('outcome_id').notNull().references(() => outcomes.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    uniqueIndex('topic_outcomes_pair_idx').on(table.topicId, table.outcomeId),
+    index('topic_outcomes_outcome_idx').on(table.outcomeId),
+  ],
+)
+
 export const materials = sqliteTable(
   'materials',
   {

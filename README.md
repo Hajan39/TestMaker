@@ -44,6 +44,8 @@ dělá: nahrávají se materiály, generují otázky, upravují se a vybírají 
 - **Výsledky třídy.** Zapíšou se jen počty chybujících u jednotlivých úloh,
   žádná jména. Aplikace ukáže, co třída neumí, nabídne procvičení a u otázek
   v bance drží úspěšnost.
+- **Výstupy RVP.** Ročník může mít seznam výstupů ze školního vzdělávacího
+  programu; přes přiřazená témata je vidět, co ještě nemá žádnou otázku.
 - **PDF na A4.** Hlavička se jménem a třídou, body u otázek, klíč správných
   odpovědí a varianty A/B s přeházeným pořadím. Test může být i bez známek —
   pak se body ani políčko na známku netisknou.
