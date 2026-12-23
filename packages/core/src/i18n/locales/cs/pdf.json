@@ -14,9 +14,6 @@
     "alsoAccept": "Uznej také: {{answers}}"
   },
   "sanitize": {
-    "squareRoot": "odmocnina ",
-    "infinity": "nekonečno",
-    "check": "[ano]",
     "cross": "[ne]"
   },
   "question": {

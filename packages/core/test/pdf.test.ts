@@ -210,14 +210,14 @@ describe('sanitizeText', () => {
     )
   })
 
-  it('replaces an arrow with a readable substitute', () => {
-    expect(sanitizeText('nos → nosohltan → hrtan')).toBe('nos -> nosohltan -> hrtan')
+  it('keeps formulas, Greek letters and maths symbols', () => {
+    for (const text of ['H₂O a CO₂', '10⁻³ m/s²', 'ρ = m / V, 10 Ω', '√16 ≤ 5, π ≈ 3,14, a ≠ b', 'nos → hltan', '∠ABC, a ⊥ b', 'Привет', '✓']) {
+      expect(sanitizeText(text)).toBe(text)
+    }
   })
 
-  it('replaces other characters missing from the font too (maths symbols, check marks)', () => {
-    expect(sanitizeText('a ≠ b')).toBe('a != b')
-    expect(sanitizeText('x ≤ 5')).toBe('x <= 5')
-    expect(sanitizeText('✓ hotovo')).toBe('[ano] hotovo')
+  it('replaces check marks missing from the fonts and drops invisible selectors', () => {
+    expect(sanitizeText('✔️ hotovo, ✗ ne')).toBe('✓ hotovo, [ne] ne')
   })
 
   it('replaces an unknown character missing from the font with a readable question mark, not a tofu glyph', () => {
@@ -231,8 +231,8 @@ describe('sanitizeText', () => {
   })
 })
 
-describe('characters missing from the font in the rendered PDF', () => {
-  it('an arrow in an answer is replaced and does not stay in the PDF as a tofu glyph', async () => {
+describe('maths symbols in the rendered PDF', () => {
+  it('an arrow in an answer prints as an arrow', async () => {
     const arrowQuestion = makeQuestion({
       type: 'open',
       payload: {
@@ -249,8 +249,7 @@ describe('characters missing from the font in the rendered PDF', () => {
       withKey: true,
       assets: {},
     })
-    expect(text).not.toContain('→')
-    expect(text).toContain('Nos -> nosohltan -> hrtan')
+    expect(text).toContain('Nos → nosohltan → hrtan')
   })
 })
 
@@ -475,7 +474,7 @@ describe('ordering does not depend on whether the question stayed in the bank', 
     const key = sanitizeText(formatAnswer(detached, 'A'))
     expect(text).toContain(key)
     key.split(', ').forEach((part, i) => {
-      const source = Number(part.split('->')[1]!.trim())
+      const source = Number(part.split('→')[1]!.trim())
       expect(onPaper[i]).toBe(ordering.payload.items[source - 1])
     })
   })

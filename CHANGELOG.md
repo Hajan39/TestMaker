@@ -6,6 +6,9 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Vzorce a cizí písma v PDF.** Indexy a mocniny (H₂O, 10⁻³), řecká písmena,
+  matematické značky (√ ≤ ≈ → ∠), azbuka a výslovnost se tisknou tak, jak jsou
+  napsané. Dřív z nich byl otazník nebo náhradní zápis.
 - **Odchod z rozepsané písemky** se potvrzuje dialogem aplikace místo okna
   prohlížeče. Nadpisy částí mají všude stejnou podobu a dlaždice tématu je pro
   klávesnici a čtečku jediný odkaz.
