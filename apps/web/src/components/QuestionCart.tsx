@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -164,6 +164,8 @@ function CartBar({ templateId }: { templateId: string }) {
       requestJson<{ id: string }>('/api/tests', jsonBody('POST', body), t('library:topicQuestions.createTestFailed')),
   })
   const busy = createMutation.isPending
+  // One cart makes one test, however many times the request is sent.
+  const createKey = useRef(newId())
   if (cart.items.length === 0 || NO_BAR.some((re) => re.test(pathname))) return null
 
   const points = cart.items.reduce((sum, item) => sum + item.points, 0)
@@ -177,6 +179,7 @@ function CartBar({ templateId }: { templateId: string }) {
       const result = await createMutation.mutateAsync({
           // One topic names the test; several give a neutral name to rename.
           title: single ? single.topicName : t('library:cart.mixedTitle', { count: topics.size }),
+          createKey: createKey.current,
           templateId,
           header: { ...emptyHeader(), subject: subjects.size === 1 ? [...subjects][0] : '' },
           gradeId: grades.size === 1 ? [...grades][0] : null,
@@ -192,6 +195,7 @@ function CartBar({ templateId }: { templateId: string }) {
       })
       if (!result.id) throw new Error(t('library:topicQuestions.createTestFailed'))
       cart.clear()
+      createKey.current = newId()
       // `refresh()` before `push()`: the page left behind would otherwise stay
       // in history without the „V testu“ badges.
       router.refresh()

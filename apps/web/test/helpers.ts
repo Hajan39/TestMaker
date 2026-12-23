@@ -111,7 +111,7 @@ export async function seedTopic(options: {
 /** A material with finished text — as the browser sends it after extraction. */
 export async function seedMaterial(
   topicId: string,
-  options: { fileName?: string; text?: string; excluded?: boolean; needsOcr?: boolean } = {},
+  options: { fileName?: string; text?: string; excluded?: boolean; needsOcr?: boolean; contentHash?: string } = {},
 ): Promise<string> {
   const id = newId()
   const fileName = options.fileName ?? `${id}.txt`
@@ -129,7 +129,7 @@ export async function seedMaterial(
     pageCount: null,
     needsOcr: options.needsOcr ?? false,
     excluded: options.excluded ?? false,
-    contentHash: `hash-${id}`,
+    contentHash: options.contentHash ?? `hash-${id}`,
   })
   return id
 }

@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { AI_QUESTION_TYPES } from '@testmaker/core/schema'
 import { db, generationJobs, grades, materials, questions, topics } from '@/db'
+import { aiLimitResponse } from '@/lib/aiLimit'
 import { newId } from '@/lib/ids'
 import { DEFAULT_GENERATE_PARAMS } from '@/lib/generation'
 import { clearJobs, countJobs, loadJobs } from '@/lib/jobs'
@@ -12,7 +13,7 @@ export const runtime = 'nodejs'
 
 const enqueueSchema = z.object({
   /** Enqueue range — one of the fields is enough. */
-  topicIds: z.array(z.string()).optional(),
+  topicIds: z.array(z.string()).max(2000).optional(),
   gradeId: z.string().optional(),
   subjectId: z.string().optional(),
   count: z.number().int().min(1).max(60).default(DEFAULT_GENERATE_PARAMS.count),
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: t('api:invalidRequest'), detail: parsed.error.issues }, { status: 400 })
   }
+  const overLimit = await aiLimitResponse(account)
+  if (overLimit) return overLimit
   const input = parsed.data
 
   const selected = await resolveTopicIds(account, input)
@@ -92,19 +95,26 @@ export async function POST(request: Request) {
   for (const row of pending) busy.add(row.id)
 
   const toEnqueue = topicIds.filter((id) => !busy.has(id))
-  if (toEnqueue.length > 0) {
-    await db.insert(generationJobs).values(
-      toEnqueue.map((topicId) => ({
-        id: newId(),
-        schoolId: account.schoolId,
-        requestedBy: account.userId,
-        topicId,
-        params: { count: input.count, types: input.types, difficulty: input.difficulty, mode: input.mode },
-      })),
-    )
-  }
+  // The check above only saves work. What decides is the condition inside each
+  // insert: two clicks at once both see a free topic, but the database runs
+  // the statements one after another (same as `claimTopic`).
+  const params = JSON.stringify({ count: input.count, types: input.types, difficulty: input.difficulty, mode: input.mode })
+  const inserts = toEnqueue.map((topicId) =>
+    db.all<{ id: string }>(sql`
+      insert into ${generationJobs} (id, school_id, requested_by, topic_id, params, status)
+      select ${newId()}, ${account.schoolId}, ${account.userId}, ${topicId}, ${params}, 'queued'
+      where not exists (
+        select 1 from ${generationJobs}
+        where topic_id = ${topicId} and status in ('queued', 'running')
+      )
+      returning id
+    `),
+  )
+  const [first, ...rest] = inserts
+  const added = first ? await db.batch([first, ...rest]) : []
+  const enqueued = added.filter((rows) => rows.length > 0).length
 
-  return Response.json({ enqueued: toEnqueue.length, skipped: topicIds.length - toEnqueue.length })
+  return Response.json({ enqueued, skipped: topicIds.length - enqueued })
     },
     { write: true },
   )

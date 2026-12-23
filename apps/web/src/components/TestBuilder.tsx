@@ -19,6 +19,7 @@ import {
   toast,
   useMatchesMedia,
 } from '@testmaker/ui'
+import { newId } from '@/lib/ids'
 import type { Role } from '@/lib/role'
 import type { PickerTopic } from '@/lib/questionPicker'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
@@ -541,6 +542,8 @@ export function TestBuilder({
   // read during render and React warns about it. An untouched new test is not
   // dirty either; `savedId` alone says whether it was ever saved.
   const [savedFingerprint, setSavedFingerprint] = useState(fingerprint)
+  // Marks this new test: a first save sent twice must not create two tests.
+  const [createKey] = useState(newId)
   // A shared test cannot be saved, so there is nothing to lose.
   const dirty = !readOnly && savedFingerprint !== fingerprint
 
@@ -632,7 +635,7 @@ export function TestBuilder({
     }
 
     const body = {
-      ...(savedId ? { id: savedId } : {}),
+      ...(savedId ? { id: savedId } : { createKey }),
       title: settings.title.trim(),
       description: settings.description.trim() || null,
       graded: settings.graded,
