@@ -1,17 +1,20 @@
 import { Font } from '@react-pdf/renderer'
 
 /**
- * Registers fonts with Czech diacritics. Called once before the first render.
- * On the server files are read from `assets/fonts`, in the browser they are fetched from `/fonts`.
+ * Registers the fonts used on paper. Called once before the first render.
+ * On the server files are read from `assets/fonts`.
  */
 let registered = false
 
 export interface FontSource {
-  family: 'NotoSans' | 'NotoSerif'
+  family: 'NotoSans' | 'NotoSerif' | typeof MATH_FONT
   regular: string | Buffer
   bold: string | Buffer
   italic: string | Buffer
 }
+
+/** Steps in for a single character the text font lacks: √ ≤ ≈ → ∠ ⊥. */
+export const MATH_FONT = 'NotoSansMath'
 
 export function registerFonts(sources: FontSource[]): void {
   if (registered) return
@@ -40,5 +43,11 @@ export const FONT_FILES = {
     regular: 'NotoSerif-Regular.ttf',
     bold: 'NotoSerif-Bold.ttf',
     italic: 'NotoSerif-Italic.ttf',
+  },
+  // The maths font has a single style; symbols look the same in bold and italic text.
+  NotoSansMath: {
+    regular: 'NotoSansMath-Regular.ttf',
+    bold: 'NotoSansMath-Regular.ttf',
+    italic: 'NotoSansMath-Regular.ttf',
   },
 } as const

@@ -9,6 +9,7 @@ import { adjustRenderable, numberedItems } from './adjust'
 import { formatAcceptedAnswers, formatAnswer, formatGradeBoundaries, formatPartialScoring } from './answerKey'
 import { puzzleHeadShown, puzzleKeepsTogether } from './estimate'
 import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT, PAGE_WIDTH, printedItems } from './layout'
+import { MATH_FONT } from './fonts'
 import { QuestionBody } from './QuestionBody'
 import { PuzzleBody } from './PuzzleBody'
 import { TableBlock, TextBlock } from './WorksheetBlocks'
@@ -111,7 +112,7 @@ function TestPages(renderable: RenderableTest) {
         size="A4"
         style={{
           ...pagePadding(config),
-          fontFamily: config.page.fontFamily,
+          fontFamily: [config.page.fontFamily, MATH_FONT],
           fontSize: config.page.fontSize,
           lineHeight: config.page.lineHeight,
           color: '#111',
@@ -503,7 +504,7 @@ function KeyPage({
       size="A4"
       style={{
         ...pagePadding(config),
-        fontFamily: config.page.fontFamily,
+        fontFamily: [config.page.fontFamily, MATH_FONT],
         fontSize: config.page.fontSize,
         lineHeight: config.page.lineHeight,
         color: '#111',
