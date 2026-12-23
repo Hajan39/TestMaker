@@ -42,6 +42,8 @@ Bez ochrany zůstávají: Word (nabídka na to upozorňuje), hlavolamy a náhled
 - Limity: 120 požadavků za minutu z jedné adresy (v paměti instance),
   120 událostí na vydání za 10 minut a 1000 událostí na vydání celkem (obojí
   počítáno v databázi, platí napříč instancemi).
+- Stažení přes odkaz na tisk: 150 za 5 minut na jeden test, počítáno v databázi
+  pro všechny instance dohromady. Adresa odesílatele se u tisku nepoužívá vůbec.
 - Záznam není důkazem porušení pravidel ani identifikací žáka.
 
 ## Provoz

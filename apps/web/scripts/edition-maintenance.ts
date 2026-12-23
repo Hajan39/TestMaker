@@ -1,7 +1,7 @@
 /**
  * Regular maintenance of the PDF edition access log: deletes access events
  * past retention (180 days), clears day-old dedup keys and removes editions
- * that were reserved but never rendered.
+ * that were reserved but never rendered. Request counters idle for a day go too.
  *
  *   DATABASE_URL=… DATABASE_AUTH_TOKEN=… pnpm --filter @testmaker/web db:udrzba
  *

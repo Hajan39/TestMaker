@@ -843,6 +843,19 @@ export const pdfEditionEvents = sqliteTable(
   ],
 )
 
+/**
+ * Request counters shared by all server instances — `lib/sharedRateLimit.ts`.
+ * The key is the protected thing (a test behind a print link), never who
+ * asked. Transient: rows past their window are swept by the daily maintenance
+ * and are not part of a backup.
+ */
+export const rateLimits = sqliteTable('rate_limits', {
+  key: text('key').primaryKey(),
+  /** Start of the current window, milliseconds since the epoch. */
+  windowStartedAt: integer('window_started_at').notNull(),
+  count: integer('count').notNull(),
+})
+
 export type SubjectRow = typeof subjects.$inferSelect
 export type GradeRow = typeof grades.$inferSelect
 export type TopicRow = typeof topics.$inferSelect

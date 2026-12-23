@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, lt } from 'drizzle-orm'
-import { db, pdfEditionEvents, pdfEditions } from '@/db'
+import { db, pdfEditionEvents, pdfEditions, rateLimits } from '@/db'
 
 /**
  * Settings and housekeeping of the edition access log (`lib/editionAccess.ts`).
@@ -34,6 +34,8 @@ export const ACCESS_SETTINGS = {
   cleanupEvery: 200,
   /** A reserved edition whose PDF never finished is removed after this. */
   pendingEditionLifetimeMs: 60 * 60 * 1000,
+  /** Shared request counters (`lib/sharedRateLimit.ts`) idle this long are dropped. */
+  rateLimitLifetimeMs: 24 * 60 * 60 * 1000,
 } as const
 
 /** The oldest moment an event may be from and still be kept or shown. */
@@ -69,6 +71,11 @@ export async function cleanupPendingEditions(now: number = Date.now()): Promise<
   return deleted.length
 }
 
+/** Drops request counters whose window is long over; a new request starts a fresh one. */
+export async function cleanupRateLimits(now: number = Date.now()): Promise<void> {
+  await db.delete(rateLimits).where(lt(rateLimits.windowStartedAt, now - ACCESS_SETTINGS.rateLimitLifetimeMs))
+}
+
 /**
  * Everything the access log needs done regularly. Run daily by the
  * maintenance workflow (`scripts/edition-maintenance.ts`) and now and then
@@ -77,6 +84,7 @@ export async function cleanupPendingEditions(now: number = Date.now()): Promise<
 export async function runEditionMaintenance(now: number = Date.now()): Promise<{ events: number; pendingEditions: number }> {
   const events = await cleanupEditionEvents(now)
   const pendingEditions = await cleanupPendingEditions(now)
+  await cleanupRateLimits(now)
   return { events, pendingEditions }
 }
 
