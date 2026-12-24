@@ -153,16 +153,8 @@ export async function recordEditionAccess({
   if (earlierReport) return earlierReport
 
   // Robots and openings have separate allowances, so link previews cannot use
-  // up the room for people. The edition's own limit comes first: one flooded
-  // edition stops there and does not eat into the limit everybody shares.
-  const ofKind = automated
-    ? eq(pdfEditionEvents.eventType, 'automated_request')
-    : inArray(pdfEditionEvents.eventType, ['page_view', 'repeat_visit'])
-  const [{ stored } = { stored: 0 }] = await db
-    .select({ stored: count() })
-    .from(pdfEditionEvents)
-    .where(and(eq(pdfEditionEvents.editionId, editionId), ofKind))
-  if (stored >= ACCESS_SETTINGS.maxEventsPerEdition) return { ...NOT_RECORDED, limited: true }
+  // up the room for people. The shared windows are atomic counters across
+  // server instances.
   for (const [key, limit] of [
     [`vydani:${editionId}:${automated ? 'automat' : 'otevreni'}`, ACCESS_SETTINGS.editionLimit],
     ['vydani', ACCESS_SETTINGS.globalLimit],
@@ -170,14 +162,32 @@ export async function recordEditionAccess({
     if (!(await takeFromSharedLimit(key, limit, now)).allowed) return { ...NOT_RECORDED, limited: true }
   }
 
-  const eventType: AccessEventType = automated ? 'automated_request' : stored > 0 ? 'repeat_visit' : 'page_view'
+  // Enforce the lifetime-per-edition cap in the INSERT statement itself.
+  // A separate COUNT followed by INSERT is racy: concurrent requests can all
+  // observe 999 and each insert another event. SQLite/Turso serializes writes,
+  // so this single INSERT ... SELECT ... WHERE ... statement admits at most
+  // the configured number, across all application instances.
+  const countQuery = automated
+    ? "SELECT COUNT(*) FROM pdf_edition_events WHERE edition_id = ? AND event_type = 'automated_request'"
+    : "SELECT COUNT(*) FROM pdf_edition_events WHERE edition_id = ? AND event_type IN ('page_view', 'repeat_visit')"
+  const eventTypeExpression = automated
+    ? "'automated_request'"
+    : `CASE WHEN (${countQuery}) > 0 THEN 'repeat_visit' ELSE 'page_view' END`
   const at = new Date(now).toISOString()
-  const written = await db
-    .insert(pdfEditionEvents)
-    .values({ id, editionId, schoolId: edition.schoolId, createdAt: at, eventType, source, agent })
-    .onConflictDoNothing()
-    .returning({ id: pdfEditionEvents.id })
-  if (written.length === 0) return (await alreadyStored()) ?? NOT_RECORDED
+  const args = automated
+    ? [id, editionId, edition.schoolId, at, source, agent, editionId, ACCESS_SETTINGS.maxEventsPerEdition]
+    : [id, editionId, edition.schoolId, at, editionId, source, agent, editionId, ACCESS_SETTINGS.maxEventsPerEdition]
+  const written = await db.$client.execute({
+    sql: `INSERT INTO pdf_edition_events (id, edition_id, school_id, created_at, event_type, source, agent)
+          SELECT ?, ?, ?, ?, ${eventTypeExpression}, ?, ?
+          WHERE (${countQuery}) < ?
+          ON CONFLICT(id) DO NOTHING
+          RETURNING id, event_type`,
+    args,
+  })
+  const inserted = written.rows[0]
+  if (!inserted) return (await alreadyStored()) ?? { ...NOT_RECORDED, limited: true }
+  const eventType = inserted.event_type as AccessEventType
 
   // Backstop of the daily job. The event is stored by now — a failed cleanup
   // must not turn it into an error.
