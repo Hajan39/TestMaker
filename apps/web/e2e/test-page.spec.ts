@@ -150,8 +150,9 @@ test.describe('test page', () => {
     const body = (await pdf.body()).toString('latin1')
     const pages = (body.match(/\/Type\s*\/Page[^s]/g) ?? []).length
 
-    const onScreen = await sheets(page).count()
-    expect(pages, 'the PDF has a different page count than the builder page').toBe(onScreen)
+    expect(pages).toBe(2)
+    // The saved test's page may still be loading, so wait for its sheets.
+    await expect(sheets(page), 'the PDF has a different page count than the builder page').toHaveCount(pages)
 
     await request.delete(`/api/tests?id=${testId}`)
   })
