@@ -200,6 +200,9 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 - **Rozepsaná otázka nezmizí**, když se tablet otočí nebo se na úzké obrazovce
   přepne na jinou záložku a zpět.
+- **Text napsaný hned po otevření stránky platí.** Na pomalém připojení šlo do
+  pole psát dřív, než stránka naběhla; text v něm zůstal, ale hledání se
+  nespustilo.
 - **Evidence přístupů přes QR bez IP adres a otisků.** Stránka vydání už nečte
   adresu žáka a nepočítá otisk z adresy a prohlížeče; limity platí na vydání
   a na celou aplikaci. Obnovení stránky se proto počítá jako další otevření

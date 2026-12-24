@@ -1,9 +1,12 @@
 import * as React from "react"
 import { cn } from "../cn"
+import { useTypedEarly } from "../useTypedEarly"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+function Input({ className, type, ref, ...props }: React.ComponentProps<"input">) {
+  const fieldRef = useTypedEarly(props.value, ref)
   return (
     <input
+      ref={fieldRef}
       type={type}
       data-slot="input"
       className={cn(
