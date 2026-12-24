@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Input, Textarea } from '../src'
+import { Input, PaperInput, PaperTextarea, Textarea } from '../src'
 
 const changes = vi.fn()
 
@@ -37,6 +37,7 @@ async function arriveAfter(typing: () => Promise<void>, initial?: string, initia
   await act(async () => {
     root = hydrateRoot(page!, <Form initial={initial} initialNote={initialNote} />)
   })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 }
 
 describe('typing before the page comes alive', () => {
@@ -55,6 +56,40 @@ describe('typing before the page comes alive', () => {
     await arriveAfter(() => userEvent.type(screen.getByLabelText('Název'), ' a ptáci'), 'Savci')
     expect(screen.getByLabelText('Název')).toHaveValue('Savci a ptáci')
     expect(screen.getByRole('status')).toHaveTextContent('Savci a ptáci|')
+  })
+
+  it('a text area that already had text keeps what was added', async () => {
+    await arriveAfter(() => userEvent.type(screen.getByLabelText('Poznámka'), ' a dál'), 'Savci', 'První')
+    expect(screen.getByLabelText('Poznámka')).toHaveValue('První a dál')
+    expect(screen.getByRole('status')).toHaveTextContent('Savci|První a dál')
+  })
+
+  it('erased text stays erased', async () => {
+    await arriveAfter(() => userEvent.clear(screen.getByLabelText('Název')), 'Savci')
+    expect(screen.getByLabelText('Název')).toHaveValue('')
+    expect(screen.getByRole('status').textContent).toBe('|')
+  })
+
+  it('two fields that write into one object both keep their text', async () => {
+    function Row() {
+      const [row, setRow] = useState({ a: '', b: '' })
+      return (
+        <>
+          <PaperInput aria-label="A" value={row.a} onChange={(event) => setRow({ ...row, a: event.target.value })} />
+          <PaperTextarea aria-label="B" value={row.b} onChange={(event) => setRow({ ...row, b: event.target.value })} />
+          <output>{`${row.a}|${row.b}`}</output>
+        </>
+      )
+    }
+    page = document.body.appendChild(document.createElement('div'))
+    page.innerHTML = renderToString(<Row />)
+    await userEvent.type(screen.getByLabelText('A'), 'levá')
+    await userEvent.type(screen.getByLabelText('B'), 'pravá')
+    await act(async () => {
+      root = hydrateRoot(page!, <Row />)
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByRole('status')).toHaveTextContent('levá|pravá')
   })
 
   it('reports nothing when nobody typed', async () => {

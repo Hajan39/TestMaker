@@ -3,10 +3,9 @@ import { cn } from "../cn"
 import { useTypedEarly } from "../useTypedEarly"
 
 function Input({ className, type, ref, ...props }: React.ComponentProps<"input">) {
-  const fieldRef = useTypedEarly(props.value, ref)
+  const field = useTypedEarly(props.value, ref)
   return (
     <input
-      ref={fieldRef}
       type={type}
       data-slot="input"
       className={cn(
@@ -16,6 +15,7 @@ function Input({ className, type, ref, ...props }: React.ComponentProps<"input">
         className
       )}
       {...props}
+      {...field}
     />
   )
 }

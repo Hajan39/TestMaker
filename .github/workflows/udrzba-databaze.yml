@@ -1,7 +1,7 @@
 name: Údržba produkční databáze
 
 # Jednou denně smaže z evidence přístupů k vydání PDF záznamy starší než
-# 180 dní, vyčistí pomocné klíče pro slučování opakovaných načtení a odstraní
+# 180 dní, smaže otisky, které evidence ukládala dřív, a odstraní
 # vydání, jejichž PDF se nikdy nedokončilo. Nic jiného nemaže. Dá se spustit
 # i ručně (Actions → tenhle workflow → Run workflow).
 #

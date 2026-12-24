@@ -865,7 +865,7 @@ export function TestBuilder({
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2 sm:static sm:z-auto sm:ml-auto sm:flex-wrap sm:border-0 sm:bg-transparent sm:p-0">
           {readOnly ? null : (
             <span
-              role="status"
+              role="status" data-testid="unsaved-changes"
               data-testid="save-state"
               className={'inline-flex items-center gap-1 text-sm ' + (dirty ? 'text-draft-fg' : 'text-fg-muted')}
             >
