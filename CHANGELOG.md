@@ -200,6 +200,11 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 - **Rozepsaná otázka nezmizí**, když se tablet otočí nebo se na úzké obrazovce
   přepne na jinou záložku a zpět.
+- **Evidence přístupů přes QR bez IP adres a otisků.** Stránka vydání už nečte
+  adresu žáka a nepočítá otisk z adresy a prohlížeče; limity platí na vydání
+  a na celou aplikaci. Obnovení stránky se proto počítá jako další otevření
+  a texty to říkají. Dřívější otisky smaže denní údržba.
+- **Bezpečnostní aktualizace** nepřímých závislostí `parse5` a `minimatch`.
 - **Odkaz na tisk bez IP adres.** Limit stahování se počítá na test, v databázi
   pro celé nasazení (150 za 5 minut), a adresa žáka se k němu nepoužívá.
   Odkaz přestane platit, když je účet autorky zablokovaný.

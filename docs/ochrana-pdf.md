@@ -34,14 +34,17 @@ Bez ochrany zůstávají: Word (nabídka na to upozorňuje), hlavolamy a náhled
 | otevření / opakované otevření | stránka se potvrdí skriptem z viditelné záložky; bez JavaScriptu obrázkem v `<noscript>` |
 | automatický požadavek | stránku načte rozpoznaný robot, náhled odkazu nebo AI nástroj |
 
-- Neukládá se IP adresa ani User-Agent, jen hrubý štítek (telefon, počítač,
-  náhled odkazu…). Rozdělení podle User-Agent je orientační.
-- Opakovaná načtení ze stejného místa a zařízení do 10 minut se slučují do
-  jedné události (klíč je HMAC s denní solí, po dni se maže). Různá vydání
-  — tedy i různé unikátní kopie — se nikdy neslučují.
-- Limity: 120 požadavků za minutu z jedné adresy (v paměti instance),
-  120 událostí na vydání za 10 minut a 1000 událostí na vydání celkem (obojí
-  počítáno v databázi, platí napříč instancemi).
+- IP adresa se vůbec nečte. Z User-Agent se odvodí jen hrubý štítek (telefon,
+  počítač, náhled odkazu…), sám se neukládá ani nehashuje. Rozdělení podle něj
+  je orientační.
+- Návštěvníci se nerozlišují: žádný otisk zařízení, cookies ani úložiště
+  prohlížeče. Každé načtení stránky je jedno otevření, i když ji obnoví tentýž
+  člověk. Číslo načtení v podepsaném tokenu je náhodné a slouží jen k tomu, aby
+  se totéž potvrzení odeslané dvakrát nezapsalo dvakrát.
+- Limity jsou na vydání a na celou aplikaci, nikdy na návštěvníka: 120 událostí
+  na vydání za 10 minut, 1000 na vydání celkem (obojí zvlášť pro otevření
+  a pro roboty) a 3000 za 10 minut pro všechna vydání dohromady. Počítají se
+  v databázi, platí napříč instancemi.
 - Stažení přes odkaz na tisk: 150 za 5 minut na jeden test, počítáno v databázi
   pro všechny instance dohromady. Adresa odesílatele se u tisku nepoužívá vůbec.
 - Záznam není důkazem porušení pravidel ani identifikací žáka.
@@ -50,8 +53,8 @@ Bez ochrany zůstávají: Word (nabídka na to upozorňuje), hlavolamy a náhled
 
 **Proměnné prostředí**
 
-- `AUTH_SECRET` — povinné v produkci. Podepisuje se jím potvrzení otevření
-  a klíče pro slučování. Bez něj má každá instance vlastní náhodný klíč a
+- `AUTH_SECRET` — povinné v produkci. Podepisuje se jím potvrzení otevření.
+  Bez něj má každá instance vlastní náhodný klíč a
   potvrzení vydané jednou instancí druhá odmítne (stránka pak poctivě řekne,
   že se přístup nepodařilo zaznamenat).
 - `APP_URL` — doporučené mimo Vercel, jinak se adresa v QR odvozuje z hlaviček.
@@ -60,18 +63,13 @@ Bez ochrany zůstávají: Word (nabídka na to upozorňuje), hlavolamy a náhled
 
 - Denně běží workflow `.github/workflows/udrzba-databaze.yml`
   (`pnpm --filter @testmaker/web db:udrzba`): smaže události starší než
-  180 dní, vyčistí slučovací klíče a odstraní nedokončená vydání. Používá
+  180 dní, smaže otisky, které evidence ukládala dřív, a odstraní nedokončená vydání. Používá
   stejná tajemství `TURSO_DATABASE_URL` a `TURSO_AUTH_TOKEN` jako migrace.
 - GitHub plánované běhy vypne po 60 dnech bez aktivity v repozitáři; pak je
   nutné workflow v Actions znovu povolit.
 - Pojistky: aplikace maže příležitostně sama při zápisu (zhruba jednou za
   200 zápisů) a přehled pro učitele události starší než 180 dní nikdy neukáže.
 - Na vlastním hostingu bez GitHub Actions spouštějte `db:udrzba` z cronu.
-
-**Adresa odesílatele** (`lib/clientAddress.ts`): na Vercelu se bere
-z hlaviček, které přepisuje platforma; za vlastní proxy poslední hodnota
-`x-forwarded-for`. Bez jakékoli proxy je hlavička v rukou odesílatele — pak
-drží jen limity na vydání v databázi.
 
 ## Ověření na rasterizovaném PDF
 

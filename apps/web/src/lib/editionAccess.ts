@@ -1,13 +1,13 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { and, asc, count, desc, eq, gt, gte, inArray, lte, max, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, lte, max, sql } from 'drizzle-orm'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
 import type { TestKind } from '@testmaker/core/schema'
 import { db, pdfEditionEvents, pdfEditions } from '@/db'
 import { classifyAgent, type AgentLabel, type AgentSource } from './agent'
 import { ACCESS_SETTINGS, retentionCutoff, runEditionMaintenance } from './editionMaintenance'
 import { newId } from './ids'
-import { createRateLimiter } from './rateLimit'
+import { takeFromSharedLimit } from './sharedRateLimit'
 import { loadTest } from './tests'
 import type { Scope } from './user'
 
@@ -24,9 +24,13 @@ import type { Scope } from './user'
  * slip through as openings, and sorting by user agent is a guess either way —
  * the teacher's view says the log is no proof.
  *
- * Privacy: no address and no raw user agent are stored; the address lives
- * only inside a keyed hash with a daily salt that folds reloads into one
- * event and is cleared after a day. Events go after `retentionDays`: a daily
+ * Privacy: nothing here knows who is asking. The client's address is never
+ * read, and the user agent only picks a coarse label (`lib/agent.ts`) — no
+ * hash of either, no cookie, nothing that links two visits. Every load of the
+ * page is therefore its own opening, a reload included; only the same
+ * confirmation sent twice is one event, because it carries the random visit
+ * number its page load was given. Floods are held off per edition and for the
+ * whole application, never per visitor. Events go after `retentionDays`: a daily
  * job deletes them (`runEditionMaintenance`, `.github/workflows/udrzba-databaze.yml`),
  * writes clean up now and then as a backstop, and the teacher's view never
  * shows an event past retention even if both were late.
@@ -42,7 +46,7 @@ export { ACCESS_SETTINGS }
 export type AccessEventType = 'page_view' | 'repeat_visit' | 'automated_request'
 
 export interface AccessResult {
-  /** An event for this request exists (just written, or folded into a recent one). */
+  /** An event for this visit exists (just written, or by an earlier attempt of the same confirmation). */
   recorded: boolean
   /** The edition had been opened in a browser before this opening. */
   repeated: boolean
@@ -54,18 +58,8 @@ export interface AccessResult {
 
 const NOT_RECORDED: AccessResult = { recorded: false, repeated: false, at: null, limited: false }
 
-// In memory, per server instance: it only keeps one noisy address from
-// reaching the database at all. The limits that must hold everywhere (per
-// edition, per ten minutes and in total) are counted in the database below.
-const addressLimiter = createRateLimiter({ limit: ACCESS_SETTINGS.perAddressPerMinute, windowMs: 60_000 })
-
-/** Tests only: forget the counters between cases. */
-export function resetAccessLimits(): void {
-  addressLimiter.reset()
-}
-
-// Without AUTH_SECRET (local run) a per-process key still makes tokens and
-// hashes unforgeable; they just do not survive a restart.
+// Without AUTH_SECRET (local run) a per-process key still makes tokens
+// unforgeable; they just do not survive a restart.
 let fallbackSecret: string | null = null
 function secret(): string {
   const configured = process.env.AUTH_SECRET
@@ -76,20 +70,26 @@ function secret(): string {
 
 const keyed = (data: string) => createHmac('sha256', secret()).update(data).digest('base64url')
 
-/** Token the notice page hands its script: edition and time, signed. */
+/**
+ * Token the notice page hands its script: time and a random number of this
+ * page load, signed together with the edition. The number says nothing about
+ * the visitor and a reload gets a new one.
+ */
 export function issueVisitToken(editionId: string, now: number = Date.now()): string {
-  return `${now}.${keyed(`token|${editionId}|${now}`)}`
+  const visitId = newId()
+  return `${now}.${visitId}.${keyed(`token|${editionId}|${now}|${visitId}`)}`
 }
 
-export function verifyVisitToken(editionId: string, token: unknown, now: number = Date.now()): boolean {
-  if (typeof token !== 'string' || token.length > 200) return false
-  const [issued, signature] = token.split('.')
+/** The visit number of a valid token, `null` for anything else. */
+export function readVisitToken(editionId: string, token: unknown, now: number = Date.now()): string | null {
+  if (typeof token !== 'string' || token.length > 200) return null
+  const [issued, visitId, signature] = token.split('.')
   const issuedAt = Number(issued)
-  if (!Number.isSafeInteger(issuedAt) || !signature) return false
-  if (issuedAt > now + 60_000 || now - issuedAt > ACCESS_SETTINGS.tokenTtlMs) return false
-  const expected = Buffer.from(keyed(`token|${editionId}|${issuedAt}`))
+  if (!Number.isSafeInteger(issuedAt) || !visitId || !signature) return null
+  if (issuedAt > now + 60_000 || now - issuedAt > ACCESS_SETTINGS.tokenTtlMs) return null
+  const expected = Buffer.from(keyed(`token|${editionId}|${issuedAt}|${visitId}`))
   const given = Buffer.from(signature)
-  return expected.length === given.length && timingSafeEqual(expected, given)
+  return expected.length === given.length && timingSafeEqual(expected, given) ? visitId : null
 }
 
 /** The edition when it was really issued and printed with protection — the only kind that records. */
@@ -109,109 +109,70 @@ async function trackedEdition(editionId: string): Promise<{ schoolId: string } |
  * - `via: 'page'` — the server render. Records only a request that is not a
  *   browser (a known robot, or no recognisable user agent); a browser is left
  *   to confirm itself.
- * - `via: 'confirm'` — the page's script (or its `<noscript>` image), with a
- *   valid token. A browser is an opening (`repeat_visit` once the edition was
- *   opened before); a robot that runs scripts and admits it stays an
- *   `automated_request`.
+ * - `via: 'confirm'` — the page's script (or its `<noscript>` image), with the
+ *   visit number from a valid token. A browser is an opening (`repeat_visit`
+ *   once the edition was opened before); a robot that runs scripts and admits
+ *   it stays an `automated_request`.
  */
 export async function recordEditionAccess({
   editionId,
-  via,
   userAgent,
-  address,
   now = Date.now(),
+  ...request
 }: {
   editionId: string
-  via: 'page' | 'confirm'
   userAgent: string | null
-  address: string | null
   now?: number
-}): Promise<AccessResult> {
+} & ({ via: 'page' } | { via: 'confirm'; visitId: string })): Promise<AccessResult> {
   const { source, agent } = classifyAgent(userAgent)
-  if (via === 'page' && source === 'browser') return NOT_RECORDED
-
-  // The limit comes before any query: a flood must not reach the database.
-  const where = address ?? 'bez-adresy'
-  if (!addressLimiter.hit(keyed(`addr|${where}`), now)) return { ...NOT_RECORDED, limited: true }
+  if (request.via === 'page' && source === 'browser') return NOT_RECORDED
 
   const edition = await trackedEdition(editionId)
   if (!edition) return NOT_RECORDED
 
-  const automated = source === 'automated' || via === 'page'
-  const day = new Date(now).toISOString().slice(0, 10)
-
-  // One key per place, device and edition for today — the edition is part of
-  // it, so two unique copies never fold into each other. A robot and the
-  // page's own confirmation are kept apart so a preview does not swallow the
-  // opening.
-  const dedupKey = keyed(`dedup|${day}|${editionId}|${where}|${(userAgent ?? '').slice(0, 400)}|${automated ? 'robot' : 'page'}`)
-  const since = new Date(now - ACCESS_SETTINGS.dedupWindowMs).toISOString()
-  const sameSource = and(eq(pdfEditionEvents.dedupKey, dedupKey), gt(pdfEditionEvents.createdAt, since))
-  const [recent] = await db
-    .select({ at: pdfEditionEvents.createdAt, type: pdfEditionEvents.eventType })
-    .from(pdfEditionEvents)
-    .where(sameSource)
-    .orderBy(desc(pdfEditionEvents.createdAt))
-    .limit(1)
-  if (recent) return { recorded: true, repeated: recent.type === 'repeat_visit', at: recent.at, limited: false }
-
-  // Both caps are counted in the database, so no amount of patience or server
-  // instances can grow one edition's log without bound — past them the log
-  // says nothing new anyway.
-  const windowStart = new Date(now - 10 * 60_000).toISOString()
-  const [{ stored, lately } = { stored: 0, lately: 0 }] = await db
-    .select({
-      stored: count(),
-      lately: sql<number>`coalesce(sum(case when ${pdfEditionEvents.createdAt} > ${windowStart} then 1 else 0 end), 0)`,
-    })
-    .from(pdfEditionEvents)
-    .where(eq(pdfEditionEvents.editionId, editionId))
-  if (stored >= ACCESS_SETTINGS.maxEventsPerEdition || Number(lately) >= ACCESS_SETTINGS.perEditionPer10Minutes) {
-    return { ...NOT_RECORDED, limited: true }
-  }
-
-  let eventType: AccessEventType = 'automated_request'
-  if (!automated) {
-    const [earlier] = await db
-      .select({ id: pdfEditionEvents.id })
+  // The visit number is the event's id, so a confirmation sent twice (a retry,
+  // a double request) can only ever be one row, however the two interleave.
+  const id = request.via === 'confirm' ? request.visitId : newId()
+  const alreadyStored = async (): Promise<AccessResult | null> => {
+    const [event] = await db
+      .select({ at: pdfEditionEvents.createdAt, type: pdfEditionEvents.eventType })
       .from(pdfEditionEvents)
-      .where(
-        and(
-          eq(pdfEditionEvents.editionId, editionId),
-          inArray(pdfEditionEvents.eventType, ['page_view', 'repeat_visit']),
-        ),
-      )
+      .where(and(eq(pdfEditionEvents.id, id), eq(pdfEditionEvents.editionId, editionId)))
       .limit(1)
-    eventType = earlier ? 'repeat_visit' : 'page_view'
+    return event ? { recorded: true, repeated: event.type === 'repeat_visit', at: event.at, limited: false } : null
+  }
+  if (request.via === 'confirm') {
+    const earlierAttempt = await alreadyStored()
+    if (earlierAttempt) return earlierAttempt
   }
 
-  const id = newId()
-  const at = new Date(now).toISOString()
-  await db.insert(pdfEditionEvents).values({
-    id,
-    editionId,
-    schoolId: edition.schoolId,
-    createdAt: at,
-    eventType,
-    source,
-    agent,
-    dedupKey,
-  })
-
-  // Two requests from the same source can both pass the lookup above before
-  // either has written (a double tap, a page and its retry). Whichever event
-  // sorts first stays; the other request withdraws its own and answers with
-  // the survivor, so the pair leaves one event however they interleave.
-  const [first] = await db
-    .select({ id: pdfEditionEvents.id, at: pdfEditionEvents.createdAt, type: pdfEditionEvents.eventType })
+  // Robots and openings have separate allowances, so link previews cannot use
+  // up the room for people. The edition's own limit comes first: one flooded
+  // edition stops there and does not eat into the limit everybody shares.
+  const automated = source === 'automated' || request.via === 'page'
+  const ofKind = automated
+    ? eq(pdfEditionEvents.eventType, 'automated_request')
+    : inArray(pdfEditionEvents.eventType, ['page_view', 'repeat_visit'])
+  const [{ stored } = { stored: 0 }] = await db
+    .select({ stored: count() })
     .from(pdfEditionEvents)
-    .where(sameSource)
-    .orderBy(asc(pdfEditionEvents.createdAt), asc(pdfEditionEvents.id))
-    .limit(1)
-  if (first && first.id !== id) {
-    await db.delete(pdfEditionEvents).where(eq(pdfEditionEvents.id, id))
-    return { recorded: true, repeated: first.type === 'repeat_visit', at: first.at, limited: false }
+    .where(and(eq(pdfEditionEvents.editionId, editionId), ofKind))
+  if (stored >= ACCESS_SETTINGS.maxEventsPerEdition) return { ...NOT_RECORDED, limited: true }
+  for (const [key, limit] of [
+    [`vydani:${editionId}:${automated ? 'automat' : 'otevreni'}`, ACCESS_SETTINGS.editionLimit],
+    ['vydani', ACCESS_SETTINGS.globalLimit],
+  ] as const) {
+    if (!(await takeFromSharedLimit(key, limit, now)).allowed) return { ...NOT_RECORDED, limited: true }
   }
+
+  const eventType: AccessEventType = automated ? 'automated_request' : stored > 0 ? 'repeat_visit' : 'page_view'
+  const at = new Date(now).toISOString()
+  const written = await db
+    .insert(pdfEditionEvents)
+    .values({ id, editionId, schoolId: edition.schoolId, createdAt: at, eventType, source, agent })
+    .onConflictDoNothing()
+    .returning({ id: pdfEditionEvents.id })
+  if (written.length === 0) return (await alreadyStored()) ?? NOT_RECORDED
 
   // Backstop of the daily job. The event is stored by now — a failed cleanup
   // must not turn it into an error.

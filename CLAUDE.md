@@ -176,7 +176,9 @@ rezervuje (`pending`) a platným (`issued`) se stane až po vykreslení. Jestli
 QR vydání eviduje přístupy, určuje vydání samo (`pdf_editions.protected`), ne
 aktuální přepínač školy — vypnutí ochrany nesmí umlčet papíry, které už žáci
 mají. Veřejná stránka `/vydani/[id]` smí tvrdit „zaznamenáno" až po potvrzení
-serveru a nikdy neprozradí školu ani test. Záznamy starší než 180 dní maže
+serveru a nikdy neprozradí školu ani test. Evidence
+nečte IP adresu a návštěvníky nerozlišuje (žádný otisk, cookies ani slučování
+podle zařízení); limity jsou na vydání a na aplikaci. Záznamy starší než 180 dní maže
 denní workflow `udrzba-databaze.yml`. Provoz a postup fyzického ověření tisku
 jsou v `docs/ochrana-pdf.md`.
 

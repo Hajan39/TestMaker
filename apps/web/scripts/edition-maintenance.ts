@@ -1,6 +1,6 @@
 /**
  * Regular maintenance of the PDF edition access log: deletes access events
- * past retention (180 days), clears day-old dedup keys and removes editions
+ * past retention (180 days), wipes keys once derived from visitors and removes editions
  * that were reserved but never rendered. Request counters idle for a day go too,
  * and so do images uploaded a month ago that no question or test uses.
  *

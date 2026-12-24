@@ -6,7 +6,6 @@ import { Card } from '@testmaker/ui'
 import { formatDate } from '@testmaker/core/dates'
 import { t } from '@testmaker/core/i18n'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
-import { clientAddress } from '@/lib/clientAddress'
 import { loadEditionNotice } from '@/lib/editions'
 import { issueVisitToken, recordEditionAccess } from '@/lib/editionAccess'
 import { AccessConfirmation } from './AccessConfirmation'
@@ -49,14 +48,12 @@ export default async function EditionNoticePage({ params }: { params: Promise<{ 
   const token = tracked ? issueVisitToken(id) : null
 
   if (tracked) {
-    const requestHeaders = await headers()
     // The log must never take the notice down: what the page says matters
     // more than one robot's line in the history.
     await recordEditionAccess({
       editionId: id,
       via: 'page',
-      userAgent: requestHeaders.get('user-agent'),
-      address: clientAddress(requestHeaders),
+      userAgent: (await headers()).get('user-agent'),
     }).catch((error) => console.error('Failed to record edition access:', error))
   }
 

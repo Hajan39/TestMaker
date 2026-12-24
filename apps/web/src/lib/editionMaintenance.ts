@@ -9,26 +9,19 @@ import { assets, db, pdfEditionEvents, pdfEditions, questions, rateLimits, testI
  */
 
 export const ACCESS_SETTINGS = {
-  /** Repeated requests from the same place within this window are one event. */
-  dedupWindowMs: 10 * 60 * 1000,
   /** How long the page's token is good for confirming an opening. */
   tokenTtlMs: 30 * 60 * 1000,
   /** How long events are kept: a school half-year is enough to look back on a test. */
   retentionDays: 180,
-  /** Dedup keys are cleared after this — they serve only the window above. */
-  dedupKeyLifetimeMs: 24 * 60 * 60 * 1000,
   /**
-   * Requests per address per minute (opening and robot fetches together). A
-   * whole school sits behind one address, so this must let a few classes scan
-   * in the same minute; the per-edition caps below do the rest.
+   * Events per edition, separately for openings and for robots — a whole class
+   * scanning at once fits. Counted in the database (`lib/sharedRateLimit.ts`),
+   * so it holds across server instances.
    */
-  perAddressPerMinute: 120,
-  /**
-   * Events stored per edition per ten minutes — a whole class scanning at
-   * once fits. Counted in the database, so it holds across server instances.
-   */
-  perEditionPer10Minutes: 120,
-  /** Events kept per edition at all; further ones are turned away. */
+  editionLimit: { limit: 120, windowMs: 10 * 60 * 1000 },
+  /** Events of all editions together: far above any real use, it only bounds what a flood can write. */
+  globalLimit: { limit: 3000, windowMs: 10 * 60 * 1000 },
+  /** Openings, and separately robots, kept per edition at all; further ones are turned away. */
   maxEventsPerEdition: 1000,
   /** Clean up old events roughly once per this many writes (backstop of the daily job). */
   cleanupEvery: 200,
@@ -45,17 +38,20 @@ export function retentionCutoff(now: number): string {
   return new Date(now - ACCESS_SETTINGS.retentionDays * 24 * 60 * 60 * 1000).toISOString()
 }
 
-/** Deletes events past retention and clears day-old dedup keys; returns how many events went. */
+/**
+ * Deletes events past retention; returns how many went. Also wipes keys the
+ * log used to derive from the visitor's address and browser: nothing writes
+ * them any more, but older rows and restored backups may still carry them.
+ */
 export async function cleanupEditionEvents(now: number = Date.now()): Promise<number> {
   const deleted = await db
     .delete(pdfEditionEvents)
     .where(lt(pdfEditionEvents.createdAt, retentionCutoff(now)))
     .returning({ id: pdfEditionEvents.id })
-  const keyCutoff = new Date(now - ACCESS_SETTINGS.dedupKeyLifetimeMs).toISOString()
   await db
     .update(pdfEditionEvents)
     .set({ dedupKey: null })
-    .where(and(isNotNull(pdfEditionEvents.dedupKey), lt(pdfEditionEvents.createdAt, keyCutoff)))
+    .where(isNotNull(pdfEditionEvents.dedupKey))
   return deleted.length
 }
 
