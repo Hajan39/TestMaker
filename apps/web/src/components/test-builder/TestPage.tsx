@@ -34,6 +34,7 @@ import {
   DecimalInput,
   Input,
   PaperHeader,
+  PaperInput,
   PaperPuzzle,
   MathText,
   PaperQuestion,
@@ -702,7 +703,7 @@ function PageRow({
                 }
           }
         >
-          <input
+          <PaperInput
             className="w-full bg-transparent font-bold outline-none placeholder:opacity-40"
             style={{
               fontSize: pt(config.sectionStyle.fontSize),
@@ -715,7 +716,7 @@ function PageRow({
           />
         </div>
       ) : (
-        <input
+        <PaperInput
           className="w-full bg-transparent italic text-paper-fg opacity-90 outline-none placeholder:opacity-40"
           style={{ marginTop: pt(8) }}
           aria-label={t('tests:page.instructionField')}

@@ -2,6 +2,7 @@ export { cn } from './cn'
 
 export { Button, buttonVariants } from './ui/button'
 export { Input } from './ui/input'
+export { PaperInput, PaperTextarea } from './PaperField'
 export { Textarea } from './ui/textarea'
 export { Label } from './ui/label'
 export { Badge, badgeVariants } from './ui/badge'

@@ -8,7 +8,7 @@ import {
   type TemplateConfig,
   type TextItemVariant,
 } from '@testmaker/core/schema'
-import { Button, Checkbox } from '@testmaker/ui'
+import { Button, Checkbox, PaperInput, PaperTextarea } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
 
 /** Size in paper points — the builder page is drawn at PDF scale. */
@@ -49,7 +49,7 @@ export function TextItemEditor({
   onChange: (text: string) => void
 }) {
   const field = (
-    <textarea
+    <PaperTextarea
       className="block w-full resize-none bg-transparent text-paper-fg outline-none placeholder:opacity-40"
       style={{ fieldSizing: 'content' } as React.CSSProperties}
       rows={Math.max(1, Math.ceil(text.length / 90))}
@@ -132,7 +132,7 @@ export function TableItemEditor({
 
   return (
     <div className="text-paper-fg" style={{ marginTop: pt(10) }}>
-      <input
+      <PaperInput
         className={`${input} font-bold`}
         aria-label={t('worksheets:table.caption')}
         placeholder={t('worksheets:table.captionPlaceholder')}
@@ -144,7 +144,7 @@ export function TableItemEditor({
           <tr className="bg-paper-shade" style={shade ? { backgroundColor: shade } : undefined}>
             {table.header.map((title, c) => (
               <th key={c} className="border border-paper-line p-1 text-left">
-                <input
+                <PaperInput
                   className={`${input} font-bold`}
                   aria-label={t('worksheets:table.columnName', { column: c + 1 })}
                   value={title}
@@ -159,7 +159,7 @@ export function TableItemEditor({
             <tr key={r}>
               {cells.map((cell, c) => (
                 <td key={c} className="border border-paper-line p-1 align-top">
-                  <input
+                  <PaperInput
                     className={`${input} ${cell.blank ? 'italic opacity-60' : ''}`}
                     aria-label={t('worksheets:table.cell', { row: r + 1, column: c + 1 })}
                     placeholder={cell.blank ? t('worksheets:table.keyAnswer') : ''}
