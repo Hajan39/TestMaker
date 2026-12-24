@@ -1,12 +1,23 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
 
 type Field = HTMLInputElement | HTMLTextAreaElement
 
 const never = () => () => {}
 /** True only while React takes over the server's HTML, never for a field added later. */
 const useHydrating = () => useSyncExternalStore(never, () => false, () => true)
+
+/** Makes React see `typed` as an ordinary change of a field it believes holds `given`. */
+function report(element: Field, given: string, typed: string) {
+  // React reports a change only when the value differs from the last one it
+  // saw. Its own setter on the element tells it the old one, the browser's
+  // setter underneath then puts the typed text back.
+  const native = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')
+  element.value = given
+  native?.set?.call(element, typed)
+  element.dispatchEvent(new Event('input', { bubbles: true }))
+}
 
 /**
  * Hands over what was typed before the page came alive.
@@ -33,29 +44,27 @@ export function useTypedEarly<T extends Field>(value: unknown, ref: Ref<T> | und
       : null,
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = value
   })
 
-  useEffect(() => {
-    if (found === null) return
+  // Right in the commit that takes the page over: the next render writes the
+  // component's value into the field, so anything later could lose what was
+  // typed so far to the very next key.
+  useLayoutEffect(() => {
+    const element = field.current
     const given = latest.current
-    // One field per task: React then renders in between, so a second field of
-    // the same form does not write over the first one with older data.
+    if (found === null || !element || typeof given !== 'string') return
+    // A text area turns every line end into `\n` on its own; that is not typing.
+    const original = given.replace(/\r\n?/g, '\n')
+    const typed = element.value === original ? found : element.value
+    if (typed === original) return
+    report(element, given, typed)
+    // Several fields of one form report in the same moment, each knowing only
+    // the old data, so the last one may undo the others. Whoever was undone
+    // reports again — one per task, so that React renders in between.
     const timer = setTimeout(() => {
-      const element = field.current
-      if (!element || typeof given !== 'string' || latest.current !== given) return
-      // A text area turns every line end into `\n` on its own; that is not typing.
-      const original = given.replace(/\r\n?/g, '\n')
-      const typed = element.value === original ? found : element.value
-      if (typed === original) return
-      // React reports a change only when the value differs from the last one it
-      // saw. Its own setter on the element tells it the old one, the browser's
-      // setter underneath then puts the typed text back.
-      const native = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')
-      element.value = given
-      native?.set?.call(element, typed)
-      element.dispatchEvent(new Event('input', { bubbles: true }))
+      if (latest.current === given && element.value === original) report(element, given, typed)
     })
     return () => clearTimeout(timer)
   }, [found])

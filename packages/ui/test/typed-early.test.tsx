@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { hydrateRoot, type Root } from 'react-dom/client'
@@ -50,6 +50,20 @@ describe('typing before the page comes alive', () => {
     await userEvent.type(screen.getByLabelText('Název'), ' 2')
     expect(screen.getByLabelText('Název')).toHaveValue('Savci 2')
     expect(screen.getByRole('status')).toHaveTextContent('Savci 2|')
+  })
+
+  it('a key pressed right as the page comes alive does not cost the text before it', async () => {
+    page = document.body.appendChild(document.createElement('div'))
+    page.innerHTML = renderToString(<Form />)
+    await userEvent.type(screen.getByLabelText('Název'), 'fotosyntéz')
+    await act(async () => {
+      root = hydrateRoot(page!, <Form />)
+    })
+    // No waiting here: the next key comes before any timer runs.
+    const field = screen.getByLabelText<HTMLInputElement>('Název')
+    fireEvent.change(field, { target: { value: `${field.value}a` } })
+    expect(field).toHaveValue('fotosyntéza')
+    expect(screen.getByRole('status')).toHaveTextContent('fotosyntéza|')
   })
 
   it('a changed title is taken over, not put back', async () => {

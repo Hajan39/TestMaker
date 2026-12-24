@@ -29,6 +29,18 @@ test('a search typed before the scripts arrive is kept and searched', async ({ p
   await expect(search).toHaveValue('Mollusca')
 })
 
+test('a search typed while the page is coming alive loses no letter', async ({ page }) => {
+  const release = await openWithoutScripts(page, '/')
+  const search = page.getByPlaceholder('Hledat v celé knihovně…')
+  await expect(search).toBeVisible()
+  // The scripts arrive somewhere in the middle of the typing.
+  const typing = search.pressSequentially('6.22 Měkkýši (Mollusca)', { delay: 100 })
+  release()
+  await typing
+  await expect(search).toHaveValue('6.22 Měkkýši (Mollusca)')
+  await expect(page.getByRole('button', { name: /Měkkýši/i }).first()).toBeVisible({ timeout: 20_000 })
+})
+
 test('edits made on the paper before the scripts arrive are saved', async ({ page }) => {
   const created = await page.request.post('/api/tests', {
     data: {
