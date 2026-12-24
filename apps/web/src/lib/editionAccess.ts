@@ -28,8 +28,8 @@ import type { Scope } from './user'
  * read, and the user agent only picks a coarse label (`lib/agent.ts`) — no
  * hash of either, no cookie, nothing that links two visits. Every load of the
  * page is therefore its own opening, a reload included; only the same
- * confirmation sent twice is one event, because it carries the random visit
- * number its page load was given. Floods are held off per edition and for the
+ * page load reporting twice is one event, because both reports carry the random
+ * visit number that load was given. Floods are held off per edition and for the
  * whole application, never per visitor. Events go after `retentionDays`: a daily
  * job deletes them (`runEditionMaintenance`, `.github/workflows/udrzba-databaze.yml`),
  * writes clean up now and then as a backstop, and the teacher's view never
@@ -116,23 +116,31 @@ async function trackedEdition(editionId: string): Promise<{ schoolId: string } |
  */
 export async function recordEditionAccess({
   editionId,
+  via,
+  visitId,
   userAgent,
   now = Date.now(),
-  ...request
 }: {
   editionId: string
+  via: 'page' | 'confirm'
+  /** Number of this page load (`readVisitToken`). */
+  visitId: string
   userAgent: string | null
   now?: number
-} & ({ via: 'page' } | { via: 'confirm'; visitId: string })): Promise<AccessResult> {
+}): Promise<AccessResult> {
   const { source, agent } = classifyAgent(userAgent)
-  if (request.via === 'page' && source === 'browser') return NOT_RECORDED
+  if (via === 'page' && source === 'browser') return NOT_RECORDED
 
   const edition = await trackedEdition(editionId)
   if (!edition) return NOT_RECORDED
 
-  // The visit number is the event's id, so a confirmation sent twice (a retry,
-  // a double request) can only ever be one row, however the two interleave.
-  const id = request.via === 'confirm' ? request.visitId : newId()
+  // The event's id comes from the page load, so whatever one load reports more
+  // than once — a retried confirmation, a robot seen by the render that then
+  // runs the script too — can only ever be one row, however the requests
+  // interleave. An opening has an id of its own, so that the render's guess
+  // about an unrecognised client does not swallow its confirmation.
+  const automated = source === 'automated' || via === 'page'
+  const id = automated ? `${visitId}-automat` : visitId
   const alreadyStored = async (): Promise<AccessResult | null> => {
     const [event] = await db
       .select({ at: pdfEditionEvents.createdAt, type: pdfEditionEvents.eventType })
@@ -141,15 +149,12 @@ export async function recordEditionAccess({
       .limit(1)
     return event ? { recorded: true, repeated: event.type === 'repeat_visit', at: event.at, limited: false } : null
   }
-  if (request.via === 'confirm') {
-    const earlierAttempt = await alreadyStored()
-    if (earlierAttempt) return earlierAttempt
-  }
+  const earlierReport = await alreadyStored()
+  if (earlierReport) return earlierReport
 
   // Robots and openings have separate allowances, so link previews cannot use
   // up the room for people. The edition's own limit comes first: one flooded
   // edition stops there and does not eat into the limit everybody shares.
-  const automated = source === 'automated' || request.via === 'page'
   const ofKind = automated
     ? eq(pdfEditionEvents.eventType, 'automated_request')
     : inArray(pdfEditionEvents.eventType, ['page_view', 'repeat_visit'])

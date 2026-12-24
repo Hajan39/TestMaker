@@ -186,7 +186,7 @@ describe('recording access', () => {
 
   it('a plain page load from a browser is not an opening — only the page’s confirmation is', async () => {
     const edition = await seedEdition(await seedTest())
-    const result = await recordEditionAccess({ editionId: edition, via: 'page', userAgent: IPHONE })
+    const result = await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: IPHONE })
     expect(result.recorded).toBe(false)
     expect(await events()).toEqual([])
   })
@@ -194,7 +194,7 @@ describe('recording access', () => {
   it('a link preview fetching the page is an automated request, never an opening', async () => {
     const testId = await seedTest()
     const edition = await seedEdition(testId)
-    const result = await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW })
+    const result = await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })
     expect(result).toMatchObject({ recorded: true, repeated: false })
     // A headless browser that runs the script and confirms stays a robot too.
     await confirmRequest(edition, { ua: HEADLESS, address: '198.51.100.1' })
@@ -209,10 +209,31 @@ describe('recording access', () => {
     expect(summary).toMatchObject({ visits: 0, unknown: 0, automated: 2, lastVisitAt: null })
   })
 
+  it('a robot that loads the page and runs its script too is one request, not two', async () => {
+    const edition = await seedEdition(await seedTest())
+    const token = issueVisitToken(edition)
+    const visitId = readVisitToken(edition, token)!
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId, userAgent: HEADLESS })
+    expect(await (await confirmRequest(edition, { token, ua: HEADLESS })).json()).toMatchObject({ recorded: true, repeated: false })
+    expect((await events()).map((row) => row.eventType)).toEqual(['automated_request'])
+  })
+
+  it('an unrecognised client that confirms the page is an opening, whatever the render took it for', async () => {
+    const edition = await seedEdition(await seedTest())
+    const token = issueVisitToken(edition)
+    const ua = 'NějakýKlient/1.0'
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: readVisitToken(edition, token)!, userAgent: ua })
+    await recordEditionAccess({ editionId: edition, via: 'confirm', visitId: readVisitToken(edition, token)!, userAgent: ua })
+    expect((await events()).map((row) => [row.eventType, row.source]).sort()).toEqual([
+      ['automated_request', 'unknown'],
+      ['page_view', 'unknown'],
+    ])
+  })
+
   it('a request without a recognisable user agent is kept as unknown, apart from openings', async () => {
     const testId = await seedTest()
     const edition = await seedEdition(testId)
-    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: null })
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: null })
     const [row] = await events()
     expect(row).toMatchObject({ eventType: 'automated_request', source: 'unknown', agent: 'neznamy' })
     const summary = (await loadTestEditions(author, testId))!.editions[0]!
@@ -252,7 +273,7 @@ describe('recording access', () => {
 
   it('a preview before the opening does not make the opening a repeat', async () => {
     const edition = await seedEdition(await seedTest())
-    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW })
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })
     expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
   })
 
@@ -263,7 +284,7 @@ describe('recording access', () => {
 
     expect((await loadEditionNotice(edition))?.tracked).toBe(true)
     expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
-    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW })
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })
     expect((await events()).map((row) => row.eventType).sort()).toEqual(['automated_request', 'page_view'])
 
     // The teacher still reaches the history, and the menus know to offer it.
@@ -437,7 +458,7 @@ describe('flood protection', () => {
   it('robots cannot use up the room for people', async () => {
     const edition = await seedEdition(await seedTest())
     await fill(`vydani:${edition}:automat`, limit)
-    expect(await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW })).toMatchObject({ limited: true })
+    expect(await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })).toMatchObject({ limited: true })
     expect((await confirmRequest(edition)).status).toBe(200)
   })
 
