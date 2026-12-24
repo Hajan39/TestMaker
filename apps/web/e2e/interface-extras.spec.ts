@@ -17,6 +17,7 @@ test.describe('library-wide search', () => {
     // In WebKit `fill()` does not trigger React onChange on this field, so the
     // query is typed character by character like the teacher would.
     const search = page.getByPlaceholder('Hledat v celé knihovně…')
+    await expect(search).toBeVisible()
     await search.pressSequentially('fotosyntéza')
 
     const result = page.getByRole('button', { name: /fotosyntéza/i }).first()
@@ -34,6 +35,7 @@ test.describe('library-wide search', () => {
     const search = page.getByPlaceholder('Hledat v celé knihovně…')
     // "Měkkýši" has the material "6.22 Měkkýši (Mollusca)…" — search only by part
     // of the file name, not by the topic name.
+    await expect(search).toBeVisible()
     await search.pressSequentially('Mollusca')
 
     const result = page.getByRole('button', { name: /Měkkýši/i }).first()
@@ -44,6 +46,7 @@ test.describe('library-wide search', () => {
   test('a short query searches nothing', async ({ page }) => {
     await page.goto('/')
     const search = page.getByPlaceholder('Hledat v celé knihovně…')
+    await expect(search).toBeVisible()
     await search.pressSequentially('a')
     await expect(page.getByTestId('library-search-loading')).toHaveCount(0)
   })

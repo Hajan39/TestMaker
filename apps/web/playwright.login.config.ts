@@ -41,6 +41,8 @@ export default defineConfig({
     /login\.(spec|setup)\.ts|role\.spec\.ts|management\.spec\.ts|ownership\.spec\.ts|administration\.spec\.ts|share\.spec\.ts|pdf-protection\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
+  // As in `playwright.config.ts`: the longest test takes over 20 s even on a free machine.
+  timeout: 60_000,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,

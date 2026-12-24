@@ -1,8 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db, pdfEditionEvents, pdfEditions, schools, tests } from '@/db'
+import { db, pdfEditionEvents, pdfEditions, rateLimits, schools, tests } from '@/db'
 import { classifyAgent } from '@/lib/agent'
-import { clientAddress } from '@/lib/clientAddress'
 import { cleanupEditionEvents, cleanupPendingEditions, runEditionMaintenance } from '@/lib/editionMaintenance'
 import {
   ACCESS_SETTINGS,
@@ -11,8 +10,7 @@ import {
   loadTestEditions,
   parseEditionId,
   recordEditionAccess,
-  resetAccessLimits,
-  verifyVisitToken,
+  readVisitToken,
 } from '@/lib/editionAccess'
 import { loadEditionNotice, pdfProtectionState } from '@/lib/editions'
 import { newId } from '@/lib/ids'
@@ -22,7 +20,7 @@ import { TEST_SCHOOL_ID } from './setup'
 
 /**
  * Access log of the public page behind the QR (`lib/editionAccess.ts`): what
- * counts as an opening, what as a robot, folding of reloads, limits, privacy
+ * counts as an opening, what as a robot, retries, limits, privacy
  * and who may read the history.
  */
 
@@ -52,7 +50,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   vi.stubEnv('AUTH_SECRET', SECRET)
-  resetAccessLimits()
+  await db.delete(rateLimits)
   await db.delete(pdfEditionEvents)
   await db.delete(pdfEditions)
   await setProtection(true)
@@ -100,6 +98,10 @@ function confirmRequest(editionId: string, { ua = IPHONE, address = ADDRESS, tok
   return confirm(request, { params: Promise.resolve({ id: editionId }) })
 }
 
+/** One load of the notice page confirmed by its script, at a given time. */
+const open = (editionId: string, { ua = IPHONE, now = Date.now(), visitId = newId() }: { ua?: string; now?: number; visitId?: string } = {}) =>
+  recordEditionAccess({ editionId, via: 'confirm', visitId, userAgent: ua, now })
+
 const events = () => db.select().from(pdfEditionEvents)
 
 describe('classifying a user agent', () => {
@@ -135,12 +137,20 @@ describe('visit token', () => {
   it('is valid only for its edition and for a limited time', () => {
     const now = Date.now()
     const token = issueVisitToken('TM-7K4P-29QX', now)
-    expect(verifyVisitToken('TM-7K4P-29QX', token, now + 1000)).toBe(true)
-    expect(verifyVisitToken('TM-H3NW-8RDM', token, now + 1000)).toBe(false)
-    expect(verifyVisitToken('TM-7K4P-29QX', token, now + ACCESS_SETTINGS.tokenTtlMs + 1)).toBe(false)
-    expect(verifyVisitToken('TM-7K4P-29QX', `${now + 5}.${token.split('.')[1]}`, now + 1000)).toBe(false)
-    expect(verifyVisitToken('TM-7K4P-29QX', 'nesmysl', now)).toBe(false)
-    expect(verifyVisitToken('TM-7K4P-29QX', undefined, now)).toBe(false)
+    const [issued, visitId, signature] = token.split('.')
+    expect(readVisitToken('TM-7K4P-29QX', token, now + 1000)).toBe(visitId)
+    expect(readVisitToken('TM-H3NW-8RDM', token, now + 1000)).toBeNull()
+    expect(readVisitToken('TM-7K4P-29QX', token, now + ACCESS_SETTINGS.tokenTtlMs + 1)).toBeNull()
+    expect(readVisitToken('TM-7K4P-29QX', `${now + 5}.${visitId}.${signature}`, now + 1000)).toBeNull()
+    // A made-up visit number would let one token write any number of openings.
+    expect(readVisitToken('TM-7K4P-29QX', `${issued}.${newId()}.${signature}`, now + 1000)).toBeNull()
+    expect(readVisitToken('TM-7K4P-29QX', 'nesmysl', now)).toBeNull()
+    expect(readVisitToken('TM-7K4P-29QX', undefined, now)).toBeNull()
+  })
+
+  it('is new for every load of the page, even in the same millisecond', () => {
+    const now = Date.now()
+    expect(issueVisitToken('TM-7K4P-29QX', now)).not.toBe(issueVisitToken('TM-7K4P-29QX', now))
   })
 
   it('without a valid token the endpoint records nothing', async () => {
@@ -176,7 +186,7 @@ describe('recording access', () => {
 
   it('a plain page load from a browser is not an opening — only the page’s confirmation is', async () => {
     const edition = await seedEdition(await seedTest())
-    const result = await recordEditionAccess({ editionId: edition, via: 'page', userAgent: IPHONE, address: ADDRESS })
+    const result = await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: IPHONE })
     expect(result.recorded).toBe(false)
     expect(await events()).toEqual([])
   })
@@ -184,7 +194,7 @@ describe('recording access', () => {
   it('a link preview fetching the page is an automated request, never an opening', async () => {
     const testId = await seedTest()
     const edition = await seedEdition(testId)
-    const result = await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    const result = await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })
     expect(result).toMatchObject({ recorded: true, repeated: false })
     // A headless browser that runs the script and confirms stays a robot too.
     await confirmRequest(edition, { ua: HEADLESS, address: '198.51.100.1' })
@@ -199,36 +209,57 @@ describe('recording access', () => {
     expect(summary).toMatchObject({ visits: 0, unknown: 0, automated: 2, lastVisitAt: null })
   })
 
+  it('a robot that loads the page and runs its script too is one request, not two', async () => {
+    const edition = await seedEdition(await seedTest())
+    const token = issueVisitToken(edition)
+    const visitId = readVisitToken(edition, token)!
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId, userAgent: HEADLESS })
+    expect(await (await confirmRequest(edition, { token, ua: HEADLESS })).json()).toMatchObject({ recorded: true, repeated: false })
+    expect((await events()).map((row) => row.eventType)).toEqual(['automated_request'])
+  })
+
+  it('an unrecognised client that confirms the page is an opening, whatever the render took it for', async () => {
+    const edition = await seedEdition(await seedTest())
+    const token = issueVisitToken(edition)
+    const ua = 'NějakýKlient/1.0'
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: readVisitToken(edition, token)!, userAgent: ua })
+    await recordEditionAccess({ editionId: edition, via: 'confirm', visitId: readVisitToken(edition, token)!, userAgent: ua })
+    expect((await events()).map((row) => [row.eventType, row.source]).sort()).toEqual([
+      ['automated_request', 'unknown'],
+      ['page_view', 'unknown'],
+    ])
+  })
+
   it('a request without a recognisable user agent is kept as unknown, apart from openings', async () => {
     const testId = await seedTest()
     const edition = await seedEdition(testId)
-    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: null, address: ADDRESS })
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: null })
     const [row] = await events()
     expect(row).toMatchObject({ eventType: 'automated_request', source: 'unknown', agent: 'neznamy' })
     const summary = (await loadTestEditions(author, testId))!.editions[0]!
     expect(summary.visits).toBe(0)
   })
 
-  it('reloads from the same place fold into one event; a later opening is a repeat', async () => {
+  it('every load of the page is its own opening, a reload included', async () => {
     const testId = await seedTest()
     const edition = await seedEdition(testId)
     const start = Date.parse('2026-12-01T08:00:00.000Z')
-    const at = (minutes: number) =>
-      recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: ADDRESS, now: start + minutes * 60_000 })
+    expect(await open(edition, { now: start })).toMatchObject({ recorded: true, repeated: false })
+    const reload = await open(edition, { now: start + 1000 })
+    expect(reload).toMatchObject({ recorded: true, repeated: true })
 
-    const first = await at(0)
-    const reload = await at(2)
-    expect(reload).toEqual(first)
-    expect(await events()).toHaveLength(1)
-
-    const later = await at(ACCESS_SETTINGS.dedupWindowMs / 60_000 + 5)
-    expect(later).toMatchObject({ recorded: true, repeated: true })
-    const rows = await events()
-    expect(rows.map((row) => row.eventType).sort()).toEqual(['page_view', 'repeat_visit'])
-
-    const summary = (await loadTestEditions(author, testId))!.editions[0]!
-    expect(summary).toMatchObject({ visits: 2, automated: 0, lastVisitAt: later.at })
+    const summary = (await loadTestEditions(author, testId, start + 2000))!.editions[0]!
+    expect(summary).toMatchObject({ visits: 2, automated: 0, lastVisitAt: reload.at })
     expect(summary.events.map((event) => event.type)).toEqual(['repeat_visit', 'page_view'])
+  })
+
+  it('the same confirmation sent again is the same event, not a new one', async () => {
+    const edition = await seedEdition(await seedTest())
+    const token = issueVisitToken(edition)
+    const first = await (await confirmRequest(edition, { token })).json()
+    // Even from another network and browser: the page load decides, not who asks.
+    expect(await (await confirmRequest(edition, { token, ua: DESKTOP, address: '198.51.100.9' })).json()).toEqual(first)
+    expect(await events()).toHaveLength(1)
   })
 
   it('another device opening the same edition sees that it was opened before', async () => {
@@ -242,7 +273,7 @@ describe('recording access', () => {
 
   it('a preview before the opening does not make the opening a repeat', async () => {
     const edition = await seedEdition(await seedTest())
-    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })
     expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
   })
 
@@ -253,7 +284,7 @@ describe('recording access', () => {
 
     expect((await loadEditionNotice(edition))?.tracked).toBe(true)
     expect(await (await confirmRequest(edition)).json()).toMatchObject({ recorded: true, repeated: false })
-    await recordEditionAccess({ editionId: edition, via: 'page', userAgent: PREVIEW, address: ADDRESS })
+    await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })
     expect((await events()).map((row) => row.eventType).sort()).toEqual(['automated_request', 'page_view'])
 
     // The teacher still reaches the history, and the menus know to offer it.
@@ -289,7 +320,7 @@ describe('recording access', () => {
     expect(await events()).toEqual([])
   })
 
-  it('unique copies never fold into each other, even from the same phone in the same minute', async () => {
+  it('unique copies are counted apart, even from the same phone in the same minute', async () => {
     const testId = await seedTest()
     const batchId = newId()
     const first = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { batchId, copyNumber: 1, copyTotal: 2 })
@@ -299,7 +330,6 @@ describe('recording access', () => {
     expect(await (await confirmRequest(second)).json()).toMatchObject({ recorded: true, repeated: false })
     const rows = await events()
     expect(rows.map((row) => row.editionId).sort()).toEqual([first, second].sort())
-    expect(new Set(rows.map((row) => row.dedupKey)).size).toBe(2)
 
     const summary = (await loadTestEditions(author, testId))!.editions
     expect(summary.map((edition) => [edition.id, edition.visits])).toEqual([
@@ -308,14 +338,11 @@ describe('recording access', () => {
     ])
   })
 
-  it('requests arriving together from one source leave a single event', async () => {
+  it('one confirmation arriving several times at once leaves a single event', async () => {
     const edition = await seedEdition(await seedTest())
     const now = Date.parse('2026-12-01T08:00:00.000Z')
-    const results = await Promise.all(
-      Array.from({ length: 6 }, () =>
-        recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: ADDRESS, now }),
-      ),
-    )
+    const visitId = newId()
+    const results = await Promise.all(Array.from({ length: 6 }, () => open(edition, { visitId, now })))
     expect(results.every((result) => result.recorded)).toBe(true)
     expect(new Set(results.map((result) => result.at)).size).toBe(1)
     expect(await events()).toHaveLength(1)
@@ -347,35 +374,110 @@ describe('recording access', () => {
   })
 })
 
-describe('flood protection', () => {
-  it('one address gets a 429 after the per-minute limit and nothing more is stored', async () => {
-    const edition = await seedEdition(await seedTest())
-    const statuses: number[] = []
-    for (let n = 0; n < ACCESS_SETTINGS.perAddressPerMinute + 3; n += 1) {
-      statuses.push((await confirmRequest(edition)).status)
+describe('nobody is told apart', () => {
+  it('address and user agent change nothing about what is recorded', async () => {
+    // The same three loads, once from one phone and once from three strangers.
+    const record = async (visitors: { ua: string; address: string }[]) => {
+      const edition = await seedEdition(await seedTest())
+      for (const visitor of visitors) expect((await confirmRequest(edition, visitor)).status).toBe(200)
+      return (await events()).filter((row) => row.editionId === edition).map((row) => row.eventType).sort()
     }
-    expect(statuses.slice(0, ACCESS_SETTINGS.perAddressPerMinute).every((status) => status === 200)).toBe(true)
-    expect(statuses.slice(ACCESS_SETTINGS.perAddressPerMinute)).toEqual([429, 429, 429])
-    // Folded reloads: still just one event.
-    expect(await events()).toHaveLength(1)
+    const onePhone = await record(Array.from({ length: 3 }, () => ({ ua: IPHONE, address: ADDRESS })))
+    const strangers = await record([
+      { ua: IPHONE, address: ADDRESS },
+      { ua: DESKTOP, address: '198.51.100.9' },
+      { ua: IPHONE.replace('18_1', '17_6'), address: '2001:db8::1' },
+    ])
+    expect(onePhone).toEqual(['page_view', 'repeat_visit', 'repeat_visit'])
+    expect(strangers).toEqual(onePhone)
   })
 
-  it('one edition stores at most its cap per ten minutes, however many addresses ask', async () => {
+  it('the client’s address is never even read', async () => {
     const edition = await seedEdition(await seedTest())
-    const cap = ACCESS_SETTINGS.perEditionPer10Minutes
-    const now = Date.now()
-    let limited = 0
-    for (let n = 0; n < cap + 5; n += 1) {
-      const result = await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: `10.0.${n >> 8}.${n & 255}`, now })
-      if (result.limited) limited += 1
+    const asked: string[] = []
+    const watched = (request: Request) => {
+      const get = request.headers.get.bind(request.headers)
+      vi.spyOn(request.headers, 'get').mockImplementation((name) => {
+        asked.push(name.toLowerCase())
+        return get(name)
+      })
+      return request
     }
-    expect(limited).toBe(5)
-    expect(await events()).toHaveLength(cap)
+    const params = Promise.resolve({ id: edition })
+    const posted = jsonReq(`/api/vydani/${edition}/pristup`, 'POST', { token: issueVisitToken(edition) })
+    await confirm(watched(posted), { params })
+    const image = new Request(`http://localhost/api/vydani/${edition}/pristup?token=${encodeURIComponent(issueVisitToken(edition))}`)
+    await pixel(watched(image), { params })
+    expect(await events()).toHaveLength(2)
+    expect([...new Set(asked)]).toEqual(['user-agent'])
+  })
+
+  it('neither the events nor the counters keep anything derived from the visitor', async () => {
+    const edition = await seedEdition(await seedTest())
+    await confirmRequest(edition)
+    await confirmRequest(edition, { ua: DESKTOP, address: '198.51.100.9' })
+    expect((await events()).map((row) => row.dedupKey)).toEqual([null, null])
+    const keys = (await db.select().from(rateLimits)).map((row) => [row.key, row.count])
+    expect(keys.sort()).toEqual([
+      ['vydani', 2],
+      [`vydani:${edition}:otevreni`, 2],
+    ])
   })
 })
 
-describe('flood protection in the database', () => {
-  it('an edition stops taking events at its total cap, whatever the in-memory counters say', async () => {
+describe('flood protection', () => {
+  const { limit, windowMs } = ACCESS_SETTINGS.editionLimit
+  const fill = (key: string, count: number, startedAt = Date.now()) =>
+    db.insert(rateLimits).values({ key, windowStartedAt: startedAt, count })
+
+  it('one edition takes its allowance and then answers 429 until the window passes', async () => {
+    const edition = await seedEdition(await seedTest())
+    const now = Date.now()
+    await fill(`vydani:${edition}:otevreni`, limit - 1, now)
+    expect((await confirmRequest(edition)).status).toBe(200)
+    const refused = await confirmRequest(edition, { ua: DESKTOP, address: '198.51.100.9' })
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('retry-after')).not.toBeNull()
+    expect(await events()).toHaveLength(1)
+
+    // Another paper is not affected, and this one recovers.
+    const other = await seedEdition(await seedTest())
+    expect((await confirmRequest(other)).status).toBe(200)
+    expect((await open(edition, { now: now + windowMs + 1 })).recorded).toBe(true)
+  })
+
+  it('requests arriving together cannot overrun the allowance', async () => {
+    const edition = await seedEdition(await seedTest())
+    await fill(`vydani:${edition}:otevreni`, limit - 3)
+    const results = await Promise.all(Array.from({ length: 10 }, () => open(edition)))
+    expect(results.filter((result) => result.recorded)).toHaveLength(3)
+    expect(results.filter((result) => result.limited)).toHaveLength(7)
+    expect(await events()).toHaveLength(3)
+  })
+
+  it('robots cannot use up the room for people', async () => {
+    const edition = await seedEdition(await seedTest())
+    await fill(`vydani:${edition}:automat`, limit)
+    expect(await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })).toMatchObject({ limited: true })
+    expect((await confirmRequest(edition)).status).toBe(200)
+  })
+
+  it('all editions together have a limit, and a flooded edition does not eat into it', async () => {
+    const flooded = await seedEdition(await seedTest())
+    const calm = await seedEdition(await seedTest())
+    await fill(`vydani:${flooded}:otevreni`, limit)
+    await fill('vydani', ACCESS_SETTINGS.globalLimit.limit - 1)
+    for (let n = 0; n < 5; n += 1) expect((await confirmRequest(flooded)).status).toBe(429)
+    expect((await confirmRequest(calm)).status).toBe(200)
+    expect((await confirmRequest(calm)).status).toBe(429)
+  })
+
+  it('an unknown edition leaves no counter behind', async () => {
+    await confirmRequest('TM-2222-2222')
+    expect(await db.select().from(rateLimits)).toEqual([])
+  })
+
+  it('an edition stops taking openings at its total cap', async () => {
     const edition = await seedEdition(await seedTest())
     await db.insert(pdfEditionEvents).values(
       Array.from({ length: ACCESS_SETTINGS.maxEventsPerEdition }, () => ({
@@ -387,18 +489,8 @@ describe('flood protection in the database', () => {
         agent: 'mobil',
       })),
     )
-    const response = await confirmRequest(edition)
-    expect(response.status).toBe(429)
+    expect((await confirmRequest(edition)).status).toBe(429)
     expect(await events()).toHaveLength(ACCESS_SETTINGS.maxEventsPerEdition)
-  })
-
-  it('a limited address does not reach the database at all', async () => {
-    const edition = await seedEdition(await seedTest())
-    for (let n = 0; n < ACCESS_SETTINGS.perAddressPerMinute; n += 1) await confirmRequest(edition)
-    await db.delete(pdfEditionEvents)
-    // Would be a fresh event if it got through.
-    expect((await confirmRequest(edition, { ua: DESKTOP })).status).toBe(429)
-    expect(await events()).toEqual([])
   })
 })
 
@@ -407,8 +499,8 @@ describe('a class behind one school address', () => {
     const edition = await seedEdition(await seedTest())
     const statuses: number[] = []
     for (let pupil = 0; pupil < 30; pupil += 1) {
-      // Same address, each phone a slightly different browser build.
-      statuses.push((await confirmRequest(edition, { ua: IPHONE.replace('18_1', `18_${pupil}`) })).status)
+      // Same address and the very same phone model: still thirty openings.
+      statuses.push((await confirmRequest(edition)).status)
     }
     expect(statuses.every((status) => status === 200)).toBe(true)
     expect(await events()).toHaveLength(30)
@@ -416,18 +508,18 @@ describe('a class behind one school address', () => {
 })
 
 describe('retention', () => {
-  it('drops events past retention and clears day-old dedup keys', async () => {
+  it('drops events past retention and wipes every key once derived from a visitor', async () => {
     const edition = await seedEdition(await seedTest())
     const now = Date.parse('2026-12-19T10:00:00.000Z')
-    const daysAgo = (days: number) => now - days * 24 * 60 * 60 * 1000
-    for (const [days, address] of [[ACCESS_SETTINGS.retentionDays + 1, '10.0.0.1'], [2, '10.0.0.2'], [0, '10.0.0.3']] as const) {
-      await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address, now: daysAgo(days) })
-    }
+    const day = 24 * 60 * 60 * 1000
+    await open(edition, { now: now - (ACCESS_SETTINGS.retentionDays + 1) * day })
+    await open(edition, { now: now - 2 * day })
+    await open(edition, { now })
+    // As rows from before the change, or a restored backup, still have it.
+    await db.update(pdfEditionEvents).set({ dedupKey: 'stary-otisk' })
+
     expect(await cleanupEditionEvents(now)).toBe(1)
-    const rows = (await events()).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    expect(rows).toHaveLength(2)
-    expect(rows[0]!.dedupKey).toBeNull()
-    expect(rows[1]!.dedupKey).not.toBeNull()
+    expect((await events()).map((row) => row.dedupKey)).toEqual([null, null])
     // The edition itself stays: the paper still exists and its QR still works.
     expect(await db.select().from(pdfEditions)).toHaveLength(1)
   })
@@ -437,8 +529,8 @@ describe('retention', () => {
     const edition = await seedEdition(testId)
     const now = Date.parse('2026-12-19T10:00:00.000Z')
     const day = 24 * 60 * 60 * 1000
-    await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: '10.0.0.1', now: now - (ACCESS_SETTINGS.retentionDays + 3) * day })
-    await recordEditionAccess({ editionId: edition, via: 'confirm', userAgent: IPHONE, address: '10.0.0.2', now: now - day })
+    await open(edition, { now: now - (ACCESS_SETTINGS.retentionDays + 3) * day })
+    await open(edition, { now: now - day })
     expect(await events()).toHaveLength(2)
 
     const summary = (await loadTestEditions(author, testId, now))!.editions[0]!
@@ -453,8 +545,8 @@ describe('retention', () => {
     const issued = await seedEdition(testId)
     const stale = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { status: 'pending', createdAt: new Date(now - 3 * hour).toISOString() })
     const rendering = await seedEdition(testId, TEST_SCHOOL_ID, 'A', { status: 'pending', createdAt: new Date(now - 60_000).toISOString() })
-    await recordEditionAccess({ editionId: issued, via: 'confirm', userAgent: IPHONE, address: '10.0.0.1', now: now - (ACCESS_SETTINGS.retentionDays + 1) * 24 * hour })
-    await recordEditionAccess({ editionId: issued, via: 'confirm', userAgent: IPHONE, address: '10.0.0.2', now: now - hour })
+    await open(issued, { now: now - (ACCESS_SETTINGS.retentionDays + 1) * 24 * hour })
+    await open(issued, { now: now - hour })
 
     expect(await runEditionMaintenance(now)).toEqual({ events: 1, pendingEditions: 1 })
     expect((await db.select({ id: pdfEditions.id }).from(pdfEditions)).map((row) => row.id).sort()).toEqual([issued, rendering].sort())
@@ -488,36 +580,6 @@ describe('the timeline for the teacher', () => {
     expect(summary.events).toHaveLength(100)
     expect(summary.events[0]!.at).toBe(new Date(start + 129 * 1000).toISOString())
     expect(summary.lastVisitAt).toBe(new Date(start + 129 * 1000).toISOString())
-  })
-})
-
-describe('where a request came from', () => {
-  const headers = (values: Record<string, string>) => new Headers(values)
-
-  it('on Vercel only the platform’s own headers count', () => {
-    const env = { VERCEL: '1' }
-    expect(clientAddress(headers({ 'x-vercel-forwarded-for': '203.0.113.7', 'x-forwarded-for': '10.9.9.9' }), env)).toBe('203.0.113.7')
-    expect(clientAddress(headers({ 'x-real-ip': '203.0.113.8' }), env)).toBe('203.0.113.8')
-  })
-
-  it('behind our own proxy the last entry is ours, the rest is the sender’s claim', () => {
-    expect(clientAddress(headers({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8, 203.0.113.7' }), {})).toBe('203.0.113.7')
-    expect(clientAddress(headers({ 'x-forwarded-for': '2001:DB8::1' }), {})).toBe('2001:db8::1')
-  })
-
-  it('junk never becomes a key', () => {
-    expect(clientAddress(headers({ 'x-forwarded-for': '<script>alert(1)</script>' }), {})).toBeNull()
-    expect(clientAddress(headers({ 'x-forwarded-for': 'a'.repeat(500) }), {})).toBeNull()
-    expect(clientAddress(headers({}), {})).toBeNull()
-  })
-
-  it('a made-up forwarding header does not multiply one sender behind our proxy', async () => {
-    const edition = await seedEdition(await seedTest())
-    for (let n = 0; n < 5; n += 1) {
-      // The sender varies its claim; the proxy appends the same real address.
-      await confirmRequest(edition, { address: `10.1.1.${n}, ${ADDRESS}` })
-    }
-    expect(await events()).toHaveLength(1)
   })
 })
 

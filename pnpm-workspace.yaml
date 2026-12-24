@@ -9,6 +9,8 @@ overrides:
   vite: ^8.3.8
   '@vercel/cli-config>zod': ^4.6.7
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  parse5: ^8.1.1
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.8
 
 allowBuilds:
   '@tailwindcss/oxide': true

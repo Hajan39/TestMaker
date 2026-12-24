@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { t } from '@testmaker/core/i18n'
-import { clientAddress } from '@/lib/clientAddress'
-import { recordEditionAccess, verifyVisitToken } from '@/lib/editionAccess'
+import { recordEditionAccess, readVisitToken } from '@/lib/editionAccess'
 
 export const runtime = 'nodejs'
 
@@ -12,19 +11,21 @@ const bodySchema = z.object({ token: z.string().max(200) })
  * the page behind the QR is open to anyone — so it trusts nothing but the
  * token the page's own render signed, and answers alike for an unknown
  * edition and one that does not record: nothing recorded, nothing revealed.
- * The answer never names the test or the school.
+ * The answer never names the test or the school, and the client's address is
+ * never read.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const parsed = bodySchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success || !verifyVisitToken(id, parsed.data.token)) {
+  const visitId = parsed.success ? readVisitToken(id, parsed.data.token) : null
+  if (!visitId) {
     return Response.json({ error: t('tests:protection.access.invalid') }, { status: 400 })
   }
   const result = await recordEditionAccess({
     editionId: id,
     via: 'confirm',
+    visitId,
     userAgent: request.headers.get('user-agent'),
-    address: clientAddress(request.headers),
   })
   if (result.limited) {
     return Response.json({ error: t('tests:protection.access.tooMany') }, { status: 429, headers: { 'retry-after': '60' } })
@@ -47,12 +48,13 @@ const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBR
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  if (verifyVisitToken(id, new URL(request.url).searchParams.get('token'))) {
+  const visitId = readVisitToken(id, new URL(request.url).searchParams.get('token'))
+  if (visitId) {
     await recordEditionAccess({
       editionId: id,
       via: 'confirm',
+      visitId,
       userAgent: request.headers.get('user-agent'),
-      address: clientAddress(request.headers),
     }).catch((error) => console.error('Failed to record edition access:', error))
   }
   return new Response(new Uint8Array(PIXEL), {

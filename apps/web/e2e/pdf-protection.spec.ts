@@ -174,15 +174,18 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await expect(pupil.getByTestId('ai-instruction')).toHaveText(/Test nevyplňuj/)
     await expect(pupil.getByTestId('ai-instruction')).toHaveText(/může být zaznamenán/)
     await expect(pupil.getByTestId('access-merge-note')).toHaveText(
-      'Opakované přístupy se evidují. Některá opakovaná načtení mohou být sloučena.',
+      'Evidují se i opakovaná otevření. Obnovení stránky se počítá jako další otevření.',
     )
     await expect(pupil.getByTestId('access-status')).toContainText(/neznamená, že bylo prokázáno porušení pravidel/)
     // Nothing about the test or the school.
     await expect(pupil.locator('body')).not.toContainText(title)
-    // A reload within minutes is the same opening, not a new one.
+    // Nobody is told apart, so a reload is another opening — and the page
+    // says it may be just that.
     await pupil.reload()
     await expect(pupil.getByTestId('access-recorded')).toBeVisible()
-    await expect(pupil.getByTestId('access-repeat')).toHaveCount(0)
+    await expect(pupil.getByTestId('access-repeat')).toHaveText(/Může jít i o obnovení téže stránky/)
+    expect(await phone.cookies()).toEqual([])
+    expect(await pupil.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
     await phone.close()
 
     // Another device later: the stronger, still truthful notice.
@@ -227,9 +230,9 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await noScript.close()
 
     await page.goto(`/tests/${id}/vydani`)
-    await expect(card.getByTestId('stat-visits')).toContainText('3')
+    await expect(card.getByTestId('stat-visits')).toContainText('4')
     await expect(card.getByTestId('stat-automated')).toContainText('1')
-    await expect(card.getByTestId('timeline-openings').getByTestId('access-event')).toHaveCount(3)
+    await expect(card.getByTestId('timeline-openings').getByTestId('access-event')).toHaveCount(4)
     await expect(card.getByTestId('timeline-automated').getByTestId('access-event')).toHaveCount(1)
 
     // Protection switched off: papers already printed keep working — the
@@ -254,7 +257,7 @@ test('opening the QR is recorded, a repeat is flagged, robots stay apart and the
     await page.getByRole('menuitem', { name: 'Vydání a přístupy' }).click()
     await expect(page.getByTestId('access-protection-off')).toHaveText(/U papírů vytištěných dříve se přístupy evidují dál/)
     await expect(card).toHaveCount(1)
-    await expect(card.getByTestId('stat-visits')).toContainText('4')
+    await expect(card.getByTestId('stat-visits')).toContainText('5')
   } finally {
     await setProtection(page, false)
     await page.request.delete(`/api/tests?id=${encodeURIComponent(id)}`)

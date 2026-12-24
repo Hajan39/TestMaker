@@ -40,7 +40,11 @@ test.describe('thin topic warning', () => {
     // In WebKit `fill()` does not trigger React onChange on this field, so the
     // query is typed character by character like the teacher would.
     await page.goto('/')
-    await page.getByPlaceholder('Hledat v celé knihovně…').pressSequentially('Chudé téma')
+    const search = page.getByPlaceholder('Hledat v celé knihovně…')
+    // Typing does not wait for the field to show; into a page still being
+    // revealed it would go nowhere.
+    await expect(search).toBeVisible()
+    await search.pressSequentially('Chudé téma')
     const result = page.getByRole('button', { name: /Chudé téma/ })
     await expect(result).toBeVisible()
     await result.click()
@@ -114,6 +118,7 @@ test.describe('same file in two topics', () => {
       // until the result shows.
       await expect(async () => {
         await search.clear()
+        await expect(search).toBeVisible()
         await search.pressSequentially('Sdílené téma')
         await expect(result).toBeVisible({ timeout: 3_000 })
       }).toPass({ timeout: 20_000 })

@@ -905,9 +905,9 @@ export const pdfEditionEvents = sqliteTable(
     /** Coarse device or robot kind (`mobil`, `pocitac`, `nahled-odkazu`, `ai-asistent`…), never the raw user agent. */
     agent: text('agent').notNull(),
     /**
-     * Keyed hash of edition, address and user agent with a daily salt — only
-     * to fold a reload into one event. Cleared after a day, so it cannot link
-     * openings over time.
+     * No longer written. It used to hold a keyed hash of address and user
+     * agent; the daily maintenance wipes what older rows still carry. The
+     * column stays only so that no migration has to rebuild the table.
      */
     dedupKey: text('dedup_key'),
   },
