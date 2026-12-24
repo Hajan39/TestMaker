@@ -57,7 +57,7 @@ test('edits made on the paper before the scripts arrive are saved', async ({ pag
     release()
 
     // The page takes both edits over as unsaved changes and saves them.
-    await expect(page.getByTestId('unsaved-changes')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('save-state')).toHaveText('Neuložené změny', { timeout: 20_000 })
     await expect(heading).toHaveValue('Savci a ptáci')
     await expect(text).toHaveValue('Velryba je savec. Kos je pták.')
     const [saved] = await Promise.all([
