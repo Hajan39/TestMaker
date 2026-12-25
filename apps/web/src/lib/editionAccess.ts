@@ -153,16 +153,17 @@ export async function recordEditionAccess({
   if (earlierReport) return earlierReport
 
   // Robots and openings have separate allowances, so link previews cannot use
-  // up the room for people. The edition's own limit comes first: one flooded
-  // edition stops there and does not eat into the limit everybody shares.
+  // up the room for people. A full edition is turned away before the counters:
+  // what cannot be stored must not use up the limit all editions share.
   const ofKind = automated
-    ? eq(pdfEditionEvents.eventType, 'automated_request')
-    : inArray(pdfEditionEvents.eventType, ['page_view', 'repeat_visit'])
-  const [{ stored } = { stored: 0 }] = await db
-    .select({ stored: count() })
-    .from(pdfEditionEvents)
-    .where(and(eq(pdfEditionEvents.editionId, editionId), ofKind))
-  if (stored >= ACCESS_SETTINGS.maxEventsPerEdition) return { ...NOT_RECORDED, limited: true }
+    ? sql`event_type = 'automated_request'`
+    : sql`event_type in ('page_view', 'repeat_visit')`
+  const stored = sql`(select count(*) from ${pdfEditionEvents} where edition_id = ${editionId} and ${ofKind})`
+  const [full] = await db.all<{ full: number }>(sql`select ${stored} >= ${ACCESS_SETTINGS.maxEventsPerEdition} as full`)
+  if (full?.full) return { ...NOT_RECORDED, limited: true }
+
+  // The edition's own limit comes first: one flooded edition stops there and
+  // does not eat into the shared one.
   for (const [key, limit] of [
     [`vydani:${editionId}:${automated ? 'automat' : 'otevreni'}`, ACCESS_SETTINGS.editionLimit],
     ['vydani', ACCESS_SETTINGS.globalLimit],
@@ -170,14 +171,20 @@ export async function recordEditionAccess({
     if (!(await takeFromSharedLimit(key, limit, now)).allowed) return { ...NOT_RECORDED, limited: true }
   }
 
-  const eventType: AccessEventType = automated ? 'automated_request' : stored > 0 ? 'repeat_visit' : 'page_view'
+  // The check above can be passed by several requests at once, so the write
+  // itself decides: in one statement it stores the event only while there is
+  // room and tells the first opening from a later one.
   const at = new Date(now).toISOString()
-  const written = await db
-    .insert(pdfEditionEvents)
-    .values({ id, editionId, schoolId: edition.schoolId, createdAt: at, eventType, source, agent })
-    .onConflictDoNothing()
-    .returning({ id: pdfEditionEvents.id })
-  if (written.length === 0) return (await alreadyStored()) ?? NOT_RECORDED
+  const [written] = await db.all<{ event_type: AccessEventType }>(sql`
+    insert into ${pdfEditionEvents} (id, edition_id, school_id, created_at, event_type, source, agent)
+    select ${id}, ${editionId}, ${edition.schoolId}, ${at},
+      ${automated ? sql`'automated_request'` : sql`case when ${stored} > 0 then 'repeat_visit' else 'page_view' end`},
+      ${source}, ${agent}
+    where ${stored} < ${ACCESS_SETTINGS.maxEventsPerEdition}
+    on conflict (id) do nothing
+    returning event_type`)
+  if (!written) return (await alreadyStored()) ?? { ...NOT_RECORDED, limited: true }
+  const eventType = written.event_type
 
   // Backstop of the daily job. The event is stored by now — a failed cleanup
   // must not turn it into an error.

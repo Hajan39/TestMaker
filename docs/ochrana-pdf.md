@@ -24,6 +24,22 @@ papíru a eviduje otevření QR kódu.
 Unikátní kopie (volitelné): jeden soubor s až 35 kopiemi, každá má vlastní
 vydání a QR. Aplikace neukládá, který žák dostal kterou kopii.
 
+### Co číslo vydání říká a co ne
+
+- **Jedno vydání = jedno stažení**, ne jeden papír. Když se tentýž soubor
+  vytiskne třicetkrát nebo se papír zkopíruje, mají všechny kusy stejné číslo.
+  Jednotlivé papíry rozliší jen unikátní kopie, a ani ty po okopírování.
+- Číslo je náhodné. Nedá se z něj odvodit škola, test, varianta ani odpovědi;
+  vazbu zná jen databáze a ukáže ji jen tomu, kdo test smí vidět.
+- Ke každému vydání je uložený test, varianta a čas, **ne obsah**. Když se test
+  po vytištění přeskládá, číslo pořád vede k témuž testu a variantě, ale
+  aplikace už neukáže tehdejší pořadí otázek. Rozhoduje papír.
+- Z fotky, na které není čitelné číslo ani QR (výřez, rozmazání, přepis), se
+  vydání určit nedá a aplikace ho neodhaduje.
+
+Co z toho plyne pro obranu proti řešení testu přes AI, je
+v `docs/opisovani-a-ai.md`.
+
 Bez ochrany zůstávají: Word (nabídka na to upozorňuje), hlavolamy a náhledy
 šablon.
 

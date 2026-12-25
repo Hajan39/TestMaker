@@ -477,20 +477,54 @@ describe('flood protection', () => {
     expect(await db.select().from(rateLimits)).toEqual([])
   })
 
-  it('an edition stops taking openings at its total cap', async () => {
-    const edition = await seedEdition(await seedTest())
-    await db.insert(pdfEditionEvents).values(
-      Array.from({ length: ACCESS_SETTINGS.maxEventsPerEdition }, () => ({
+  /** Fills an edition's log up to `count` events of one kind. */
+  const fillLog = (editionId: string, count: number, eventType: 'repeat_visit' | 'automated_request' = 'repeat_visit') =>
+    db.insert(pdfEditionEvents).values(
+      Array.from({ length: count }, () => ({
         id: newId(),
-        editionId: edition,
+        editionId,
         schoolId: TEST_SCHOOL_ID,
-        eventType: 'repeat_visit' as const,
+        eventType,
         source: 'browser' as const,
         agent: 'mobil',
       })),
     )
-    expect((await confirmRequest(edition)).status).toBe(429)
-    expect(await events()).toHaveLength(ACCESS_SETTINGS.maxEventsPerEdition)
+  const max = ACCESS_SETTINGS.maxEventsPerEdition
+
+  it('a full edition takes nothing more and does not use up anyone’s allowance', async () => {
+    const edition = await seedEdition(await seedTest())
+    await fillLog(edition, max)
+    for (let n = 0; n < 3; n += 1) expect((await confirmRequest(edition)).status).toBe(429)
+    expect(await events()).toHaveLength(max)
+    expect(await db.select().from(rateLimits)).toEqual([])
+    // Robots have room of their own.
+    expect(await recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })).toMatchObject({ recorded: true })
+  })
+
+  it('openings arriving together share out the last places and never go over the cap', async () => {
+    const edition = await seedEdition(await seedTest())
+    await fillLog(edition, max - 2)
+    const results = await Promise.all(Array.from({ length: 8 }, () => open(edition)))
+    expect(results.filter((result) => result.recorded)).toHaveLength(2)
+    expect(results.filter((result) => result.limited)).toHaveLength(6)
+    expect(await events()).toHaveLength(max)
+  })
+
+  it('robots arriving together keep to their cap as well', async () => {
+    const edition = await seedEdition(await seedTest())
+    await fillLog(edition, max - 1, 'automated_request')
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => recordEditionAccess({ editionId: edition, via: 'page', visitId: newId(), userAgent: PREVIEW })),
+    )
+    expect(results.filter((result) => result.recorded)).toHaveLength(1)
+    expect(await events()).toHaveLength(max)
+  })
+
+  it('of several first openings at once exactly one is the first', async () => {
+    const edition = await seedEdition(await seedTest())
+    const results = await Promise.all(Array.from({ length: 6 }, () => open(edition)))
+    expect(results.filter((result) => !result.repeated)).toHaveLength(1)
+    expect((await events()).filter((row) => row.eventType === 'page_view')).toHaveLength(1)
   })
 })
 

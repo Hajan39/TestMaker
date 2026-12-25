@@ -224,7 +224,7 @@ function AddForm({ gradeId, onDone }: { gradeId: string; onDone?: () => void }) 
             {...register('text')}
           />
           {error ? (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" data-testid="outcomes-error" className="text-sm text-danger">
               {error}
             </p>
           ) : null}

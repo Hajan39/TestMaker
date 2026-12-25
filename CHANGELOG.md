@@ -200,6 +200,9 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 - **Rozepsaná otázka nezmizí**, když se tablet otočí nebo se na úzké obrazovce
   přepne na jinou záložku a zpět.
+- **Evidence přístupů při náporu.** Strop záznamů na vydání platí přesně i při
+  otevření ve stejnou chvíli, první otevření je vždycky jen jedno a plné vydání
+  neubírá z limitu ostatním.
 - **Text napsaný hned po otevření stránky platí.** Na pomalém připojení šlo do
   pole psát dřív, než stránka naběhla; text v něm zůstal, ale hledání se
   nespustilo a úprava nadpisu nebo textu přímo na papíře by se neuložila.
