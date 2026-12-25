@@ -32,7 +32,7 @@ Commands and results:
 - [ ] No migration or infrastructure change.
 - [ ] Migration baseline, Drizzle snapshot, clean install, and rollback implications are documented.
 - [ ] PDF/Word output was inspected when rendering changed.
-- [ ] Production migration/deployment requires human approval.
+- [ ] No existing data is changed or deleted, or the owner approved it for this PR.
 
 ## Reviewer notes
 **Known risks / limitations:**

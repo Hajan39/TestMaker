@@ -5,9 +5,9 @@
 2. Read `CLAUDE.md` and inspect the existing implementation before coding.
 3. Implement on a feature branch and add regression coverage.
 4. Open a PR using the repository template. Link the issue and report exact verification results.
-5. Wait for required CI checks and an independent human review. The author must not be the sole reviewer.
+5. Wait for the CI checks. An independent review is welcome but does not hold the merge up; findings that come later are fixed in a follow-up PR.
 6. Resolve blocking findings and rerun affected checks after the final code change.
-7. Merge only after approval and required checks. Production migrations, destructive operations, paid-service changes, and production deployments require explicit owner approval.
+7. Merge once the checks pass — the owner's approval for this is standing. A merge to `main` migrates the production database and deploys. Migrations that change or delete existing data, other destructive operations and paid-service changes need the owner's explicit approval each time.
 8. Verify critical flows after release.
 
 ## Review severity
@@ -32,5 +32,5 @@ Every finding should include the affected file/line, a reproducible scenario, im
 - CI is green; relevant tests cover both permitted and denied access.
 - Rendering changes are inspected in generated PDF/Word output.
 - Database changes work from a clean baseline and have a recovery plan.
-- No production change is performed by an agent without explicit human approval.
+- Nothing that changes or deletes existing production data happens without the owner's explicit approval.
 - A successful build alone is not evidence that a change is secure or correct.

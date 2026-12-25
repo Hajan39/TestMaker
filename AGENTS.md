@@ -5,7 +5,7 @@
 - Keep changes scoped to the linked issue. Preserve the existing domain model, schemas, PDF/Word rendering architecture, and localization conventions.
 - Never use the real local database or production data for manual testing. Follow `CLAUDE.md` and use the isolated Playwright E2E database.
 - Never print secrets, commit environment files, or run destructive data operations.
-- Do not apply production migrations, change paid services, rotate credentials, or deploy production without explicit human approval.
+- The owner has given standing approval to merge finished work to `main`, which also migrates the production database and deploys. Ask first when a migration changes or deletes existing data, and before changing paid services or rotating credentials.
 
 ## Required verification
 - Run the relevant checks and report exact commands and outcomes: `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` as applicable.
@@ -18,4 +18,5 @@
 ## Pull requests
 - Link the issue and explain behavior before/after, implementation choices, tests, risks, migration/deployment steps, and rollback.
 - Complete the PR template. Call out anything not tested and any manual verification required.
-- Do not self-approve, merge, or bypass failing checks. Leave final approval and production decisions to the repository owner.
+- Merge only with green CI and after the browser tests touching the change have run. Never bypass, skip or weaken a failing check.
+- Read review comments, fix what is right, and answer in the PR why the rest was not done. A review may come after the merge; its findings are then fixed in a follow-up PR.
