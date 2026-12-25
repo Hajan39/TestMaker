@@ -32,7 +32,7 @@ test('outcomes of a class: paste them, assign a topic and see what no question c
   await page.goto(`/tridy/${gradeId}`)
   await page.getByRole('link', { name: 'Výstupy RVP' }).click()
   await page.getByRole('button', { name: 'Přidat výstupy' }).click()
-  await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible()
+  await expect(page.getByTestId('outcomes-error')).toBeVisible()
   await page.getByLabel('Výstupy pro tenhle ročník').fill('T-6-1-01 zkušební výstup\nT-6-1-02 druhý zkušební výstup')
   await page.getByRole('button', { name: 'Přidat výstupy' }).click()
   await expect(page.getByTestId('outcome')).toHaveCount(2)
