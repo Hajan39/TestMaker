@@ -3,7 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { RenderableTest } from '@testmaker/core/schema'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
 import { MAX_UNIQUE_COPIES } from '@testmaker/core/pdf/protection'
-import { db, pdfEditions, schools, tests } from '@/db'
+import { db, pdfEditions, schools, testItems, tests } from '@/db'
+import { findEditionTest, loadTestEditions } from '@/lib/editionAccess'
 import { MAX_COPIES_BYTES } from '@/lib/editions'
 import { newId } from '@/lib/ids'
 import { loadEditionNotice } from '@/lib/editions'
@@ -170,6 +171,63 @@ describe('PDF protection', () => {
     expect(response.status).toBe(404)
     expect(render).not.toHaveBeenCalled()
     expect(await db.select().from(pdfEditions)).toEqual([])
+  })
+})
+
+describe('what an edition number tells', () => {
+  const headings = async (testId: string, texts: string[]) => {
+    await db.delete(testItems).where(eq(testItems.testId, testId))
+    await db.insert(testItems).values(
+      texts.map((text, position) => ({ id: newId(), schoolId: TEST_SCHOOL_ID, testId, position, kind: 'heading' as const, text })),
+    )
+  }
+  const print = async (id: string, variant: 'A' | 'B') => {
+    expect((await printPdf(req(`/api/tests/${id}/pdf?variant=${variant}`), params({ id }))).status).toBe(200)
+    return lastRendered()
+  }
+
+  it('leads to the very test and variant that was printed, also after the test was rearranged', async () => {
+    await protectOn()
+    const id = await seedTest()
+    await headings(id, ['Savci', 'Ptáci'])
+    const papers = [await print(id, 'A'), await print(id, 'B')]
+    await headings(id, ['Ptáci', 'Savci'])
+    papers.push(await print(id, 'B'), await print(id, 'A'))
+    // The papers really differ: headings keep their place in both variants.
+    expect(papers.map((paper) => paper.items.map((item) => item.text).join())).toEqual([
+      'Savci,Ptáci',
+      'Savci,Ptáci',
+      'Ptáci,Savci',
+      'Ptáci,Savci',
+    ])
+
+    for (const paper of papers) {
+      const editionId = paper.protection!.editionId
+      expect(await findEditionTest(author, editionId)).toBe(id)
+      const [row] = await db.select().from(pdfEditions).where(eq(pdfEditions.id, editionId))
+      expect(row!.variant).toBe(paper.variant)
+    }
+  })
+
+  it('printing the same thing again is another edition of the same test, not another test', async () => {
+    await protectOn()
+    const id = await seedTest()
+    const numbers = [await print(id, 'A'), await print(id, 'A'), await print(id, 'A')].map((paper) => paper.protection!.editionId)
+    expect(new Set(numbers).size).toBe(3)
+    const history = (await loadTestEditions(author, id))!
+    expect(history.editions.map((edition) => edition.id).sort()).toEqual([...numbers].sort())
+    // A plain download may be printed any number of times; it claims no copy number.
+    expect(history.editions.every((edition) => edition.copyNumber === null && edition.batchId === null)).toBe(true)
+  })
+
+  it('the paper and the public page give away neither the test’s id nor its author', async () => {
+    await protectOn()
+    const id = await seedTest()
+    const { protection } = await print(id, 'B')
+    expect(Object.keys(protection!).sort()).toEqual(['editionId', 'schoolName', 'verifyUrl'])
+    const printed = JSON.stringify(protection)
+    for (const secret of [id, author.userId, TEST_SCHOOL_ID]) expect(printed).not.toContain(secret)
+    expect(Object.keys((await loadEditionNotice(protection!.editionId))!).sort()).toEqual(['createdAt', 'tracked'])
   })
 })
 
