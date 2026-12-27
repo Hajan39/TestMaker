@@ -107,6 +107,14 @@ stránky) přímo nad `jszip`, bez další knihovny. Pořadí položek, číslov
 a rozměry bere z `pdf/layout.ts` stejně jako PDF — co se změní na papíře, musí se
 změnit i tam. Vyplněná verze, klíč, dekorace okrajů a patička ve Wordu nejsou.
 
+**Prezentace skládají komponenty nad daty.** `renderDeck` v `packages/core/src/slides`
+bere obsah (`schema.ts`, bez vzhledu, s limity délky podle místa na snímku)
+a vzhled školy (`DeckTheme`: barvy, písma, logo). Nová škola je nové nastavení,
+ne nová komponenta; komponenty barvy jen jmenují z palety souboru, aby je šlo
+změnit i v PowerPointu. Každý snímek nese `origin` (převzatý, aktualizovaný,
+doplněný se zdrojem) a `droppedSlides()` hlídá, že se z původní prezentace nic
+neztratilo. Zatím jen v core, aplikace je nenabízí.
+
 **Extrakce textu běží v prohlížeči.** Na server se posílá jen text. Nikdy
 neposílej originální soubory — jsou velké a limit požadavku na Vercelu je 4,5 MB.
 Jediná výjimka jsou fotky (HEIC/JPEG/PNG nahrané samostatně, ne ve složce):

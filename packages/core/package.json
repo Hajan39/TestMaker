@@ -18,6 +18,7 @@
     "./pdf/protection": "./src/pdf/protection.ts",
     "./math": "./src/math/index.ts",
     "./docx": "./src/docx/index.ts",
+    "./slides": "./src/slides/index.ts",
     "./puzzle": "./src/puzzle/index.ts",
     "./i18n": "./src/i18n/index.ts",
     "./dates": "./src/dates.ts"
@@ -37,6 +38,7 @@
     "i18next": "^26.4.2",
     "jszip": "^3.10.1",
     "pdfjs-dist": "^6.3.289",
+    "pptxgenjs": "^4.0.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "zod": "^4.6.7"
