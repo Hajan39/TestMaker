@@ -3,14 +3,14 @@ import { createHash } from 'node:crypto'
 import { and, asc, count, desc, eq, inArray, like as matches, notInArray, sql, type SQL } from 'drizzle-orm'
 import { interpretTestBrief, writeStudyText, AI_SETTINGS } from '@testmaker/core/ai'
 import { composeRandomTest } from '@testmaker/core/compose'
-import { contentWords, countSharedWords } from '@testmaker/core/extract'
+import { contentWords, countSharedWords, topicFromFileName } from '@testmaker/core/extract'
 import { formatDate } from '@testmaker/core/dates'
 import { formatList, t } from '@testmaker/core/i18n'
 import { AI_QUESTION_TYPES, templatesFor, type Question } from '@testmaker/core/schema'
 import { db, grades, materials, questions, rateLimits, subjects, testItems, tests, topics } from '@/db'
 import { emptyHeader } from '@/components/test-builder/defaults'
 import { callRecorder } from './aiUsage'
-import { lackingTopics, type AssistantAnswer, type AssistantPlan, type AssistantTopic } from './assistantPlan'
+import { lackingTopics, type AssistantAnswer, type AssistantPlan, type AssistantTopic, type DocumentHint } from './assistantPlan'
 import { recomputeTopicContent } from './duplicates'
 import { claimTopic, generateForTopic, isTopicBusy, releaseTopic, topicBusyMessage } from './generation'
 import { newId } from './ids'
@@ -43,8 +43,11 @@ export async function readRequest(
     signal?: AbortSignal
     /** The earlier test picked by the teacher herself. */
     likeTestId?: string
+    /** Attached documents; only their names and beginnings, to find their place in the library. */
+    documents?: DocumentHint[]
   } = {},
 ): Promise<AssistantAnswer> {
+  const documents = options.documents ?? []
   const [tree, ownTests] = await Promise.all([loadLibraryTree(scope), loadOwnTests(scope, options.likeTestId)])
   if (options.likeTestId && ownTests.length === 0) return { status: 'noSuchTest' }
   const gradeOptions = tree.flatMap((subject) =>
@@ -52,11 +55,11 @@ export async function readRequest(
   )
   const listed = tree.flatMap((subject) =>
     subject.grades.flatMap((grade) =>
-      grade.topics.map((topic) => ({ id: topic.id, label: joinLabel([subject.name, grade.name, topic.name]) })),
+      grade.topics.map((topic) => ({ id: topic.id, gradeId: grade.id, name: topic.name, label: joinLabel([subject.name, grade.name, topic.name]) })),
     ),
   )
   // A big library does not fit whole: topics sharing words with the request go first.
-  const wanted = contentWords(brief)
+  const wanted = contentWords([brief, ...documents.map(({ name, start }) => `${name} ${start}`)].join(' '))
   const offered =
     listed.length <= S.maxListedTopics
       ? listed
@@ -67,7 +70,7 @@ export async function readRequest(
           .map(({ topic }) => topic)
 
   const read = await interpretTestBrief(
-    { brief, topics: offered.map((topic) => topic.label), grades: gradeOptions.map((grade) => grade.label), tests: ownTests.map(testLabel) },
+    { brief, topics: offered.map((topic) => topic.label), grades: gradeOptions.map((grade) => grade.label), tests: ownTests.map(testLabel), documents },
     { signal: options.signal, onCall: callRecorder(scope, 'asistent') },
   )
   // The teacher's own pick holds whatever the model made of the sentence.
@@ -89,8 +92,9 @@ export async function readRequest(
     types,
     likeTestId,
   )
-  if (sameTopics && found.length === 0) return { status: 'unclear' }
-  const choose = !sameTopics && !read.useAllTopics && found.length > 1
+  if (sameTopics && found.length === 0 && documents.length === 0) return { status: 'unclear' }
+  const home = documents.length > 0 && read?.topics.length ? offered[read.topics[0]!]! : null
+  const choose = documents.length === 0 && !sameTopics && !read.useAllTopics && found.length > 1
   return {
     status: 'ok',
     settings: {
@@ -109,6 +113,15 @@ export async function readRequest(
         ? { name: read.topicName, gradeId: read.grade === null ? null : gradeOptions[read.grade]!.id }
         : null,
     grades: gradeOptions,
+    place:
+      documents.length === 0
+        ? null
+        : home
+          ? { gradeId: home.gradeId, name: home.name }
+          : {
+              gradeId: typeof read?.grade === 'number' ? gradeOptions[read.grade]!.id : null,
+              name: read?.topicName || topicFromFileName(documents[0]!.name).slice(0, S.topicNameMax),
+            },
   }
 }
 
@@ -286,9 +299,14 @@ async function makeTest(
     used = await loadTopics(scope, topicIds, plan.settings.types, like?.id)
   }
 
+  // Attached documents: nothing but them, neither other materials nor questions of the topic.
+  const only = plan.materialIds.length > 0 ? new Set(plan.materialIds) : null
+  if (only) await checkDocuments(scope, topicIds[0]!, plan.materialIds)
+  const fromDocuments = (question: Question) => !only || (question.materialId !== null && only.has(question.materialId))
+
   // From the bank: the wanted difficulty and, with a focus, only questions about it.
   const focusWords = contentWords(focus)
-  const bank = await loadBank(scope, topicIds, like?.id)
+  const bank = (await loadBank(scope, topicIds, like?.id)).filter(fromDocuments)
   const compose = (from: Question[], limit: number, level: typeof difficulty) =>
     composeRandomTest(from, {
       limit: { kind: 'count', count: limit },
@@ -305,7 +323,7 @@ async function makeTest(
   // The rest is generated, shared so that the topics end up even.
   const share = new Map(topicIds.map((id) => [id, picked.filter((question) => question.topicId === id).length]))
   const toWrite = new Map<string, number>()
-  const writable = used.filter((topic) => topic.hasText).map((topic) => topic.id)
+  const writable = used.filter((topic) => topic.hasText || only).map((topic) => topic.id)
   for (let missing = count - picked.length; missing > 0 && writable.length > 0; missing -= 1) {
     const next = writable.reduce((least, id) => (share.get(id)! < share.get(least)! ? id : least))
     share.set(next, share.get(next)! + 1)
@@ -329,7 +347,10 @@ async function makeTest(
         {
           signal,
           emphasis: focus,
-          onSaved: ({ questions: fresh }) => {
+          materialIds: only ? plan.materialIds : undefined,
+          onSaved: ({ questions: saved }) => {
+            // Without a quote there is nothing to show that the document really says it.
+            const fresh = only ? saved.filter((question) => question.evidence?.quote && fromDocuments(question)) : saved
             const taken = fresh.slice(0, open)
             open -= taken.length
             picked.push(...taken)
@@ -359,6 +380,17 @@ async function makeTest(
 
   await saveTest(scope, testId, { topicIds, templateId: template.id, variants, picked, like })
   return { testId, count: picked.length, requested: count, written }
+}
+
+/** The documents must be the school's, in that topic, and hold enough text to ask about. */
+async function checkDocuments(scope: Scope, topicId: string, ids: string[]): Promise<void> {
+  const rows = await db
+    .select({ charCount: materials.charCount, needsOcr: materials.needsOcr })
+    .from(materials)
+    .where(and(inSchool(scope, materials), eq(materials.topicId, topicId), inArray(materials.id, ids)))
+  if (rows.length !== new Set(ids).size) throw new AssistantError(t('tests:assistant.document.gone'))
+  const readable = rows.reduce((sum, row) => sum + (row.needsOcr ? 0 : row.charCount), 0)
+  if (readable < MIN_GENERATE_CHARS) throw new AssistantError(t('tests:assistant.document.tooLittle'))
 }
 
 /**

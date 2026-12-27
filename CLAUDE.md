@@ -152,6 +152,13 @@ materiál, takže i tyto otázky mají citaci; v testu dostanou `needsCheck`.
 Z dřívějšího testu (`likeTestId`, jen vlastní, ne sdílený) se přebírá stavba,
 nikdy otázky ani jejich verze.
 
+**Test z podkladu.** Přílohu asistenta přečte prohlížeč jako každý materiál;
+k výkladu zadání jde modelu jen název a začátek textu. Uloží se až po potvrzení
+tématu (`place` v `/api/materials`, stejně pojmenovaný materiál se nepřepisuje)
+a `materialIds` v plánu pak omezí text pro model i otázky z banky jen na ni;
+otázka bez citace se do testu nedostane. Text materiálu je pro model jen
+data: vkládá se do bloku, který nesmí jít zevnitř uzavřít.
+
 **Úprava testu pomocí AI je jen návrh.** `lib/testEdit.ts` test nečte ani
 nezapisuje: dostane id otázek z editoru, vrátí seznam změn a nové otázky uloží
 do banky jako každé generování. Do rozpracovaného testu je vloží až potvrzení

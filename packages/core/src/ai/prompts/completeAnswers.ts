@@ -120,7 +120,7 @@ export function buildCompletionPrompt(request: AnswerCompletionRequest, material
   if (!draft.explanation?.trim()) {
     sections.push('Vrať i `explanation`: jednu větu pro učitele, proč je odpověď správná.')
   }
-  if (materials.trim()) sections.push('', 'Materiály k tématu:', '"""', materials.trim(), '"""')
+  if (materials.trim()) sections.push('', 'Materiály k tématu:', '"""', materials.trim().replaceAll('"""', '"'), '"""')
   if (request.allowGeneralKnowledge) {
     sections.push(
       '',

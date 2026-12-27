@@ -125,8 +125,8 @@ function sourceSections(request: WorksheetRequest, materials: string): string[] 
     sections.push('', 'Přání učitelky k listu:', '"""', request.instructions.trim(), '"""')
   }
   const ownText = request.ownText.trim()
-  if (ownText) sections.push('', 'Text, který učitelka dodala (vycházej z něj přednostně):', '"""', ownText, '"""')
-  if (materials.trim()) sections.push('', 'Materiály (každé téma pod svým nadpisem „## Téma: …“):', '"""', materials.trim(), '"""')
+  if (ownText) sections.push('', 'Text, který učitelka dodala (vycházej z něj přednostně):', '"""', ownText.replaceAll('"""', '"'), '"""')
+  if (materials.trim()) sections.push('', 'Materiály (každé téma pod svým nadpisem „## Téma: …“):', '"""', materials.trim().replaceAll('"""', '"'), '"""')
   if (!ownText && !materials.trim()) {
     sections.push(
       '',

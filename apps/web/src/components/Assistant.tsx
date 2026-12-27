@@ -10,6 +10,7 @@ import {
   BusyButton,
   Button,
   Card,
+  Input,
   Label,
   Progress,
   Select,
@@ -21,6 +22,7 @@ import {
   toast,
 } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
+import { DocumentPicker, useDocuments } from '@/components/AssistantDocuments'
 import { makeTest, readBrief } from '@/lib/assistantClient'
 import {
   lackingTopics,
@@ -32,7 +34,7 @@ import { newId } from '@/lib/ids'
 import { errorMessage } from '@/lib/requestJson'
 
 type Understood = Extract<AssistantAnswer, { status: 'ok' }>
-type Target = Pick<AssistantPlan, 'topicIds' | 'newTopic' | 'writeText'>
+type Target = Pick<AssistantPlan, 'topicIds' | 'newTopic' | 'writeText'> & { place?: { gradeId: string; name: string } }
 
 /** What the panel shows below the request. */
 type Step =
@@ -40,6 +42,8 @@ type Step =
   | { kind: 'unclear'; text: string }
   | { kind: 'whichTest'; tests: { id: string; label: string }[] }
   | { kind: 'choose'; answer: Understood }
+  /** An attached document is put into the library first; the teacher confirms where. */
+  | { kind: 'place'; answer: Understood }
   /** Nothing to make the test from: first offer to prepare questions. */
   | { kind: 'empty'; answer: Understood; topics: AssistantTopic[] }
   | { kind: 'making'; answer: Understood; label: string }
@@ -81,14 +85,29 @@ export function Assistant({
   useEffect(() => {
     if (like) setFocus('text')
   }, [like, setFocus])
+  const documents = useDocuments(() => setStep({ kind: 'none' }))
   // One key per request as written: a retry continues the same test, a new text starts another.
-  const key = useRef<{ text: string; likeTestId?: string; id: string } | null>(null)
+  const key = useRef<{ text: string; likeTestId?: string; documents: string; id: string } | null>(null)
   // Clicks arrive faster than React disables the button.
   const running = useRef(false)
 
   const make = useMutation({
-    mutationFn: ({ answer, target, createKey }: { answer: Understood; target: Target; label: string; createKey: string }) =>
-      makeTest({ createKey, settings: answer.settings, ...target }, (event) => {
+    mutationFn: async ({
+      answer,
+      target: { place, ...target },
+      createKey,
+    }: {
+      answer: Understood
+      target: Target
+      label: string
+      createKey: string
+    }) => {
+      let source: { topicIds: string[]; materialIds?: string[] } = { topicIds: target.topicIds }
+      if (place) {
+        setProgress({ text: t('tests:assistant.document.saving'), value: 0 })
+        source = await documents.save(place)
+      }
+      return makeTest({ createKey, settings: answer.settings, ...target, ...source }, (event) => {
         if (event.type === 'text') setProgress({ text: t('tests:assistant.writingText'), value: 0 })
         if (event.type === 'questions') {
           setProgress({
@@ -96,14 +115,15 @@ export function Assistant({
             value: Math.round((event.done / event.total) * 100),
           })
         }
-      }),
+      })
+    },
     onMutate: ({ answer, label }) => {
       setProgress({ text: t('tests:assistant.making'), value: 0 })
       setStep({ kind: 'making', answer, label })
     },
-    onSuccess: (done) => {
+    onSuccess: (done, { target }) => {
       if (done.count < done.requested) {
-        toast.warning(t('tests:assistant.doneFewer', { count: done.count, requested: done.requested }), { duration: 10_000 })
+        toast.warning(t(target.place ? 'tests:assistant.document.doneFewer' : 'tests:assistant.doneFewer', { count: done.count, requested: done.requested }), { duration: 10_000 })
       } else toast.success(t('tests:assistant.done'))
       router.push(`/tests/${done.testId}`)
     },
@@ -125,12 +145,12 @@ export function Assistant({
   function start(answer: Understood, target: Target, topics: AssistantTopic[]) {
     if (running.current || !key.current) return
     running.current = true
-    const label = topics.length > 0 ? topics.map((topic) => topic.label).join(', ') : (target.newTopic?.name ?? '')
+    const label = topics.length > 0 ? topics.map((topic) => topic.label).join(', ') : (target.place?.name ?? target.newTopic?.name ?? '')
     make.mutate({ answer, target, label, createKey: key.current.id })
   }
 
   const read = useMutation({
-    mutationFn: ({ text, likeTestId }: { text: string; likeTestId?: string }) => readBrief(text, likeTestId),
+    mutationFn: readBrief,
     onError: () => {
       running.current = false
     },
@@ -140,6 +160,7 @@ export function Assistant({
       if (answer.status === 'unclear') setStep({ kind: 'unclear', text: t('tests:assistant.unclear') })
       else if (answer.status === 'noSuchTest') setStep({ kind: 'unclear', text: t('tests:assistant.noSuchTest') })
       else if (answer.status === 'whichTest') setStep({ kind: 'whichTest', tests: answer.tests })
+      else if (answer.place) setStep({ kind: 'place', answer })
       else if (answer.choose) setStep({ kind: 'choose', answer })
       else proceed(answer, answer.topics)
     },
@@ -150,14 +171,19 @@ export function Assistant({
 
   const send = ({ text }: { text: string }, likeTestId = like?.id) => {
     const brief = text.trim()
-    if (!brief || running.current) return
+    if (!brief || running.current || documents.reading) return
     running.current = true
-    if (key.current?.text !== brief || key.current.likeTestId !== likeTestId) {
-      key.current = { text: brief, likeTestId, id: newId() }
+    const attached = documents.list.map((item) => item.material.contentHash).join()
+    if (key.current?.text !== brief || key.current.likeTestId !== likeTestId || key.current.documents !== attached) {
+      key.current = { text: brief, likeTestId, documents: attached, id: newId() }
     }
     make.reset()
     setStep({ kind: 'none' })
-    read.mutate({ text: brief, likeTestId })
+    read.mutate({
+      text: brief,
+      likeTestId,
+      ...(documents.list.length > 0 ? { documents: documents.hints() } : {}),
+    })
   }
 
   if (!ai.configured) {
@@ -203,7 +229,13 @@ export function Assistant({
             maxLength={briefMax}
             readOnly={busy}
             required
-            placeholder={like ? t('tests:assistant.like.placeholder') : t('tests:assistant.placeholder')}
+            placeholder={
+              documents.list.length > 0
+                ? t('tests:assistant.document.placeholder')
+                : like
+                  ? t('tests:assistant.like.placeholder')
+                  : t('tests:assistant.placeholder')
+            }
             aria-describedby="assistant-hint"
             className="min-h-28 text-base"
             onKeyDown={(event) => {
@@ -217,6 +249,7 @@ export function Assistant({
               onChange: () => setStep({ kind: 'none' }),
             })}
           />
+          <DocumentPicker documents={documents} disabled={busy} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p id="assistant-hint" className="text-xs text-fg-muted">
               {t('tests:assistant.hint')}
@@ -225,6 +258,7 @@ export function Assistant({
               <kbd className="hidden font-sans text-xs text-fg-muted sm:inline">{t('tests:assistant.shortcut')}</kbd>
               <BusyButton
                 type="submit"
+                disabled={documents.reading !== null}
                 busy={busy}
                 busyLabel={read.isPending ? t('tests:assistant.reading') : t('tests:assistant.making')}
               >
@@ -304,6 +338,13 @@ export function Assistant({
           </Offer>
         ) : null}
 
+        {step.kind === 'place' ? (
+          <PlaceOffer
+            answer={step.answer}
+            onStart={(place) => start(step.answer, { topicIds: [], newTopic: null, writeText: false, place }, [])}
+          />
+        ) : null}
+
         {step.kind === 'empty' ? <EmptyOffer key={step.topics.map((topic) => topic.id).join()} step={step} onStart={start} /> : null}
       </Card>
 
@@ -345,6 +386,67 @@ function Offer({ title, note, testId, children }: { title: string; note?: string
         {note ? <p className="text-xs text-fg-muted">{note}</p> : null}
       </div>
       {children}
+    </div>
+  )
+}
+
+/** The document becomes an ordinary material, so it needs its topic; what the assistant guessed can be changed. */
+function PlaceOffer({ answer, onStart }: { answer: Understood; onStart: (place: { gradeId: string; name: string }) => void }) {
+  const [gradeId, setGradeId] = useState(answer.place?.gradeId ?? '')
+  const [name, setName] = useState(answer.place?.name ?? '')
+  if (answer.grades.length === 0) {
+    return (
+      <Offer title={t('tests:assistant.document.place.title')} note={summary(answer)} testId="assistant-place">
+        <p className="text-sm text-fg-soft">{t('tests:assistant.empty.noGrades')}</p>
+        <Button asChild variant="outline">
+          <Link href="/rocniky">{t('tests:assistant.empty.openGrades')}</Link>
+        </Button>
+      </Offer>
+    )
+  }
+  return (
+    <Offer title={t('tests:assistant.document.place.title')} note={summary(answer)} testId="assistant-place">
+      <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
+        <GradeSelect grades={answer.grades} value={gradeId} onChange={setGradeId} label={t('tests:assistant.document.place.grade')} />
+        <div className="space-y-1">
+          <Label htmlFor="assistant-topic">{t('tests:assistant.document.place.topic')}</Label>
+          <Input id="assistant-topic" value={name} maxLength={200} onChange={(event) => setName(event.target.value)} />
+        </div>
+      </div>
+      <p className="text-sm text-fg-soft">{t('tests:assistant.document.place.note')}</p>
+      <Button disabled={!gradeId || !name.trim()} onClick={() => onStart({ gradeId, name: name.trim() })}>
+        {t('tests:assistant.document.place.confirm')}
+      </Button>
+    </Offer>
+  )
+}
+
+function GradeSelect({
+  grades,
+  value,
+  onChange,
+  label,
+}: {
+  grades: Understood['grades']
+  value: string
+  onChange: (id: string) => void
+  label: string
+}) {
+  return (
+    <div className="max-w-sm space-y-1">
+      <Label htmlFor="assistant-grade">{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="assistant-grade" className="w-full">
+          <SelectValue placeholder={t('tests:assistant.empty.gradePlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {grades.map((grade) => (
+            <SelectItem key={grade.id} value={grade.id}>
+              {grade.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }
@@ -391,21 +493,7 @@ function EmptyOffer({
         <>
           <p className="text-sm text-fg-soft">{t('tests:assistant.empty.offer')}</p>
           {fresh ? (
-            <div className="max-w-sm space-y-1">
-              <Label htmlFor="assistant-grade">{t('tests:assistant.empty.grade')}</Label>
-              <Select value={gradeId} onValueChange={setGradeId}>
-                <SelectTrigger id="assistant-grade" className="w-full">
-                  <SelectValue placeholder={t('tests:assistant.empty.gradePlaceholder')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {answer.grades.map((grade) => (
-                    <SelectItem key={grade.id} value={grade.id}>
-                      {grade.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <GradeSelect grades={answer.grades} value={gradeId} onChange={setGradeId} label={t('tests:assistant.empty.grade')} />
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button

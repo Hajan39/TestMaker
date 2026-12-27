@@ -60,12 +60,13 @@ function indices(numbers: number[], length: number): number[] {
 const short = (text: string | null, max: number) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, max).trim()
 
 /** The answer with values kept in bounds; `null` when it is not a wish for a test. */
-export function readTestBrief(raw: unknown, request: Pick<TestBriefRequest, 'topics' | 'grades' | 'tests'>): TestBrief | null {
+export function readTestBrief(raw: unknown, request: Pick<TestBriefRequest, 'topics' | 'grades' | 'tests' | 'documents'>): TestBrief | null {
   const answer = testBriefResponseSchema.parse(raw)
   const topics = indices(answer.topics, request.topics.length).slice(0, S.maxTopics)
   const topicName = short(answer.topicName, S.topicNameMax)
   const tests = answer.likeTest ? indices(answer.tests, request.tests.length).slice(0, S.maxTopics) : null
-  if (!answer.isTestRequest || (topics.length === 0 && !topicName && tests === null)) return null
+  // With a document it is clear what the test is about.
+  if (request.documents.length === 0 && (!answer.isTestRequest || (topics.length === 0 && !topicName && tests === null))) return null
   const count = answer.count !== null && Number.isFinite(answer.count) ? Math.round(answer.count) : null
   return {
     tests,

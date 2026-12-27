@@ -3,6 +3,7 @@ import { AI_SETTINGS, aiNotConfiguredMessage, isAiConfigured } from '@testmaker/
 import { t } from '@testmaker/core/i18n'
 import { aiLimitResponse } from '@/lib/aiLimit'
 import { readRequest } from '@/lib/assistant'
+import { documentHintSchema } from '@/lib/assistantPlan'
 import { logAssistantFailure } from '@/lib/aiFailure'
 import { withScope } from '@/lib/user'
 
@@ -14,6 +15,7 @@ const bodySchema = z.object({
   text: z.string().trim().min(1).max(S.briefMax),
   /** Earlier test the teacher picked; found again among her own on the server. */
   likeTestId: z.string().min(1).optional(),
+  documents: z.array(documentHintSchema).max(S.maxDocuments).optional(),
 })
 
 /** Reads the teacher's request: which topics of the library, how many questions, how hard. Writes nothing. */
@@ -30,7 +32,7 @@ export async function POST(request: Request) {
 
       const deadline = AbortSignal.timeout(S.interpretDeadlineMs)
       try {
-        return Response.json(await readRequest(account, parsed.data.text, { signal: deadline, likeTestId: parsed.data.likeTestId }))
+        return Response.json(await readRequest(account, parsed.data.text, { ...parsed.data, signal: deadline }))
       } catch (error) {
         const message = await logAssistantFailure(account, error)
         if (deadline.aborted) return Response.json({ error: t('tests:assistant.errors.timedOut') }, { status: 504 })

@@ -187,6 +187,13 @@ export const AI_SETTINGS = {
     maxListedTopics: 400,
     /** Own recent tests the request can refer to (like the last one). */
     maxListedTests: 30,
+    /** Documents attached to one request, and the largest one (bytes). */
+    maxDocuments: 3,
+    documentMaxBytes: 50 * 1024 * 1024,
+    /** Longest text of all attached documents (characters); the request to the server must fit 4.5 MB. */
+    documentsMaxChars: 1_200_000,
+    /** How much of a document's beginning is sent when reading the request. */
+    documentStartMax: 600,
     topicNameMax: 80,
     focusMax: 200,
     /** How long reading the request may take (ms); the teacher is waiting for it. */

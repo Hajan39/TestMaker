@@ -1,6 +1,6 @@
-import JSZip from 'jszip'
 import { t } from '../i18n'
-import { normalizeText, type ExtractionResult } from './types'
+import { openArchive, readXml } from './archive'
+import { ExtractionError, normalizeText, type ExtractionResult } from './types'
 
 /**
  * ODP / ODT / ODS — a ZIP with `content.xml`. For presentations keeps slide
@@ -8,13 +8,8 @@ import { normalizeText, type ExtractionResult } from './types'
  * explanation. The slide and notes markers are part of the extracted text.
  */
 export async function extractOdf(data: ArrayBuffer | Uint8Array): Promise<ExtractionResult> {
-  const zip = await JSZip.loadAsync(data)
-  const contentFile = zip.file('content.xml')
-  if (!contentFile) throw new Error(t('core:extract.missingPart', { part: 'content.xml' }))
-  const xml = await contentFile.async('string')
-
-  const doc = new DOMParser().parseFromString(xml, 'application/xml')
-  if (doc.querySelector('parsererror')) throw new Error(t('core:extract.unreadablePart', { part: 'content.xml' }))
+  const doc = await readXml(await openArchive(data), 'content.xml')
+  if (!doc) throw new ExtractionError(t('core:extract.missingPart', { part: 'content.xml' }))
 
   const pages = Array.from(doc.getElementsByTagName('draw:page'))
   if (pages.length > 0) {

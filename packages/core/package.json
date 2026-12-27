@@ -8,6 +8,7 @@
     "./schema": "./src/schema/index.ts",
     "./compose": "./src/compose/index.ts",
     "./extract": "./src/extract/index.ts",
+    "./extract/paths": "./src/extract/paths.ts",
     "./ai": "./src/ai/index.ts",
     "./ai/settings": "./src/ai/settings.ts",
     "./pdf": "./src/pdf/index.ts",

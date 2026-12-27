@@ -1,19 +1,14 @@
-import JSZip from 'jszip'
 import { t } from '../i18n'
-import { normalizeText, type ExtractionResult } from './types'
+import { openArchive, readXml } from './archive'
+import { ExtractionError, normalizeText, type ExtractionResult } from './types'
 
 /** Heading styles Word and LibreOffice use to mark headings in `w:pStyle`. */
 const HEADING_STYLE_RE = /^(Heading|Nadpis)/i
 
 /** DOCX — a ZIP with `word/document.xml`; reads paragraphs, line breaks and table cells. */
 export async function extractDocx(data: ArrayBuffer | Uint8Array): Promise<ExtractionResult> {
-  const zip = await JSZip.loadAsync(data)
-  const docFile = zip.file('word/document.xml')
-  if (!docFile) throw new Error(t('core:extract.missingPart', { part: 'word/document.xml' }))
-  const xml = await docFile.async('string')
-
-  const doc = new DOMParser().parseFromString(xml, 'application/xml')
-  if (doc.querySelector('parsererror')) throw new Error(t('core:extract.unreadablePart', { part: 'document.xml' }))
+  const doc = await readXml(await openArchive(data), 'word/document.xml')
+  if (!doc) throw new ExtractionError(t('core:extract.missingPart', { part: 'word/document.xml' }))
 
   const body = doc.getElementsByTagName('w:body')[0] ?? doc.documentElement
   const text = normalizeText(collectBody(body))

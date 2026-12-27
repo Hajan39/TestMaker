@@ -106,6 +106,6 @@ export function buildPuzzleWordsPrompt(
   if (request.avoid?.length) {
     sections.push('', 'Tahle slova už v hlavolamu jsou, vyber jiná (ani jiný tvar téhož slova):', ...request.avoid.map((word) => `- ${word}`))
   }
-  sections.push('', 'Materiál:', '"""', options.text, '"""')
+  sections.push('', 'Materiál:', '"""', options.text.replaceAll('"""', '"'), '"""')
   return sections.join('\n')
 }

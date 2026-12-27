@@ -133,7 +133,7 @@
       "systemFolder": "systémová složka",
       "image": "obrázek ve složce — fotku s textem nahraj samostatně",
       "unsupported": "nepodporovaná přípona",
-      "oldFormat": "starý formát – převeď na .docx / .odp",
+      "oldFormat": "starý formát – převeď na .docx / .pptx / .odp",
       "emptyText": "soubor neobsahuje žádný text"
     }
   },

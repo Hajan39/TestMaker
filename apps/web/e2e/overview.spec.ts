@@ -12,6 +12,7 @@ const answer = (fields: object) => ({
   status: 'ok',
   settings: SETTINGS,
   likeTest: null,
+  place: null,
   topics: [TOPIC],
   choose: false,
   newTopic: null,
@@ -132,6 +133,52 @@ test('several earlier tests fit: the picked one is sent with the same request', 
   await page.getByTestId('assistant-which-test').getByRole('button', { name: 'Savci · 2' }).click()
   await expect.poll(() => sent.read.length).toBe(2)
   expect(sent.read[1]).toEqual({ text: 'jako test o savcích', likeTestId: 'b' })
+})
+
+const TEXT = 'Sokol loví za letu a kořist chytá pařáty. '.repeat(20)
+
+test('an attached document: read, placed by the teacher, and only then saved', async ({ page }) => {
+  const sent = await stub(page, answer({ topics: [], newTopic: null, place: { gradeId: 'rocnik-7', name: 'Dravci' } }))
+  const stored: Record<string, unknown>[] = []
+  await page.route('**/api/materials', async (route) => {
+    stored.push(route.request().postDataJSON())
+    await route.fulfill({ json: { imported: 1, duplicates: 0, created: [], topicIds: ['tema'], topicId: 'tema', materialIds: ['podklad'] } })
+  })
+  await open(page)
+  await page.getByLabel('Přidat podklad').first().setInputFiles({ name: 'dravci.txt', mimeType: 'text/plain', buffer: Buffer.from(TEXT) })
+  await expect(page.getByTestId('assistant-document')).toContainText('dravci.txt')
+  await field(page).fill('Tři otázky z přílohy')
+  await submit(page).click()
+
+  await expect(page.getByTestId('assistant-place')).toBeVisible()
+  expect(sent.read).toEqual([{ text: 'Tři otázky z přílohy', documents: [{ name: 'dravci.txt', start: TEXT.slice(0, 600) }] }])
+  expect(stored).toEqual([])
+  await page.getByRole('textbox', { name: 'Téma' }).fill('Dravci a sovy')
+  await page.getByRole('button', { name: 'Uložit a vytvořit test' }).click()
+  await expect(page).toHaveURL('/tests/e2e-test')
+  expect(stored).toHaveLength(1)
+  expect(stored[0]).toMatchObject({ place: { gradeId: 'rocnik-7', name: 'Dravci a sovy' }, materials: [{ fileName: 'dravci.txt' }] })
+  expect(sent.make).toHaveLength(1)
+  expect(sent.make[0]).toMatchObject({ topicIds: ['tema'], materialIds: ['podklad'], writeText: false })
+})
+
+test('a document that cannot be used says why and does not attach', async ({ page }) => {
+  await stub(page, answer({}))
+  await open(page)
+  const problem = page.getByTestId('assistant-document-problem')
+  const pick = (name: string, content: string | Buffer) =>
+    page.getByLabel('Přidat podklad').first().setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) })
+  for (const [name, content, reason] of [
+    ['hra.exe', 'MZ', 'neumím'],
+    ['prazdny.txt', 'Nic.', 'není skoro žádný text'],
+    ['prejmenovany.docx', '%PDF-1.7', 'neodpovídá příponě'],
+    ['poskozeny.pdf', '%PDF-1.7 konec', 'poškozený'],
+  ] as const) {
+    await pick(name, content)
+    await expect(problem).toContainText(name)
+    await expect(problem).toContainText(reason)
+  }
+  await expect(page.getByTestId('assistant-document')).toHaveCount(0)
 })
 
 test('an unclear request says what to add', async ({ page }) => {

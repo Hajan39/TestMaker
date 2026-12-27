@@ -2,10 +2,10 @@ import { importBatchSchema } from '@testmaker/core/schema'
 import { and, eq, inArray } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { db, materials, topics } from '@/db'
+import { db, grades, materials, topics } from '@/db'
 import { newId } from '@/lib/ids'
 import { linkDuplicates, recomputeTopicContent } from '@/lib/duplicates'
-import { ensureTopic } from '@/lib/library'
+import { ensureTopic, ensureTopicIn } from '@/lib/library'
 import { deleteOriginals, originalPathname, originalsConfigured } from '@/lib/originals'
 import { inSchool, withScope } from '@/lib/user'
 import { t } from '@testmaker/core/i18n'
@@ -32,6 +32,15 @@ export async function POST(request: Request) {
       .limit(1)
     if (!topic) return NextResponse.json({ error: t('library:questionFile.topicNotFound') }, { status: 404 })
     fixedTopicId = topic.id
+  } else if (parsed.data.place) {
+    const { gradeId, name } = parsed.data.place
+    const [grade] = await db
+      .select({ id: grades.id })
+      .from(grades)
+      .where(and(inSchool(account, grades), eq(grades.id, gradeId)))
+      .limit(1)
+    if (!grade) return NextResponse.json({ error: t('library:libraryItems.parentGradeMissing') }, { status: 404 })
+    fixedTopicId = await ensureTopicIn(account, grade.id, name, { group: false })
   }
 
   const groupMaterials = new URL(request.url).searchParams.get('group') !== '0'
@@ -55,8 +64,13 @@ export async function POST(request: Request) {
   // name (no folder structure), so an equally named file in another topic is
   // normal — the search for a prior version is limited to this topic, so an
   // upload into topic B doesn't delete or rename materials in topic A.
+  //
+  // With `place` the file was not picked for the topic at hand, so an equally
+  // named material there is most likely another one and must stay.
   const priorByPath = new Map(
-    (
+    (parsed.data.place
+      ? []
+      :
       await db
         .select({
           id: materials.id,
@@ -174,7 +188,24 @@ export async function POST(request: Request) {
 
   for (const topicId of touchedTopics) await recomputeTopicContent(account, topicId)
 
-  return NextResponse.json({ imported, duplicates, sameContent, replaced, created, topicIds: [...changedTopics] })
+  // Where the texts sent into one topic ended up, also those it had already.
+  const placed = fixedTopicId
+    ? await db
+        .select({ id: materials.id })
+        .from(materials)
+        .where(and(inSchool(account, materials), eq(materials.topicId, fixedTopicId), inArray(materials.contentHash, hashes)))
+    : []
+
+  return NextResponse.json({
+    imported,
+    duplicates,
+    sameContent,
+    replaced,
+    created,
+    topicIds: [...changedTopics],
+    topicId: fixedTopicId,
+    materialIds: placed.map((row) => row.id),
+  })
   }, { write: true })
 }
 

@@ -20,7 +20,7 @@ import { readAiLadder, type AiConfig } from './provider'
 import { referencesSource } from './sourceReference'
 import { withNumbers } from '../math/numbers'
 import { AI_SETTINGS } from './settings'
-import { contentWords, wordSimilarity } from '../extract/similarity'
+import { contentWords, countMentions, wordSimilarity } from '../extract/similarity'
 
 const responseSchema = (types: QuestionType[]) =>
   z.object({ questions: z.array(aiQuestionSchema(types.includes('calculation') ? AI_QUESTION_TYPES : BASIC_AI_TYPES)).min(1) })
@@ -289,11 +289,25 @@ export function evidenceMatches(question: QuestionContent, source: string): bool
  * the replacement then comes from the same passage, not always from the
  * topic's first chunk. The rest (or everything, when the quote is not found)
  * is picked evenly with the `offset` shift.
+ *
+ * With `emphasis` (the teacher's own words, „kapitola o savcích") the chunks
+ * that speak about it most go first; a long document would otherwise send its
+ * other chapters.
  */
-export function selectChunks(chunks: string[], count: number, offset: number, focus?: string): string[] {
+export function selectChunks(chunks: string[], count: number, offset: number, focus?: string, emphasis?: string): string[] {
   const parts = quoteParts(focus)
   const hit = parts.length > 0 ? chunks.find((chunk) => quoteFoundIn(parts, chunk)) : undefined
-  if (hit === undefined) return pickChunks(chunks, count, offset)
+  if (hit === undefined) {
+    const wanted = contentWords(emphasis ?? '')
+    if (wanted.length === 0 || chunks.length <= count) return pickChunks(chunks, count, offset)
+    const about = chunks
+      .map((chunk) => ({ chunk, mentions: countMentions(wanted, chunk) }))
+      .filter(({ mentions }) => mentions > 0)
+      .sort((a, b) => b.mentions - a.mentions)
+      .slice(0, count)
+      .map(({ chunk }) => chunk)
+    return [...about, ...pickChunks(chunks.filter((chunk) => !about.includes(chunk)), count - about.length, offset)]
+  }
   if (count <= 1) return [hit]
   return [hit, ...pickChunks(chunks.filter((chunk) => chunk !== hit), count - 1, offset)]
 }
@@ -364,6 +378,7 @@ export async function generateQuestions(
     Math.ceil(request.count / AI_SETTINGS.questionsPerCall),
     request.avoid?.length ?? 0,
     request.focus,
+    request.emphasis,
   )
   const perChunk = Math.max(1, Math.ceil(request.count / chunks.length))
   // Type schedule for the whole generation — each batch takes its slice. It is

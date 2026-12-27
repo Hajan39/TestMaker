@@ -1,15 +1,15 @@
 'use client'
 
 import { t } from '@testmaker/core/i18n'
-import type { AssistantAnswer, AssistantEvent, AssistantPlan } from '@/lib/assistantPlan'
+import type { AssistantAnswer, AssistantEvent, AssistantPlan, DocumentHint } from '@/lib/assistantPlan'
 import type { TestEditEvent } from '@/lib/testEditPlan'
 import { fetchOrOffline, jsonBody, readJson, requestJson, RequestError, responseError } from '@/lib/requestJson'
 
 /** Has the request read; nothing is made yet. */
-export async function readBrief(text: string, likeTestId?: string): Promise<AssistantAnswer> {
+export async function readBrief(request: { text: string; likeTestId?: string; documents?: DocumentHint[] }): Promise<AssistantAnswer> {
   const answer = await requestJson<AssistantAnswer>(
     '/api/asistent/zadani',
-    jsonBody('POST', { text, likeTestId }),
+    jsonBody('POST', request),
     t('tests:assistant.failed'),
   )
   return answer as AssistantAnswer
@@ -17,7 +17,7 @@ export async function readBrief(text: string, likeTestId?: string): Promise<Assi
 
 /** Has the test made and reports the progress; returns the final event. */
 export async function makeTest(
-  plan: AssistantPlan,
+  plan: Omit<AssistantPlan, 'materialIds'> & { materialIds?: string[] },
   onEvent: (event: AssistantEvent) => void,
 ): Promise<Extract<AssistantEvent, { type: 'done' }>> {
   return readStream<AssistantEvent>('/api/asistent/test', plan, onEvent, {
