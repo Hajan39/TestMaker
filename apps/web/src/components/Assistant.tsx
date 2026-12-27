@@ -408,7 +408,7 @@ function PlaceOffer({ answer, onStart }: { answer: Understood; onStart: (place: 
     <Offer title={t('tests:assistant.document.place.title')} note={summary(answer)} testId="assistant-place">
       <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
         <GradeSelect grades={answer.grades} value={gradeId} onChange={setGradeId} label={t('tests:assistant.document.place.grade')} />
-        <div className="space-y-1">
+        <div>
           <Label htmlFor="assistant-topic">{t('tests:assistant.document.place.topic')}</Label>
           <Input id="assistant-topic" value={name} maxLength={200} onChange={(event) => setName(event.target.value)} />
         </div>
@@ -433,7 +433,7 @@ function GradeSelect({
   label: string
 }) {
   return (
-    <div className="max-w-sm space-y-1">
+    <div className="max-w-sm">
       <Label htmlFor="assistant-grade">{label}</Label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger id="assistant-grade" className="w-full">
