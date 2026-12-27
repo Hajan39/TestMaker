@@ -151,6 +151,8 @@ export async function extractAll(
 export interface UploadOptions {
   /** Upload straight into this topic — the material's subject/grade/topic fields are ignored. */
   topicId?: string
+  /** Or into the topic of this name in the grade; made when there is none. */
+  place?: { gradeId: string; name: string }
   batchSize?: number
   onProgress?: (done: number, total: number) => void
   /**
@@ -167,6 +169,9 @@ export interface UploadSummary {
   originalsFailed: number
   /** Topics that got a new material. */
   topicIds: string[]
+  /** With `topicId` or `place`: the topic and all the sent materials in it, new or already there. */
+  topicId: string | null
+  materialIds: string[]
 }
 
 /**
@@ -175,11 +180,13 @@ export interface UploadSummary {
  * download, never the material itself.
  */
 export async function uploadMaterials(items: ExtractedMaterial[], options: UploadOptions = {}): Promise<UploadSummary> {
-  const { topicId, batchSize = 10, onProgress, files } = options
+  const { topicId, place, batchSize = 10, onProgress, files } = options
   let imported = 0
   let duplicates = 0
   let originalsFailed = 0
   const topicIds = new Set<string>()
+  const materialIds: string[] = []
+  let target: string | null = null
 
   for (let i = 0; i < items.length; i += batchSize) {
     const batch = items.slice(i, i + batchSize)
@@ -190,9 +197,11 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
       duplicates: number
       created: { id: string; relativePath: string; originalPathname: string | null }[]
       topicIds: string[]
+      topicId: string | null
+      materialIds: string[]
     }>(
       '/api/materials',
-      jsonBody('POST', { materials: batch, ...(topicId ? { topicId } : {}) }),
+      jsonBody('POST', { materials: batch, ...(topicId ? { topicId } : {}), ...(place ? { place } : {}) }),
       imported + duplicates > 0
         ? t('library:importClient.partiallySaved')
         : t('library:importClient.saveFailed'),
@@ -200,6 +209,8 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
     imported += result.imported ?? 0
     duplicates += result.duplicates ?? 0
     for (const id of result.topicIds ?? []) topicIds.add(id)
+    materialIds.push(...(result.materialIds ?? []))
+    target = result.topicId ?? target
 
     for (const created of result.created ?? []) {
       const file = files?.get(created.relativePath)
@@ -216,7 +227,7 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
     onProgress?.(Math.min(i + batchSize, items.length), items.length)
   }
 
-  return { imported, duplicates, originalsFailed, topicIds: [...topicIds] }
+  return { imported, duplicates, originalsFailed, topicIds: [...topicIds], topicId: target, materialIds }
 }
 
 /** Uploads one original straight to Blob storage and links it to its material. */

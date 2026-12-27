@@ -151,6 +151,8 @@ export async function releaseTopic(
 export async function loadTopicSource(
   scope: Scope,
   topicId: string,
+  /** Only these materials of the topic; chosen by name, so the marks for ordinary generation do not matter. */
+  materialIds?: string[],
 ): Promise<{
   text: string
   topicName: string
@@ -177,8 +179,9 @@ export async function loadTopicSource(
       and(
         inSchool(scope, materials),
         eq(materials.topicId, topicId),
-        isNull(materials.duplicateOfId),
-        eq(materials.excluded, false),
+        ...(materialIds
+          ? [inArray(materials.id, materialIds)]
+          : [isNull(materials.duplicateOfId), eq(materials.excluded, false)]),
       ),
     )
     .orderBy(asc(materials.fileName))
@@ -211,6 +214,8 @@ export async function generateForTopic(
     onSaved?: (info: { created: number; questions: Question[] }) => void | Promise<void>
     /** What to concentrate on within the topic, in the teacher's words. */
     emphasis?: string
+    /** Writes only from these materials of the topic. */
+    materialIds?: string[]
     /** Writes for another class than the topic's („4. ročník“). */
     gradeName?: string
     /** Fake generation for tests; the app never passes it. */
@@ -227,7 +232,7 @@ export async function generateForTopic(
     return { created: 0, requested: 0, rejected: 0, similar: 0, failedCalls: 0, topicId, sources: 0, models: [] }
   }
 
-  const source = await loadTopicSource(scope, topicId)
+  const source = await loadTopicSource(scope, topicId, options.materialIds)
   if (!source) throw new Error(t('generation:generation.topicNotFound'))
   if (source.text.trim().length < MIN_GENERATE_CHARS) {
     throw new Error(t('generation:generation.tooLittleText'))
@@ -261,7 +266,12 @@ export async function generateForTopic(
       onCall: options.onCall ?? callRecorder(scope, 'otazky'),
       onChunk: options.onProgress,
       onBatch: async (batch, info) => {
-        const ids = await insertQuestions(scope, batch, { topicId, source: 'ai' })
+        const ids = await insertQuestions(scope, batch, {
+          topicId,
+          source: 'ai',
+          // A single source needs no guessing by the file name the model wrote.
+          materialId: options.materialIds?.length === 1 ? options.materialIds[0] : undefined,
+        })
         // The producing model is stored only in the database for later quality
         // comparison — the UI never shows it. Written separately so
         // `insertQuestions` stays about question content, not its origin.

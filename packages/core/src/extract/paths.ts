@@ -7,7 +7,7 @@
 const SKIP_DIR_PATTERNS = [/^~BROMIUM$/i, /^__MACOSX$/, /_files$/i, /^\.\w/]
 const SKIP_FILE_PATTERNS = [/^\./, /\.tmp$/i, /^~\$/, /^lu\w+\.tmp$/i]
 
-export const SUPPORTED_EXTENSIONS = ['pdf', 'odp', 'odt', 'ods', 'docx', 'html', 'htm', 'txt', 'md'] as const
+export const SUPPORTED_EXTENSIONS = ['pdf', 'odp', 'odt', 'ods', 'docx', 'pptx', 'html', 'htm', 'txt', 'md'] as const
 /** Older binary formats that cannot be read in the browser. */
 /**
  * Photos whose text is read by the model, or by OCR in the browser as a

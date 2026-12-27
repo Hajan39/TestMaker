@@ -598,6 +598,35 @@
       "remove": "Nevycházet z testu {{title}}",
       "placeholder": "Např. Podobný test, ale na téma ptáci. Otázky budou nové.",
       "example": "Podobný test se stejným počtem a obtížností, ale s jinými otázkami."
+    },
+    "document": {
+      "add": "Přidat podklad",
+      "hint": "PDF, Word, PowerPoint nebo text. Otázky vzniknou jen z něj.",
+      "reading": "Čtu {{name}}…",
+      "remove": "Odebrat podklad {{name}}",
+      "pages_one": "{{count}} strana",
+      "pages_few": "{{count}} strany",
+      "pages_other": "{{count}} stran",
+      "chars": "{{count}} znaků",
+      "tooMany": "Najednou jde přidat nejvýš {{max}} podklady.",
+      "tooBig": "{{name}}: soubor je větší než {{max}} MB. Rozděl ho na menší části.",
+      "tooLong": "Podklady jsou dohromady moc dlouhé. Vyber jen kapitolu, které se test týká.",
+      "unsupported": "{{name}}: tenhle formát neumím. Ulož ho jako PDF, DOCX nebo PPTX.",
+      "empty": "{{name}}: v souboru není skoro žádný text, takže z něj otázky nevzniknou.",
+      "scan": "{{name}}: vypadá to na sken bez textu. Nahraj v tématu fotky jednotlivých stránek, text z nich aplikace přečte.",
+      "failed": "{{name}}: {{reason}}",
+      "gone": "Podklad už v tématu není. Přidej ho znovu.",
+      "tooLittle": "V podkladu je na otázky málo textu. Přidej delší, nebo test vytvoř z celého tématu.",
+      "placeholder": "Např. 10 otázek z téhle prezentace, zaměř se na kapitolu o savcích.",
+      "place": {
+        "title": "Kam podklad patří?",
+        "note": "Uloží se do tématu jako materiál, uvidí ho i kolegyně ze školy. Smazat ho můžeš kdykoli.",
+        "grade": "Ročník",
+        "topic": "Téma",
+        "confirm": "Uložit a vytvořit test"
+      },
+      "saving": "Ukládám podklad…",
+      "doneFewer": "Podklad stačil jen na {{count}} z {{requested}} otázek. Zbytek můžeš doplnit ručně."
     }
   },
   "home": {

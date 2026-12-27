@@ -33,11 +33,21 @@ export const assistantPlanSchema = z
       .transform((ids) => [...new Set(ids)]),
     /** A topic the library does not have yet; made only together with its text. */
     newTopic: z.object({ gradeId: z.string().min(1), name: z.string().trim().min(1).max(S.topicNameMax) }).nullable(),
+    /** Documents the teacher attached, already stored in the one topic; the questions come only from them. */
+    materialIds: z.array(z.string().min(1)).max(S.maxDocuments).default([]),
     /** The teacher agreed that AI writes the missing text from general knowledge. */
     writeText: z.boolean(),
   })
+  .refine((plan) => plan.materialIds.length === 0 || (plan.topicIds.length === 1 && !plan.writeText))
   .refine((plan) => (plan.newTopic ? plan.writeText && plan.topicIds.length === 0 : plan.topicIds.length > 0))
 export type AssistantPlan = z.infer<typeof assistantPlanSchema>
+
+/** What reading the request needs to know about an attached document. */
+export const documentHintSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  start: z.string().max(S.documentStartMax),
+})
+export type DocumentHint = z.infer<typeof documentHintSchema>
 
 export interface AssistantTopic {
   id: string
@@ -66,6 +76,8 @@ export type AssistantAnswer =
       /** The library has no such topic, or possibly none of those offered is the right one. */
       newTopic: { name: string; gradeId: string | null } | null
       grades: { id: string; label: string }[]
+      /** Where an attached document could belong; the teacher confirms or changes it. */
+      place: { gradeId: string | null; name: string } | null
     }
 
 /** Topics without enough questions for their share of the test and without a text to write them from. */

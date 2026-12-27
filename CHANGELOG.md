@@ -6,6 +6,14 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Test z přiloženého podkladu.** K zadání na Přehledu jde přidat až tři
+  soubory (PDF, DOCX, PPTX, ODT, ODP, TXT…). Asistent navrhne, do kterého tématu
+  patří, po potvrzení je uloží jako materiál a otázky udělá jen z nich, vždy
+  s citací. Když text nestačí, řekne to. Zmíněná kapitola má přednost.
+- **PowerPoint (PPTX).** Čte se text snímků, tabulky i poznámky, a to při
+  každém nahrávání materiálů.
+- **Srozumitelné důvody u nečitelných souborů.** Poškozený soubor, heslo, obsah
+  neodpovídající příponě i příliš velký obsah mají vlastní hlášku s radou.
 - **Upravit pomocí AI.** V editoru písemky jde napsat, co se má změnit
   („zjednoduš pro 4. třídu", „otázka 3 je moc lehká", „zkrať na 5 otázek").
   Vznikne návrh: u každé změny je vedle sebe stará a nová otázka a zaškrtne se,

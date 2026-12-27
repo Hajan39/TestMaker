@@ -3,15 +3,16 @@ import type { ExtractedMaterial } from '../schema/material'
 import { extractDocx } from './docx'
 import { extractHtml } from './html'
 import { extractOdf } from './odf'
+import { extractPptx } from './pptx'
 import { extractPdf, openPdfPages, renderPdfFirstPage } from './pdf'
 import { fileExtension, IMAGE_EXTENSIONS, parsePath, skipReason } from './paths'
-import { normalizeText, UnsupportedFileError, type ExtractionResult } from './types'
+import { ExtractionError, normalizeText, UnsupportedFileError, type ExtractionResult } from './types'
 
 export * from './paths'
 export * from './similarity'
 export * from './grouping'
 export * from './types'
-export { extractDocx, extractHtml, extractOdf, extractPdf, openPdfPages, renderPdfFirstPage }
+export { extractDocx, extractHtml, extractOdf, extractPdf, extractPptx, openPdfPages, renderPdfFirstPage }
 export type { PdfPages } from './pdf'
 export { extractImages } from './images'
 
@@ -21,6 +22,7 @@ const MIME_BY_EXT: Record<string, string> = {
   odt: 'application/vnd.oasis.opendocument.text',
   ods: 'application/vnd.oasis.opendocument.spreadsheet',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   html: 'text/html',
   htm: 'text/html',
   txt: 'text/plain',
@@ -41,7 +43,7 @@ export function isImageFile(fileName: string): boolean {
 }
 
 /** Formats read via `DOMParser`. */
-const DOM_EXTENSIONS = new Set(['odp', 'odt', 'ods', 'docx', 'html', 'htm'])
+const DOM_EXTENSIONS = new Set(['odp', 'odt', 'ods', 'docx', 'pptx', 'html', 'htm'])
 
 /**
  * Does reading the file need `DOMParser`? A web worker has none, so such
@@ -51,9 +53,24 @@ export function needsDom(fileName: string): boolean {
   return DOM_EXTENSIONS.has(fileExtension(fileName))
 }
 
+/** How a file of the type starts; the name alone says nothing about what is inside. */
+const SIGNATURES: Record<string, string> = { pdf: '%PDF', odp: 'PK', odt: 'PK', ods: 'PK', docx: 'PK', pptx: 'PK' }
+
+/** Refuses a file whose content is something else than its name says. */
+async function checkContent(file: File, ext: string): Promise<void> {
+  const signature = SIGNATURES[ext]
+  const isText = ['html', 'htm', 'txt', 'md'].includes(ext)
+  if (!signature && !isText) return
+  // Some programs put a few bytes before the PDF header; readers accept it within the first kilobyte.
+  const start = String.fromCharCode(...new Uint8Array(await file.slice(0, 1024).arrayBuffer()))
+  const matches = isText ? !start.includes('\0') : ext === 'pdf' ? start.includes(signature!) : start.startsWith(signature!)
+  if (!matches) throw new ExtractionError(t('core:extract.otherContent', { extension: ext.toUpperCase() }))
+}
+
 /** Extracts text according to the file extension. */
 export async function extractFile(file: File): Promise<ExtractionResult> {
   const ext = fileExtension(file.name)
+  await checkContent(file, ext)
   switch (ext) {
     case 'pdf':
       return extractPdf(await file.arrayBuffer())
@@ -63,6 +80,8 @@ export async function extractFile(file: File): Promise<ExtractionResult> {
       return extractOdf(await file.arrayBuffer())
     case 'docx':
       return extractDocx(await file.arrayBuffer())
+    case 'pptx':
+      return extractPptx(await file.arrayBuffer())
     case 'html':
     case 'htm':
       return extractHtml(await file.text())
@@ -108,6 +127,14 @@ export interface ProcessedFile {
   reason?: string
 }
 
+/** Our own messages pass through; what a library says is English and technical. */
+function failureReason(error: unknown): string {
+  if (error instanceof ExtractionError) return error.message
+  console.error('Extraction failed:', error)
+  const locked = error instanceof Error && error.name === 'PasswordException'
+  return locked ? t('core:extract.locked') : t('core:extract.corrupted')
+}
+
 /** Processes one file from the folder selection into a material ready to be sent. */
 export async function processFile(file: File, relativePathOverride?: string): Promise<ProcessedFile> {
   const relativePath =
@@ -123,7 +150,7 @@ export async function processFile(file: File, relativePathOverride?: string): Pr
     return {
       status: 'error',
       relativePath,
-      reason: error instanceof Error ? error.message : String(error),
+      reason: failureReason(error),
     }
   }
 }

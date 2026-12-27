@@ -79,6 +79,11 @@ export function countSharedWords(wanted: string[], text: string[]): number {
   return wanted.filter((word) => text.some((other) => sameWord(word, other))).length
 }
 
+/** How often the text speaks about `wanted` (from `contentWords`), counting every occurrence. */
+export function countMentions(wanted: string[], text: string): number {
+  return words(text).filter((word) => wanted.some((other) => sameWord(word, other))).length
+}
+
 /** Set of n-grams (4 words by default) — robust against reordered paragraphs. */
 export function shingles(text: string, size = 4): Set<string> {
   const tokens = tokenize(text)

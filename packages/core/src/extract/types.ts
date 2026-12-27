@@ -7,7 +7,10 @@ export interface ExtractionResult {
   needsOcr: boolean
 }
 
-export class UnsupportedFileError extends Error {
+/** A file that cannot be read; the message is meant for the teacher. */
+export class ExtractionError extends Error {}
+
+export class UnsupportedFileError extends ExtractionError {
   constructor(
     readonly fileName: string,
     readonly hint: string,

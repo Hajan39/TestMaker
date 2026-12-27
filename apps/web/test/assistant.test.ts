@@ -66,6 +66,7 @@ vi.mock('@testmaker/core/ai', async (importOriginal) => {
 })
 
 const { POST: readBrief } = await import('@/app/api/asistent/zadani/route')
+const { POST: saveMaterials } = await import('@/app/api/materials/route')
 const { POST: makeTest } = await import('@/app/api/asistent/test/route')
 const { aiCalls, auditLog, db, materials, questions, rateLimits, schools, subjects, grades, topics, testItems, tests } =
   await import('@/db')
@@ -92,7 +93,7 @@ const BRIEF = {
   tests: [] as number[],
 }
 const SETTINGS = { count: 2, difficulty: 'mix' as const, types: [], focus: '', variants: 1 as const, likeTestId: null }
-const plan = (fields: object) => ({ createKey: `klic-${++keys}-dostatecne-dlouhy`, settings: SETTINGS, topicIds: [], newTopic: null, writeText: false, ...fields })
+const plan = (fields: object) => ({ createKey: `klic-${++keys}-dostatecne-dlouhy`, settings: SETTINGS, topicIds: [], newTopic: null, writeText: false, materialIds: [], ...fields })
 let keys = 0
 
 const FACTS = ['Sokol loví za letu', 'Kos zpívá brzy ráno', 'Labuť plave na rybníce', 'Tučňák nelétá vůbec', 'Čáp hnízdí na komíně']
@@ -308,6 +309,102 @@ describe('a test like an earlier one', () => {
     const made = await make(plan({ topicIds: [theirs.topicId], settings: { ...SETTINGS, likeTestId: theirs.id } }))
     expect(made).toMatchObject({ type: 'error' })
     expect(await db.select().from(tests)).toHaveLength(1)
+  })
+})
+
+describe('a test from an attached document', () => {
+  const document = (fields: object = {}) => ({
+    relativePath: 'ptaci.pptx', fileName: 'ptaci.pptx', subject: 'x', grade: null, topic: 'x', mimeType: 'text/plain',
+    sizeBytes: 10, text: STUDY, pageCount: 3, needsOcr: false, contentHash: 'hash-ptaci', ...fields,
+  })
+  const store = async (body: object) => {
+    const response = await saveMaterials(jsonReq('/api/materials', 'POST', body))
+    return { status: response.status, ...((await response.json()) as { topicId: string; materialIds: string[]; duplicates: number }) }
+  }
+
+  it('finds a place for the document and tells the model only how it starts', async () => {
+    const { topicId, gradeId } = await seedTopic({ topic: 'Ptáci' })
+    model.brief = { ...BRIEF, isTestRequest: false, topics: [1], count: 4 }
+    const response = await readBrief(
+      jsonReq('/api/asistent/zadani', 'POST', { text: '4 otázky z toho', documents: [{ name: 'ptaci.pptx', start: 'Sokol' }] }),
+    )
+    expect(await response.json()).toMatchObject({ status: 'ok', settings: { count: 4 }, place: { gradeId, name: 'Ptáci' }, topics: [{ id: topicId }] })
+    expect(model.prompts[0]).toContain('ptaci.pptx\nSokol')
+  })
+
+  it('an unknown topic is named after the document; the grade is left to the teacher', async () => {
+    await seedTopic({ topic: 'Ryby' })
+    model.brief = { ...BRIEF }
+    const response = await readBrief(
+      jsonReq('/api/asistent/zadani', 'POST', { text: 'test z přílohy', documents: [{ name: '3. Dravci.pdf', start: 'Sokol' }] }),
+    )
+    expect(await response.json()).toMatchObject({ status: 'ok', place: { gradeId: null, name: 'Dravci' } })
+  })
+
+  it('is stored once as a material of the topic, also when sent again', async () => {
+    const { gradeId } = await seedTopic({ topic: 'Ryby' })
+    const place = { gradeId, name: 'Ptáci' }
+    const first = await store({ materials: [document()], place })
+    const second = await store({ materials: [document()], place })
+    expect(first.materialIds).toHaveLength(1)
+    expect(second).toMatchObject({ topicId: first.topicId, materialIds: first.materialIds, duplicates: 1 })
+    expect((await store({ materials: [document()], place: { gradeId: 'cizi', name: 'X' } })).status).toBe(404)
+  })
+
+  it('keeps another material of the same file name', async () => {
+    const { topicId, gradeId } = await seedTopic({ topic: 'Ptáci' })
+    await store({ materials: [document({ text: 'Materiál kolegyně. '.repeat(40), contentHash: 'hash-kolegyne' })], topicId })
+    expect((await store({ materials: [document()], place: { gradeId, name: 'Ptáci' } })).materialIds).toHaveLength(1)
+    expect(await db.select().from(materials).where(eq(materials.topicId, topicId))).toHaveLength(2)
+  })
+
+  it('writes only from the document, not from the rest of the topic or its questions', async () => {
+    const { topicId, gradeId } = await seedTopic({ topic: 'Ptáci' })
+    await seedMaterial(topicId, { fileName: 'jine.txt', text: 'Tajný jiný materiál. '.repeat(40) })
+    await seedQuestion(topicId, { prompt: 'Otázka z jiného materiálu?' })
+    const { materialIds } = await store({ materials: [document()], place: { gradeId, name: 'Ptáci' } })
+    model.questions = () => [
+      ...written(0).slice(0, 2).map((question) => ({ ...question, evidence: { fileName: 'jiny nazev', quote: question.evidence!.quote } })),
+      // Without a quote nothing shows that the document says it.
+      { ...written(3)[0]!, evidence: undefined },
+    ]
+    const done = await make(plan({ topicIds: [topicId], materialIds, settings: { ...SETTINGS, count: 3 } }))
+    expect(done).toMatchObject({ type: 'done', count: 2, requested: 3 })
+    expect(model.prompts.join()).toContain('Sokol loví za letu')
+    expect(model.prompts.join()).not.toContain('Tajný jiný materiál')
+    const used = await db
+      .select({ materialId: questions.materialId, quote: questions.sourceQuote })
+      .from(testItems)
+      .innerJoin(questions, eq(questions.id, testItems.questionId))
+      .where(eq(testItems.testId, done.testId))
+    expect(used).toEqual([
+      { materialId: materialIds[0], quote: FACTS[0] },
+      { materialId: materialIds[0], quote: FACTS[1] },
+    ])
+  })
+
+  it('too short, a scan or not there: says so and makes nothing', async () => {
+    const { topicId, gradeId } = await seedTopic({ topic: 'Ptáci' })
+    const place = { gradeId, name: 'Ptáci' }
+    const short = await store({ materials: [document({ text: 'Pták má peří.', contentHash: 'hash-kratky' })], place })
+    const scan = await store({ materials: [document({ relativePath: 'sken.pdf', fileName: 'sken.pdf', needsOcr: true, contentHash: 'hash-sken' })], place })
+    for (const materialIds of [short.materialIds, scan.materialIds]) {
+      expect(await make(plan({ topicIds: [topicId], materialIds }))).toMatchObject({ type: 'error', message: expect.stringContaining('málo textu') })
+    }
+    expect(await make(plan({ topicIds: [topicId], materialIds: ['neexistuje'] }))).toMatchObject({ type: 'error' })
+    expect(model.calls).toEqual([])
+    expect(await db.select().from(tests)).toEqual([])
+  })
+
+  it("a material of another topic or school cannot be slipped in", async () => {
+    const mine = await seedTopic({ topic: 'Ptáci' })
+    const other = await seedTopic({ topic: 'Ryby', grade: '9. ročník' })
+    const { materialIds } = await store({ materials: [document()], place: { gradeId: other.gradeId, name: 'Ryby' } })
+    expect(await make(plan({ topicIds: [mine.topicId], materialIds }))).toMatchObject({ type: 'error' })
+    await db.insert(schools).values({ id: 'cizi-skola', name: 'Cizí', slug: 'cizi-skola' }).onConflictDoNothing()
+    await db.update(materials).set({ schoolId: 'cizi-skola' }).where(eq(materials.id, materialIds[0]!))
+    expect(await make(plan({ topicIds: [other.topicId], materialIds }))).toMatchObject({ type: 'error' })
+    expect(model.calls).toEqual([])
   })
 })
 
