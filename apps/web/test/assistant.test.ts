@@ -87,9 +87,11 @@ const BRIEF = {
   count: null as number | null,
   difficulty: null as string | null,
   types: [] as string[],
-  twoVariants: false,
+  twoVariants: null as boolean | null,
+  likeTest: false,
+  tests: [] as number[],
 }
-const SETTINGS = { count: 2, difficulty: 'mix' as const, types: [], focus: '', variants: 1 as const }
+const SETTINGS = { count: 2, difficulty: 'mix' as const, types: [], focus: '', variants: 1 as const, likeTestId: null }
 const plan = (fields: object) => ({ createKey: `klic-${++keys}-dostatecne-dlouhy`, settings: SETTINGS, topicIds: [], newTopic: null, writeText: false, ...fields })
 let keys = 0
 
@@ -214,6 +216,98 @@ describe('reading the request', () => {
     model.configured = false
     expect((await read('test na ptáky')).status).toBe(503)
     expect((await makeTest(jsonReq('/api/asistent/test', 'POST', plan({ topicIds: ['x'] })))).status).toBe(503)
+  })
+})
+
+describe('a test like an earlier one', () => {
+  /** A saved test with questions about one topic. */
+  async function earlier(title: string, day: number, options: { ownerId?: string; topic?: string; variants?: number } = {}) {
+    const { topicId, gradeId } = await seedTopic({ topic: options.topic ?? 'Savci' })
+    const ids = [await seedQuestion(topicId, { prompt: 'Čím dýchá delfín?', difficulty: 3 }), await seedQuestion(topicId, { prompt: 'Co žere vydra?', difficulty: 3 })]
+    const id = `test-${title}`
+    const at = new Date(Date.UTC(2026, 0, day)).toISOString()
+    await db.insert(tests).values({
+      id, schoolId: TEST_SCHOOL_ID, ownerId: options.ownerId ?? ACCOUNT.userId, title, templateId: await seedTemplate(), kind: 'pisemka',
+      createdAt: at, updatedAt: at, visibility: 'skola', header: { ...emptyHeader(), teacher: 'Nováková', className: '7. A', date: '1. 1.' }, gradeId, variants: options.variants ?? 2, graded: false,
+    })
+    await db.insert(testItems).values(
+      ids.map((questionId, position) => ({ id: `${id}-${position}`, schoolId: TEST_SCHOOL_ID, testId: id, position, kind: 'question' as const, questionId })),
+    )
+    return { id, topicId, ids }
+  }
+
+  it('offers the own tests from the newest, never those of a colleague', async () => {
+    const colleague = await seedAccount()
+    await earlier('Starý', 1)
+    const latest = await earlier('Nový', 9)
+    await earlier('Kolegyně', 10, { ownerId: colleague.userId })
+    model.brief = { ...BRIEF, likeTest: true, tests: [1] }
+
+    const body = await (await read('stejný test jako ten poslední')).json()
+    expect(model.prompts[0]).toMatch(/1\. Nový[\s\S]*2\. Starý/)
+    expect(model.prompts[0]).not.toContain('Kolegyně')
+    // Nothing else was said: count, difficulty, types and variants come from the test.
+    expect(body).toMatchObject({
+      status: 'ok',
+      likeTest: 'Nový',
+      settings: { count: 2, difficulty: 3, types: ['single_choice'], variants: 2, likeTestId: latest.id },
+      // Its two questions are used up, so nothing is ready in the topic.
+      topics: [{ id: latest.topicId, available: 0 }],
+    })
+  })
+
+  it('what the request says wins over the earlier test', async () => {
+    await earlier('Savci', 1)
+    const birds = await seedTopic({ topic: 'Ptáci' })
+    model.brief = { ...BRIEF, likeTest: true, tests: [1], topicName: 'Ptáci', count: 5, twoVariants: false }
+    const listed = async () => (await (await read('podobný test na ptáky')).json()) as { topics: { id: string }[] }
+    await listed()
+    const number = Number(/(\d+)\. .*Ptáci/.exec(model.prompts[0]!)![1])
+    model.brief = { ...(model.brief as typeof BRIEF), topics: [number] }
+    expect(await listed()).toMatchObject({
+      topics: [{ id: birds.topicId }],
+      settings: { count: 5, variants: 1, difficulty: 3, types: ['single_choice'] },
+    })
+  })
+
+  it('asks which test when several fit, and says so when none does', async () => {
+    const a = await earlier('Savci A', 1)
+    const b = await earlier('Savci B', 2)
+    model.brief = { ...BRIEF, likeTest: true, tests: [1, 2] }
+    const which = await (await read('jako test o savcích')).json()
+    expect(which).toMatchObject({ status: 'whichTest', tests: [{ id: b.id }, { id: a.id }] })
+
+    // The picked one holds even though the model would still hesitate.
+    const picked = await readBrief(jsonReq('/api/asistent/zadani', 'POST', { text: 'jako test o savcích', likeTestId: a.id }))
+    expect(await picked.json()).toMatchObject({ status: 'ok', settings: { likeTestId: a.id } })
+
+    model.brief = { ...BRIEF, likeTest: true, topicName: 'Ptáci' }
+    expect(await (await read('jako test o rybách')).json()).toEqual({ status: 'noSuchTest' })
+  })
+
+  it('takes over the layout but none of the questions or their versions', async () => {
+    const old = await earlier('Savci', 1)
+    const version = await seedQuestion(old.topicId, { prompt: 'Čím dýchá plejtvák?', variantOf: old.ids[0] })
+    const free = await seedQuestion(old.topicId, { prompt: 'Kde hibernuje ježek?' })
+    const done = await make(plan({ topicIds: [old.topicId], settings: { ...SETTINGS, count: 3, likeTestId: old.id } }))
+    // Fewer new questions rather than copied ones.
+    expect(done).toMatchObject({ type: 'done', count: 1, requested: 3 })
+    const items = await db.select().from(testItems).where(eq(testItems.testId, done.testId))
+    expect(items.map((item) => item.questionId)).toEqual([free])
+    expect(items.map((item) => item.questionId)).not.toContain(version)
+    const [test] = await db.select().from(tests).where(eq(tests.id, done.testId))
+    expect(test).toMatchObject({ graded: false, visibility: 'soukrome', header: { teacher: 'Nováková', className: '', date: '' } })
+  })
+
+  it("refuses a colleague's test as a model, even a shared one", async () => {
+    const colleague = await seedAccount()
+    const theirs = await earlier('Kolegyně', 1, { ownerId: colleague.userId })
+    const direct = await readBrief(jsonReq('/api/asistent/zadani', 'POST', { text: 'podobný test', likeTestId: theirs.id }))
+    expect(await direct.json()).toEqual({ status: 'noSuchTest' })
+    expect(model.calls).toEqual([])
+    const made = await make(plan({ topicIds: [theirs.topicId], settings: { ...SETTINGS, likeTestId: theirs.id } }))
+    expect(made).toMatchObject({ type: 'error' })
+    expect(await db.select().from(tests)).toHaveLength(1)
   })
 })
 

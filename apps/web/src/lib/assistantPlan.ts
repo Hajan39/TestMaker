@@ -17,6 +17,8 @@ export const assistantSettingsSchema = z.object({
   types: z.array(z.enum(AI_QUESTION_TYPES)),
   focus: z.string().max(S.focusMax),
   variants: z.union([z.literal(1), z.literal(2)]),
+  /** Own test the new one is like: its layout is taken over, its questions are not. */
+  likeTestId: z.string().min(1).nullable(),
 })
 export type AssistantSettings = z.infer<typeof assistantSettingsSchema>
 
@@ -49,9 +51,15 @@ export interface AssistantTopic {
 
 export type AssistantAnswer =
   | { status: 'unclear' }
+  /** The request refers to an earlier test the teacher does not have. */
+  | { status: 'noSuchTest' }
+  /** Several earlier tests fit; the teacher picks one and the request is read again. */
+  | { status: 'whichTest'; tests: { id: string; label: string }[] }
   | {
       status: 'ok'
       settings: AssistantSettings
+      /** Title of the test the new one is like. */
+      likeTest: string | null
       topics: AssistantTopic[]
       /** `topics` are alternatives, the teacher picks one. */
       choose: boolean

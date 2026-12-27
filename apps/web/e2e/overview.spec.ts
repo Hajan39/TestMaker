@@ -6,11 +6,12 @@ import { expect, test, type Page } from '@playwright/test'
  * what the teacher sees and what is sent.
  */
 
-const SETTINGS = { count: 3, difficulty: 'mix', types: [], focus: 'dravci', variants: 1 }
+const SETTINGS = { count: 3, difficulty: 'mix', types: [], focus: 'dravci', variants: 1, likeTestId: null }
 const TOPIC = { id: 'tema-ptaci', label: 'PŘÍRODOPIS · 7. ročník · Ptáci', available: 9, hasText: true }
 const answer = (fields: object) => ({
   status: 'ok',
   settings: SETTINGS,
+  likeTest: null,
   topics: [TOPIC],
   choose: false,
   newTopic: null,
@@ -108,6 +109,29 @@ test('an unknown topic: questions are offered first and made only after the cons
   await confirm.click()
   await expect(page).toHaveURL('/tests/e2e-test')
   expect(sent.make[0]).toMatchObject({ topicIds: [], newTopic: { gradeId: 'rocnik-7', name: 'Ptáci' }, writeText: true })
+})
+
+test('a similar test: from the list of recent ones, with the model test sent along', async ({ page }) => {
+  const sent = await stub(page, answer({ likeTest: 'Vzor' }))
+  await open(page)
+  const link = page.getByTestId('recent-tests').getByRole('link', { name: /^Připravit podobný test/ }).first()
+  await link.click()
+  await expect(page.getByTestId('assistant-like')).toBeVisible()
+  const id = new URL(page.url()).searchParams.get('vzor')
+  await field(page).fill('Podobný test, ale na ptáky.')
+  await submit(page).click()
+  await expect(page).toHaveURL('/tests/e2e-test')
+  expect(sent.read).toEqual([{ text: 'Podobný test, ale na ptáky.', likeTestId: id }])
+})
+
+test('several earlier tests fit: the picked one is sent with the same request', async ({ page }) => {
+  const sent = await stub(page, { status: 'whichTest', tests: [{ id: 'a', label: 'Savci · 1' }, { id: 'b', label: 'Savci · 2' }] })
+  await open(page)
+  await field(page).fill('jako test o savcích')
+  await submit(page).click()
+  await page.getByTestId('assistant-which-test').getByRole('button', { name: 'Savci · 2' }).click()
+  await expect.poll(() => sent.read.length).toBe(2)
+  expect(sent.read[1]).toEqual({ text: 'jako test o savcích', likeTestId: 'b' })
 })
 
 test('an unclear request says what to add', async ({ page }) => {

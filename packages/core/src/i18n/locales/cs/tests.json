@@ -549,7 +549,8 @@
         "mix": "různá obtížnost"
       },
       "variants": "varianty A a B",
-      "focus": "zaměření: {{focus}}"
+      "focus": "zaměření: {{focus}}",
+      "like": "podle testu {{title}}"
     },
     "unclear": "Ze zadání nejde poznat, čeho se má test týkat. Doplň téma, třeba „test na savce pro 6. třídu“.",
     "choose": {
@@ -587,6 +588,16 @@
       "interrupted": "Spojení se přerušilo. Podívej se do seznamu testů, jestli test nevznikl, nebo to zkus znovu.",
       "generationStopped": "Asistent nedokončil přípravu testu.",
       "nothing": "Z materiálů k tématu nevznikla žádná použitelná otázka. Zkus zadání napsat obecněji, nebo do tématu přidej další materiál."
+    },
+    "noSuchTest": "Takový test mezi tvými nemám. Napiš přesněji jeho název, nebo zadání bez odkazu na dřívější test.",
+    "whichTest": {
+      "title": "Který test myslíš?"
+    },
+    "like": {
+      "label": "Podle testu {{title}}",
+      "remove": "Nevycházet z testu {{title}}",
+      "placeholder": "Např. Podobný test, ale na téma ptáci. Otázky budou nové.",
+      "example": "Podobný test se stejným počtem a obtížností, ale s jinými otázkami."
     }
   },
   "home": {
@@ -604,6 +615,8 @@
     "questionCount_one": "{{count}} otázka",
     "questionCount_few": "{{count}} otázky",
     "questionCount_other": "{{count}} otázek",
-    "none": "Zatím tu žádný tvůj test není."
+    "none": "Zatím tu žádný tvůj test není.",
+    "similar": "Podobný test",
+    "similarTo": "Připravit podobný test jako {{title}}"
   }
 }

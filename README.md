@@ -8,16 +8,22 @@ generovat otázky → upravuj je → poskládej test → stáhni PDF.
 
 ## Uspořádání aplikace
 
-Aplikace začíná **úvodem s třídami** (ročníky v jednotlivých předmětech) seskupené
-podle předmětu. Každá třída má vlastní stránku se **seznamem témat**, kde se všechno
+Aplikace začíná **Přehledem**: pole pro asistenta, počty vlastní práce a poslední
+testy. Na záložce **Ročníky** jsou třídy (ročníky v jednotlivých předmětech)
+seskupené podle předmětu. Každá třída má vlastní stránku se **seznamem témat**, kde se všechno
 dělá: nahrávají se materiály, generují otázky, upravují se a vybírají do testů.
 
 ## Co umí
 
+- **Asistent.** Na Přehledu stačí napsat, jaký test je potřeba. Asistent vezme
+  hotové otázky z banky, chybějící nechá dopsat a otevře soukromý návrh
+  v editoru. Umí vyjít i z dřívějšího vlastního testu („podobný jako poslední,
+  ale na téma ptáci"): převezme jeho stavbu, otázky dá jiné. Potřebuje
+  nastavený model (`AI_MODELS`).
 - **Import celé složky.** Text z PDF, prezentací (ODP), dokumentů (ODT, DOCX),
   HTML i prostého textu se vytáhne přímo v prohlížeči. Na server jde jen text,
-  ne soubory, takže velikost ani počet nevadí. Import lze spustit z úvodu
-  (Hromadný import) nebo přímo v tématu.
+  ne soubory, takže velikost ani počet nevadí. Import lze spustit ze záložky
+  Ročníky (Hromadný import) nebo přímo v tématu.
 - **Skupiny materiálů.** Soubory patřící k téže lekci se spojí do jedné skupiny
   a otázky se generují ze všech naráz — jeden soubor na písemku obvykle nestačí.
   Skupinu lze přejmenovat, sloučit s jinou nebo z ní soubor vyjmout.

@@ -10,7 +10,11 @@ export const runtime = 'nodejs'
 export const maxDuration = 60
 
 const S = AI_SETTINGS.assistant
-const bodySchema = z.object({ text: z.string().trim().min(1).max(S.briefMax) })
+const bodySchema = z.object({
+  text: z.string().trim().min(1).max(S.briefMax),
+  /** Earlier test the teacher picked; found again among her own on the server. */
+  likeTestId: z.string().min(1).optional(),
+})
 
 /** Reads the teacher's request: which topics of the library, how many questions, how hard. Writes nothing. */
 export async function POST(request: Request) {
@@ -26,7 +30,7 @@ export async function POST(request: Request) {
 
       const deadline = AbortSignal.timeout(S.interpretDeadlineMs)
       try {
-        return Response.json(await readRequest(account, parsed.data.text, { signal: deadline }))
+        return Response.json(await readRequest(account, parsed.data.text, { signal: deadline, likeTestId: parsed.data.likeTestId }))
       } catch (error) {
         const message = await logAssistantFailure(account, error)
         if (deadline.aborted) return Response.json({ error: t('tests:assistant.errors.timedOut') }, { status: 504 })

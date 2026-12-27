@@ -7,6 +7,8 @@ export interface TestBriefRequest {
   topics: string[]
   /** Classes a new topic could go into, as `předmět · ročník`. */
   grades: string[]
+  /** The teacher's own recent tests, newest first, as `název · témata · počet otázek · datum`. */
+  tests: string[]
 }
 
 export function buildTestBriefSystemPrompt(): string {
@@ -25,7 +27,10 @@ export function buildTestBriefSystemPrompt(): string {
     '8. `focus`: na co se v rámci látky zaměřit, stručně slovy učitele, např. „dravci, pěvci a jejich způsob života". Když se zadání na nic nezaměřuje, `null`.',
     '9. `count`: počet otázek; „krátký test" je 5. `difficulty`: `easy`, `medium`, `hard`, nebo `mix`, když ji zadání výslovně chce promíchat.',
     `10. \`types\`: jen když zadání chce určitý druh otázek: ${AI_QUESTION_TYPES.map((type) => `${type} (${questionTypeLabel(type)})`).join(', ')}.`,
-    '11. `twoVariants` je `true`, jen když zadání chce dvě varianty nebo skupiny A a B.',
+    '11. `twoVariants` je `true`, když zadání chce dvě varianty nebo skupiny A a B, `false`, když je výslovně nechce, jinak `null`.',
+    '12. `likeTest` je `true`, když má nový test vycházet z dřívějšího („podobný jako poslední", „stejná obtížnost jako v testu o savcích", „další ze stejné kapitoly").',
+    '    `tests` jsou pak čísla testů z nabídky, které zadání myslí. Je-li jasné, o který jde, vrať jen ten; „poslední test" je první, který zadání odpovídá (třeba předmětem). Když jich sedí víc stejně dobře, vrať je všechny. Když žádný, vrať prázdný seznam a nevymýšlej si.',
+    '    Do ostatních polí i tak piš jen to, co zadání samo říká nebo mění: co má zůstat jako v dřívějším testu, vrať jako `null`. Mění-li se jen ročník, hledej v `topics` stejnou látku v novém ročníku.',
   ].join('\n')
 }
 
@@ -38,6 +43,9 @@ export function buildTestBriefPrompt(request: TestBriefRequest): string {
     '',
     'Nabídka ročníků:',
     ...numbered(request.grades),
+    '',
+    'Dřívější testy učitele, od nejnovějšího:',
+    ...numbered(request.tests),
     '',
     'Zadání učitele:',
     '"""',

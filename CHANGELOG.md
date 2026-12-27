@@ -6,6 +6,11 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Podobný test.** Asistent umí vyjít z dřívějšího vlastního testu: stačí ho
+  v zadání zmínit nebo u něj na Přehledu zvolit „Podobný test". Převezme počet
+  a typy otázek, obtížnost, varianty, šablonu a hlavičku; co zadání říká jinak,
+  má přednost. Otázky z původního testu ani jejich lehčí a těžší verze se
+  nepoužijí. Testy kolegyň se nenabízejí, ani sdílené.
 - **Přehled a asistent.** Úvodní stránka je nově Přehled: do pole se napíše,
   jaký test je potřeba, a asistent ho připraví a otevře v editoru. Bere hotové
   otázky z banky a dopíše jen ty chybějící; test je soukromý, dokud ho autorka

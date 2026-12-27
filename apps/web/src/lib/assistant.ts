@@ -1,9 +1,10 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
-import { and, eq, inArray, like } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, like as matches, notInArray, sql, type SQL } from 'drizzle-orm'
 import { interpretTestBrief, writeStudyText, AI_SETTINGS } from '@testmaker/core/ai'
 import { composeRandomTest } from '@testmaker/core/compose'
 import { contentWords, countSharedWords } from '@testmaker/core/extract'
+import { formatDate } from '@testmaker/core/dates'
 import { formatList, t } from '@testmaker/core/i18n'
 import { AI_QUESTION_TYPES, templatesFor, type Question } from '@testmaker/core/schema'
 import { db, grades, materials, questions, rateLimits, subjects, testItems, tests, topics } from '@/db'
@@ -38,9 +39,14 @@ const joinLabel = (parts: string[]) => parts.filter(Boolean).join(' · ')
 export async function readRequest(
   scope: Scope,
   brief: string,
-  options: { signal?: AbortSignal } = {},
+  options: {
+    signal?: AbortSignal
+    /** The earlier test picked by the teacher herself. */
+    likeTestId?: string
+  } = {},
 ): Promise<AssistantAnswer> {
-  const tree = await loadLibraryTree(scope)
+  const [tree, ownTests] = await Promise.all([loadLibraryTree(scope), loadOwnTests(scope, options.likeTestId)])
+  if (options.likeTestId && ownTests.length === 0) return { status: 'noSuchTest' }
   const gradeOptions = tree.flatMap((subject) =>
     subject.grades.map((grade) => ({ id: grade.id, label: joinLabel([subject.name, grade.name]) })),
   )
@@ -61,30 +67,106 @@ export async function readRequest(
           .map(({ topic }) => topic)
 
   const read = await interpretTestBrief(
-    { brief, topics: offered.map((topic) => topic.label), grades: gradeOptions.map((grade) => grade.label) },
+    { brief, topics: offered.map((topic) => topic.label), grades: gradeOptions.map((grade) => grade.label), tests: ownTests.map(testLabel) },
     { signal: options.signal, onCall: callRecorder(scope, 'asistent') },
   )
-  if (!read) return { status: 'unclear' }
+  // The teacher's own pick holds whatever the model made of the sentence.
+  const like = options.likeTestId ? [0] : (read?.tests ?? null)
+  if (like?.length === 0) return { status: 'noSuchTest' }
+  if (like && like.length > 1) {
+    return { status: 'whichTest', tests: like.map((index) => ({ id: ownTests[index]!.id, label: testLabel(ownTests[index]!) })) }
+  }
+  const likeTestId = like ? ownTests[like[0]!]!.id : null
+  const model = likeTestId ? await describeTest(scope, likeTestId) : null
+  if (!read && !model) return { status: 'unclear' }
 
-  const { count, difficulty, types, focus, variants } = read
-  const found = await loadTopics(scope, read.topics.map((index) => offered[index]!.id), types)
-  const choose = !read.useAllTopics && found.length > 1
+  // What the request does not say comes from the earlier test, then from the defaults.
+  const types = read?.types.length ? read.types : (model?.types ?? [])
+  const sameTopics = !read || (read.topics.length === 0 && !read.topicName)
+  const found = await loadTopics(
+    scope,
+    sameTopics ? (model?.topicIds ?? []) : read.topics.map((index) => offered[index]!.id),
+    types,
+    likeTestId,
+  )
+  if (sameTopics && found.length === 0) return { status: 'unclear' }
+  const choose = !sameTopics && !read.useAllTopics && found.length > 1
   return {
     status: 'ok',
-    settings: { count, difficulty, types, focus, variants },
+    settings: {
+      count: read?.count ?? model?.count ?? S.defaultCount,
+      difficulty: read?.difficulty ?? model?.difficulty ?? 'mix',
+      types,
+      focus: read?.focus ?? '',
+      variants: read?.variants ?? model?.variants ?? 1,
+      likeTestId,
+    },
+    likeTest: like ? ownTests[like[0]!]!.title : null,
     topics: found,
     choose,
     newTopic:
-      read.topicName && (choose || found.length === 0)
+      read?.topicName && (choose || found.length === 0)
         ? { name: read.topicName, gradeId: read.grade === null ? null : gradeOptions[read.grade]!.id }
         : null,
     grades: gradeOptions,
   }
 }
 
+interface OwnTest {
+  id: string
+  title: string
+  createdAt: string
+  questionCount: number
+}
+
+const testLabel = (test: OwnTest) =>
+  joinLabel([test.title, t('tests:home.questionCount', { count: test.questionCount }), formatDate(test.createdAt)])
+
+/** Only the caller's own tests — not the ones colleagues share, and not a whole school for an administrator. */
+const ownTest = (scope: Scope) => and(inSchool(scope, tests), eq(tests.ownerId, scope.userId), eq(tests.kind, 'pisemka'))
+
+async function loadOwnTests(scope: Scope, only?: string): Promise<OwnTest[]> {
+  return db
+    .select({ id: tests.id, title: tests.title, createdAt: tests.createdAt, questionCount: count(testItems.id) })
+    .from(tests)
+    .innerJoin(testItems, and(eq(testItems.testId, tests.id), eq(testItems.kind, 'question')))
+    .where(and(ownTest(scope), only ? eq(tests.id, only) : undefined))
+    .groupBy(tests.id)
+    .orderBy(desc(tests.createdAt))
+    .limit(S.maxListedTests)
+}
+
+/** What a new test can take over from an earlier one. */
+async function describeTest(scope: Scope, testId: string) {
+  const rows = await db
+    .select({
+      variants: tests.variants,
+      snapshot: testItems.questionSnapshot,
+      topicId: questions.topicId,
+      type: questions.type,
+      difficulty: questions.difficulty,
+    })
+    .from(tests)
+    .innerJoin(testItems, and(eq(testItems.testId, tests.id), eq(testItems.kind, 'question')))
+    .leftJoin(questions, eq(questions.id, testItems.questionId))
+    .where(and(ownTest(scope), eq(tests.id, testId)))
+    .orderBy(asc(testItems.position))
+  const levels = new Set(rows.flatMap((row) => row.difficulty ?? []))
+  const [level] = levels
+  return {
+    count: Math.min(Math.max(rows.length, 1), S.maxCount),
+    variants: rows[0]?.variants === 2 ? (2 as const) : (1 as const),
+    difficulty: levels.size === 1 ? (level as 1 | 2 | 3) : ('mix' as const),
+    // Types the model does not write (a picture to label) cannot be asked for.
+    types: AI_QUESTION_TYPES.filter((type) => rows.some((row) => row.type === type)),
+    topicIds: [...new Set(rows.flatMap((row) => row.topicId ?? []))].slice(0, S.maxTopics),
+  }
+}
+
 /** The school's topics among `ids`, in that order, with what a test could be made from. */
-async function loadTopics(scope: Scope, ids: string[], types: string[]): Promise<AssistantTopic[]> {
+async function loadTopics(scope: Scope, ids: string[], types: string[], likeTestId?: string | null): Promise<AssistantTopic[]> {
   if (ids.length === 0) return []
+  const fresh = await notUsedIn(scope, likeTestId)
   const [rows, bank] = await Promise.all([
     db
       .select({
@@ -101,7 +183,7 @@ async function loadTopics(scope: Scope, ids: string[], types: string[]): Promise
     db
       .select({ topicId: questions.topicId, type: questions.type })
       .from(questions)
-      .where(and(inSchool(scope, questions), inArray(questions.topicId, ids), eq(questions.status, 'approved'))),
+      .where(and(inSchool(scope, questions), inArray(questions.topicId, ids), eq(questions.status, 'approved'), fresh)),
   ])
   return ids.flatMap((id) => {
     const row = rows.find((candidate) => candidate.id === id)
@@ -176,7 +258,17 @@ async function makeTest(
   const { count, difficulty, focus, variants } = plan.settings
   const types = plan.settings.types.length > 0 ? plan.settings.types : [...AI_QUESTION_TYPES]
 
-  const [template] = templatesFor(await loadTemplates(scope), 'pisemka')
+  // Taken from the earlier test here on the server; the plan carries only its id.
+  const [like] = plan.settings.likeTestId
+    ? await db
+        .select()
+        .from(tests)
+        .where(and(ownTest(scope), eq(tests.id, plan.settings.likeTestId)))
+        .limit(1)
+    : []
+  if (plan.settings.likeTestId && !like) throw new AssistantError(t('tests:assistant.noSuchTest'))
+  const templates = templatesFor(await loadTemplates(scope), 'pisemka')
+  const template = templates.find((candidate) => candidate.id === like?.templateId) ?? templates[0]
   if (!template) throw new AssistantError(t('tests:api.schoolHasNoTemplate'))
 
   let topicIds = plan.topicIds
@@ -184,19 +276,19 @@ async function makeTest(
     onProgress?.({ type: 'text' })
     topicIds = [await addTopicWithText(scope, plan.newTopic, focus, signal)]
   }
-  let used = await loadTopics(scope, topicIds, plan.settings.types)
+  let used = await loadTopics(scope, topicIds, plan.settings.types, like?.id)
   if (used.length === 0 || used.length !== topicIds.length) throw new AssistantError(t('library:topicsApi.topicGone'))
   if (plan.writeText && !plan.newTopic) {
     for (const topic of lackingTopics(used, count)) {
       onProgress?.({ type: 'text' })
       await addText(scope, topic.id, focus, signal)
     }
-    used = await loadTopics(scope, topicIds, plan.settings.types)
+    used = await loadTopics(scope, topicIds, plan.settings.types, like?.id)
   }
 
   // From the bank: the wanted difficulty and, with a focus, only questions about it.
   const focusWords = contentWords(focus)
-  const bank = await loadBank(scope, topicIds)
+  const bank = await loadBank(scope, topicIds, like?.id)
   const compose = (from: Question[], limit: number, level: typeof difficulty) =>
     composeRandomTest(from, {
       limit: { kind: 'count', count: limit },
@@ -265,22 +357,44 @@ async function makeTest(
   if (picked.length === 0) throw new AssistantError(t('tests:assistant.errors.nothing'))
   signal?.throwIfAborted()
 
-  await saveTest(scope, testId, { topicIds, templateId: template.id, variants, picked })
+  await saveTest(scope, testId, { topicIds, templateId: template.id, variants, picked, like })
   return { testId, count: picked.length, requested: count, written }
 }
 
-async function loadBank(scope: Scope, topicIds: string[]): Promise<Question[]> {
+/**
+ * Leaves out the questions of the test the new one is like, with their easier
+ * and harder versions: a similar test must not repeat what pupils have seen.
+ */
+async function notUsedIn(scope: Scope, likeTestId?: string | null): Promise<SQL | undefined> {
+  if (!likeTestId) return undefined
+  const root = sql<string>`coalesce(${questions.variantOf}, ${questions.id})`
+  const used = await db
+    .select({ root })
+    .from(testItems)
+    .innerJoin(questions, eq(questions.id, testItems.questionId))
+    .where(and(inSchool(scope, testItems), eq(testItems.testId, likeTestId)))
+  return used.length > 0 ? notInArray(root, used.map((row) => row.root)) : undefined
+}
+
+/** Usable questions of the topics, without those of the test the new one is like. */
+async function loadBank(scope: Scope, topicIds: string[], likeTestId?: string): Promise<Question[]> {
   const rows = await db
     .select()
     .from(questions)
-    .where(and(inSchool(scope, questions), inArray(questions.topicId, topicIds), eq(questions.status, 'approved')))
+    .where(and(inSchool(scope, questions), inArray(questions.topicId, topicIds), eq(questions.status, 'approved'), await notUsedIn(scope, likeTestId)))
   return rows.map(toQuestion)
 }
 
 async function saveTest(
   scope: Scope,
   testId: string,
-  { topicIds, templateId, variants, picked }: { topicIds: string[]; templateId: string; variants: 1 | 2; picked: Question[] },
+  {
+    topicIds,
+    templateId,
+    variants,
+    picked,
+    like,
+  }: { topicIds: string[]; templateId: string; variants: 1 | 2; picked: Question[]; like?: typeof tests.$inferSelect },
 ): Promise<void> {
   const ids = picked.map((question) => question.id)
   const [snapshots, unverified, topicRows] = await Promise.all([
@@ -290,7 +404,7 @@ async function saveTest(
       .select({ id: questions.id })
       .from(questions)
       .innerJoin(materials, eq(materials.id, questions.materialId))
-      .where(and(inSchool(scope, questions), inArray(questions.id, ids), like(materials.relativePath, `${AI_TEXT_PATH}%`))),
+      .where(and(inSchool(scope, questions), inArray(questions.id, ids), matches(materials.relativePath, `${AI_TEXT_PATH}%`))),
     db
       .select({ id: topics.id, name: topics.name, gradeId: topics.gradeId })
       .from(topics)
@@ -309,7 +423,9 @@ async function saveTest(
       title: formatList(ordered.map((topic) => topic.name)).slice(0, 200),
       templateId,
       gradeId: ordered[0]?.gradeId ?? null,
-      header: emptyHeader(),
+      // The class and the date belong to the earlier printing, not to the new test.
+      header: like ? { ...like.header, className: '', date: '' } : emptyHeader(),
+      ...(like ? { graded: like.graded, variantOptions: like.variantOptions } : {}),
       variants,
     }),
     db.insert(testItems).values(

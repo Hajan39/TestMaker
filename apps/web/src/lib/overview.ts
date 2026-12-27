@@ -63,3 +63,13 @@ export async function loadOverview(scope: Scope, now: number = Date.now()): Prom
     recent,
   }
 }
+
+/** Title of one of the caller's own tests; `null` for anyone else's or a missing one. */
+export async function loadOwnTestTitle(scope: Scope, testId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ title: tests.title })
+    .from(tests)
+    .where(and(inSchool(scope, tests), eq(tests.ownerId, scope.userId), eq(tests.kind, 'pisemka'), eq(tests.id, testId)))
+    .limit(1)
+  return row?.title ?? null
+}
