@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { and, asc, count, eq, gte, inArray, lte, max, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, lte, max, sql } from 'drizzle-orm'
 import { EDITION_ID_PATTERN } from '@testmaker/core/pdf/protection'
 import type { TestKind } from '@testmaker/core/schema'
 import { db, pdfEditionEvents, pdfEditions } from '@/db'

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
@@ -23,6 +22,7 @@ import {
   resolveGradeId,
   resolveTopic,
   testConditions,
+  testIdFromKey,
 } from '@/lib/tests'
 import { isAdministratorRole } from '@/lib/role'
 import { editableTest, inSchool, withScope, ownedBy, type SignedInUser } from '@/lib/user'
@@ -90,9 +90,6 @@ const testSchema = z.object({
 })
 
 type Item = z.infer<typeof itemSchema>
-
-/** The same key always gives the same test id. */
-const idFromKey = (key: string): string => createHash('sha256').update(key).digest('base64url').slice(0, 22)
 
 /**
  * Rejected request body. The editor checks title and items itself, so this is
@@ -192,7 +189,7 @@ export async function POST(request: Request) {
       }
       const { items, kind, topicId: topicInput, brief, createKey, ...test } = parsed.data
       // The key is bound to the account, so nobody can aim it at someone else's test.
-      const id = createKey ? idFromKey(`${account.schoolId}:${account.userId}:${createKey}`) : newId()
+      const id = createKey ? testIdFromKey(account, createKey) : newId()
       const invalid = checkItems(kind, items)
       if (invalid) return invalid
       if (!(await ownTemplate(account, test.templateId))) return Response.json({ error: invalidTest() }, { status: 400 })

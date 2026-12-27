@@ -12,5 +12,5 @@ export default async function ReviewPage({
   searchParams: Promise<{ topicId?: string }>
 }) {
   const { topicId } = await searchParams
-  redirect(topicId ? `/topics/${topicId}` : '/')
+  redirect(topicId ? `/topics/${topicId}` : '/rocniky')
 }

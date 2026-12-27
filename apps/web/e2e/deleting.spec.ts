@@ -31,7 +31,7 @@ async function createDisposableTopic(request: APIRequestContext) {
 test.describe('deleting in the library', () => {
   test('shows the impact and deletes only after confirmation', async ({ page }) => {
     await createDisposableTopic(page.request)
-    await page.goto('/')
+    await page.goto('/rocniky')
 
     // The subject appears in the library overview. It is looked up by exact name
     // and deleted via the button in its own section — "last on the page" would

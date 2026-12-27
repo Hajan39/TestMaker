@@ -8,7 +8,8 @@ import { testGradeQuery, testTopicPath } from './fixtures'
 
 /** Pages the teacher uses all the time. */
 const PAGES = [
-  { path: '/', name: 'library' },
+  { path: '/', name: 'overview' },
+  { path: '/rocniky', name: 'library' },
   { path: '/import', name: 'material import' },
   { path: '/tests', name: 'tests' },
   { path: '/tests/new', name: 'new test' },
@@ -82,7 +83,7 @@ test.describe('library columns', () => {
   test('above 1280 px there are three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     await expect(page.getByRole('link', { name: '6. ročník' }).first()).toBeVisible()
 
     await page.goto(await testGradeQuery(page.request))
@@ -96,7 +97,7 @@ test.describe('library columns', () => {
     await page.setViewportSize({ width: 900, height: 800 })
 
     for (const goto of [
-      () => page.goto('/'),
+      () => page.goto('/rocniky'),
       async () => page.goto(await testGradeQuery(page.request)),
       async () => page.goto(await testTopicPath(page.request)),
     ]) {
@@ -120,7 +121,7 @@ function sixthGradeTile(page: Page) {
 test.describe('scrolling', () => {
   // The app frame fills the window and scrolls inside; the document itself must
   // never scroll too — a second scrollbar that runs pages past the content.
-  for (const path of ['/', 'topic', '/tests/new', '/listy']) {
+  for (const path of ['/', '/rocniky', 'topic', '/tests/new', '/listy']) {
     test(`the document does not scroll next to the app frame: ${path}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 800 })
       await page.goto(path === 'topic' ? await testTopicPath(page.request) : path)
@@ -144,7 +145,7 @@ test.describe('scrolling', () => {
   test('a long topic list can be scrolled to the end', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 700 })
     // The class with the most topics (over forty) — the content is reliably longer than the window.
-    await page.goto('/')
+    await page.goto('/rocniky')
     await sixthGradeTile(page).click()
     await page.waitForLoadState('networkidle')
 
@@ -166,7 +167,7 @@ test.describe('topic tiles', () => {
   test('long names without spaces fit in the tile', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     // The seed has a long space-free name only in "6. ročník" of PŘÍRODOPIS.
-    await page.goto('/')
+    await page.goto('/rocniky')
     await sixthGradeTile(page).click()
     // Navigation is client-side: the network goes idle before the page swaps
     // (reliably in WebKit), so wait for the class URL.

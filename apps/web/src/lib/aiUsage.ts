@@ -18,7 +18,7 @@ import { dayjs, isoAgo } from '@testmaker/core/dates'
 export type AiTask = AiCallRow['task']
 
 /** Tasks in the order the overview shows them. */
-export const AI_TASKS: readonly AiTask[] = ['otazky', 'hlavolam', 'list', 'prepis']
+export const AI_TASKS: readonly AiTask[] = ['otazky', 'hlavolam', 'list', 'prepis', 'asistent']
 
 /** Who started the generation. The queue and the scheduler have nobody signed in (`userId: null`). */
 export interface Caller {
@@ -126,7 +126,7 @@ export interface AiUsageOverview {
   /** The ladder as currently configured, including models without a key. */
   ladder: { model: string; hasKey: boolean }[]
   models: ModelUsage[]
-  /** Always all three tasks in a fixed order. */
+  /** Always all tasks in a fixed order. */
   tasks: TaskUsage[]
   schools: SchoolUsage[]
   /** Exactly `days` days, from the oldest to today, including those without calls. */

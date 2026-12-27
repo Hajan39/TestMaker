@@ -80,6 +80,8 @@ export async function POST(request: Request) {
   let sameContent = 0
   let replaced = 0
   const touchedTopics = new Set<string>()
+  // Topics that got a new text — what generation right after the upload is for.
+  const changedTopics = new Set<string>()
   // New materials with the pathname the browser may upload the original to
   // (`/api/materials/[id]/original`); without Blob it is `null` and the
   // browser skips the upload.
@@ -156,6 +158,7 @@ export async function POST(request: Request) {
     }
     known.add(knownKey(topicId, material.contentHash))
     touchedTopics.add(topicId)
+    changedTopics.add(topicId)
     imported += 1
     created.push({
       id,
@@ -171,7 +174,7 @@ export async function POST(request: Request) {
 
   for (const topicId of touchedTopics) await recomputeTopicContent(account, topicId)
 
-  return NextResponse.json({ imported, duplicates, sameContent, replaced, created })
+  return NextResponse.json({ imported, duplicates, sameContent, replaced, created, topicIds: [...changedTopics] })
   }, { write: true })
 }
 

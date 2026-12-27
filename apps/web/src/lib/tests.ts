@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { plainMath } from '@testmaker/core/math'
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import {
@@ -54,6 +55,15 @@ import { loadGradeScale } from './schools'
  * so do colleagues at the school. Someone else's test therefore behaves as
  * missing — `null` instead of a refusal, so the response doesn't reveal it exists.
  */
+
+/**
+ * Id of a test created under a key the browser made up: the same key always
+ * gives the same id, so a request sent twice lands in one test. Bound to the
+ * account, so nobody can aim a key at someone else's test.
+ */
+export function testIdFromKey(scope: Scope, key: string): string {
+  return createHash('sha256').update(`${scope.schoolId}:${scope.userId}:${key}`).digest('base64url').slice(0, 22)
+}
 
 export interface TestQuery {
   /** Searches the test title and description. */

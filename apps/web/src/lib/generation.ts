@@ -209,6 +209,8 @@ export async function generateForTopic(
      * is the questions that have appeared — so they go out right away, not at the end.
      */
     onSaved?: (info: { created: number; questions: Question[] }) => void | Promise<void>
+    /** What to concentrate on within the topic, in the teacher's words. */
+    emphasis?: string
     /** Fake generation for tests; the app never passes it. */
     generate?: typeof generateQuestions
     /**
@@ -250,6 +252,7 @@ export async function generateForTopic(
       schoolRules,
       styleSample,
       weakSpots,
+      emphasis: options.emphasis,
     },
     {
       signal: options.signal,

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useMutation } from '@tanstack/react-query'
 import type { ExtractedMaterial } from '@testmaker/core/schema'
 import { groupForImport } from '@testmaker/core/extract'
 import { FileUp, FolderUp, Loader2, Undo2 } from 'lucide-react'
@@ -19,7 +20,11 @@ import {
   type ImportDestination,
 } from '@/lib/importClient'
 import { IssueList, skipLabel, type IssueItem } from '@/components/importIssues'
-import { errorMessage } from '@/lib/requestJson'
+import { GenerateAfterUpload } from '@/components/GenerateAfterUpload'
+import { announceGeneration } from '@/components/GenerationStatus'
+import { drainQueue } from '@/lib/generateClient'
+import { runSummary } from '@/lib/queueSummary'
+import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 
 type Phase = 'idle' | 'extracting' | 'preview' | 'uploading' | 'done'
 
@@ -60,7 +65,14 @@ function fold(value: string): string {
     .trim()
 }
 
-export function ImportClient({ library }: { library: LibraryHint[] }) {
+export function ImportClient({
+  library,
+  canGenerate,
+}: {
+  library: LibraryHint[]
+  /** A model is configured, so generating questions right after the import can be offered. */
+  canGenerate: boolean
+}) {
   const router = useRouter()
   const folderRef = useRef<HTMLInputElement>(null)
   const filesRef = useRef<HTMLInputElement>(null)
@@ -76,6 +88,42 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
   const [summary, setSummary] = useState<UploadSummary | null>(null)
   const [destinations, setDestinations] = useState<ImportDestination[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [generateAfter, setGenerateAfter] = useState(false)
+  const [generationStatus, setGenerationStatus] = useState<string | null>(null)
+
+  /** Questions from the imported topics with the default settings, through the same queue as bulk generation. */
+  const generation = useMutation({
+    mutationFn: async (topicIds: string[]) => {
+      setGenerationStatus(t('generation:afterUpload.preparing'))
+      const { enqueued = 0 } = await requestJson<{ enqueued: number }>(
+        '/api/jobs',
+        // Asked for explicitly, so also topics that already have some questions.
+        jsonBody('POST', { topicIds, skipWithQuestions: false }),
+        t('generation:afterUpload.enqueueFailed'),
+      )
+      if (enqueued === 0) return setGenerationStatus(t('generation:afterUpload.nothing'))
+      announceGeneration()
+      const run = { processed: 0, errors: 0, questions: 0, requested: 0, similar: 0 }
+      await drainQueue(
+        (step) => {
+          if (!step.processed) return
+          run.processed += 1
+          run.questions += step.created ?? 0
+          run.requested += step.requested ?? 0
+          run.similar += step.similar ?? 0
+          if (step.error) run.errors += 1
+          setGenerationStatus(
+            t('generation:bulkGenerate.progress', {
+              topics: t('library:count.topics', { count: step.remaining }),
+              questions: t('library:count.questions', { count: run.questions }),
+            }),
+          )
+        },
+        () => false,
+      )
+      setGenerationStatus(runSummary(run).text)
+    },
+  })
 
   const allSubjects = useMemo(() => library.map((hint) => hint.subject), [library])
   const allGrades = useMemo(
@@ -216,6 +264,7 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
         onProgress: (done, total) => setProgress({ done, total }),
       })
       setSummary(result)
+      if (canGenerate && generateAfter && result.topicIds.length > 0) generation.mutate(result.topicIds)
       // Where to continue: the first three topics are enough, more links would be a list.
       const found = await Promise.all(
         ready
@@ -335,6 +384,19 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
               {t('library:materialPreview.originalsFailed', { count: summary.originalsFailed })}
             </p>
           ) : null}
+          {generation.isIdle ? null : (
+            <div className="mt-1 text-sm" role="status" data-testid="import-generation">
+              {generation.error ? (
+                <p className="text-danger">{errorMessage(generation.error, t('generation:afterUpload.enqueueFailed'))}</p>
+              ) : (
+                <p className="text-fg-soft">
+                  {generation.isPending ? <Loader2 className="mr-2 inline size-4 animate-spin" aria-hidden /> : null}
+                  {generationStatus}
+                </p>
+              )}
+              {generation.isPending ? <p className="text-fg-muted">{t('generation:afterUpload.keepOpen')}</p> : null}
+            </div>
+          )}
           <p className="mt-1 text-sm text-fg-muted">{t('library:import.whereNext')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {destinations.map((destination) => (
@@ -358,7 +420,7 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
                 </Button>
               ),
             )}
-            <Button size="sm" variant="ghost" onClick={() => router.push('/')}>
+            <Button size="sm" variant="ghost" onClick={() => router.push('/rocniky')}>
               {t('library:import.allClasses')}
             </Button>
           </div>
@@ -377,9 +439,14 @@ export function ImportClient({ library }: { library: LibraryHint[] }) {
               </h2>
               <p className="mt-1 text-sm text-fg-muted">{t('library:import.previewHint')}</p>
             </div>
-            <Button disabled={busy || selected.length === 0} onClick={() => void handleImport()}>
-              {t('library:import.importButton', { n: selected.length })}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              {canGenerate ? (
+                <GenerateAfterUpload checked={generateAfter} disabled={busy || generation.isPending} onChange={setGenerateAfter} />
+              ) : null}
+              <Button disabled={busy || selected.length === 0} onClick={() => void handleImport()}>
+                {t('library:import.importButton', { n: selected.length })}
+              </Button>
+            </div>
           </Card>
 
           {groups.length > 1 ? (

@@ -165,6 +165,8 @@ export interface UploadSummary {
   duplicates: number
   /** Materials saved with their text whose original could not be stored. */
   originalsFailed: number
+  /** Topics that got a new material. */
+  topicIds: string[]
 }
 
 /**
@@ -177,6 +179,7 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
   let imported = 0
   let duplicates = 0
   let originalsFailed = 0
+  const topicIds = new Set<string>()
 
   for (let i = 0; i < items.length; i += batchSize) {
     const batch = items.slice(i, i + batchSize)
@@ -186,6 +189,7 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
       imported: number
       duplicates: number
       created: { id: string; relativePath: string; originalPathname: string | null }[]
+      topicIds: string[]
     }>(
       '/api/materials',
       jsonBody('POST', { materials: batch, ...(topicId ? { topicId } : {}) }),
@@ -195,6 +199,7 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
     )
     imported += result.imported ?? 0
     duplicates += result.duplicates ?? 0
+    for (const id of result.topicIds ?? []) topicIds.add(id)
 
     for (const created of result.created ?? []) {
       const file = files?.get(created.relativePath)
@@ -211,7 +216,7 @@ export async function uploadMaterials(items: ExtractedMaterial[], options: Uploa
     onProgress?.(Math.min(i + batchSize, items.length), items.length)
   }
 
-  return { imported, duplicates, originalsFailed }
+  return { imported, duplicates, originalsFailed, topicIds: [...topicIds] }
 }
 
 /** Uploads one original straight to Blob storage and links it to its material. */

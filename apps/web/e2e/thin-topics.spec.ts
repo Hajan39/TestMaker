@@ -39,7 +39,7 @@ test.describe('thin topic warning', () => {
     // Library search leads straight to the detail of the newly created topic.
     // In WebKit `fill()` does not trigger React onChange on this field, so the
     // query is typed character by character like the teacher would.
-    await page.goto('/')
+    await page.goto('/rocniky')
     const search = page.getByPlaceholder('Hledat v celé knihovně…')
     // Typing does not wait for the field to show; into a page still being
     // revealed it would go nowhere.
@@ -55,7 +55,7 @@ test.describe('thin topic warning', () => {
     await expect(page.getByRole('button', { name: 'Generovat otázky' })).toBeVisible()
 
     // And the same calm note is visible on the tile in the grade overview.
-    await page.goto('/')
+    await page.goto('/rocniky')
     // The grade is looked up in its own subject's section — "the first 9. ročník
     // on the page" would hit another subject as soon as the library holds anything else.
     const subjectOverview = page
@@ -65,7 +65,7 @@ test.describe('thin topic warning', () => {
     await expect(page.getByTestId('topic-low-content').first()).toBeVisible()
 
     // Clean up — the test created its own subject, it does not belong in the real library.
-    await page.goto('/')
+    await page.goto('/rocniky')
     const subjectSection = page
       .locator('section', { has: page.locator('h2', { hasText: 'PODKLADY' }) })
       .last()
@@ -111,7 +111,7 @@ test.describe('same file in two topics', () => {
     // Both topics can be found and both show the file as a full material, not
     // as a set-aside duplicate.
     for (const grade of ['7. ročník', '8. ročník']) {
-      await page.goto('/')
+      await page.goto('/rocniky')
       const search = page.getByPlaceholder('Hledat v celé knihovně…')
       const result = page.getByRole('button', { name: new RegExp(`Sdílené téma.*${grade}`, 's') })
       // React drops characters typed before hydration, so typing is repeated
@@ -134,7 +134,7 @@ test.describe('same file in two topics', () => {
     }
 
     // Clean up — the test subject does not belong in the real library.
-    await page.goto('/')
+    await page.goto('/rocniky')
     const subjectSection = page
       .locator('section', { has: page.locator('h2', { hasText: 'PODKLADY' }) })
       .last()

@@ -63,6 +63,7 @@ interface ImportResult {
   duplicates: number
   sameContent: number
   replaced: number
+  topicIds: string[]
 }
 
 /** Import without grouping similar topics — tests want the topic exactly by name. */
@@ -92,6 +93,7 @@ describe('materials import', () => {
 
     // Usable text volume is maintained on import so the topic list needn't compute it.
     const [topic] = await db.select().from(topics).where(eq(topics.id, list[0]!.topicId)).limit(1)
+    expect(result.topicIds).toEqual([topic!.id])
     expect(topic!.usableCharCount).toBe(TEXT.length)
     expect(topic!.lowContent).toBe(false)
   })
@@ -101,7 +103,8 @@ describe('materials import', () => {
     await importMaterials([material])
     const result = await importMaterials([material])
 
-    expect(result).toMatchObject({ imported: 0, duplicates: 1, replaced: 0 })
+    // Nothing new, so nothing to generate from.
+    expect(result).toMatchObject({ imported: 0, duplicates: 1, replaced: 0, topicIds: [] })
     expect(await rows('Trávicí soustava')).toHaveLength(1)
   })
 

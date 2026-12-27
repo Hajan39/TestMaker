@@ -1,4 +1,5 @@
 import { PageShell } from '@testmaker/ui'
+import { aiStatus } from '@/lib/ai'
 import { loadLibraryTree } from '@/lib/library'
 import { ImportClient } from './ImportClient'
 import { pageAccount } from '@/lib/user'
@@ -28,7 +29,7 @@ export default async function ImportPage() {
           <h1 className="ui-page-title">{t('library:import.title')}</h1>
           <p className="mt-1 max-w-3xl text-sm text-fg-soft">{t('library:import.intro')}</p>
         </div>
-        <ImportClient library={library} />
+        <ImportClient library={library} canGenerate={aiStatus().configured} />
       </div>
     </PageShell>
   )

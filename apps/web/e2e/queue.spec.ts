@@ -183,7 +183,7 @@ test.describe('generation overview', () => {
     await clearQueue(request)
     const topicId = await enqueue(request)
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     const indicator = page.getByRole('link', { name: /Ve frontě čeká|Generuji otázky/ })
     await expect(indicator).toBeVisible()
     // It is a single topic and nothing failed — the indicator leads straight to
@@ -205,7 +205,7 @@ test.describe('generation overview', () => {
         }),
     )
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     const indicator = page.getByRole('link', { name: /Generuji otázky/ })
     await expect(indicator).toBeVisible()
     await indicator.click()
@@ -225,7 +225,7 @@ test.describe('generation overview', () => {
         }),
     )
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     const indicator = page.getByRole('link', { name: /Ve frontě čeká/ })
     await expect(indicator).toBeVisible()
     await indicator.click()
@@ -260,7 +260,7 @@ test.describe('generation overview', () => {
     await enqueue(request)
     await stubOnlyErrors(page)
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     // Nothing is running, yet there must be a way to reach the unfinished work.
     // The generation overview (`/generovani`) is not in the bar itself — only the indicator leads there.
     const indicator = page.getByRole('link', { name: '2 témata se nedokončila' })

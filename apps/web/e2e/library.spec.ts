@@ -43,7 +43,7 @@ test.describe('manual library management', () => {
     let subjectId: string | null = null
 
     try {
-      await page.goto('/')
+      await page.goto('/rocniky')
 
       // --- New subject from the home page --------------------------------
       await openDialog(page, page.getByRole('button', { name: 'Založit předmět' }))
@@ -95,7 +95,7 @@ test.describe('manual library management', () => {
 
       // The change shows in the home page tile too. The sidebar link now carries
       // the same name, so look only in the content area.
-      await page.goto('/')
+      await page.goto('/rocniky')
       const introContent = page.getByRole('region', { name: 'Ročníky' })
       await expect(introContent.getByText(GRADE_NEW, { exact: false })).toBeVisible()
 
@@ -118,7 +118,7 @@ test.describe('manual library management', () => {
       await expect(page.getByRole('heading', { name: GRADE_SECOND, exact: true })).toBeVisible()
 
       // --- Renaming the subject --------------------------------------------
-      await page.goto('/')
+      await page.goto('/rocniky')
       const sectionAgain = page.locator('section', { has: subjectHeading }).last()
       await openDialog(page, sectionAgain.getByRole('button', { name: 'Přejmenovat předmět' }))
       await fillDialog(page, 'Název předmětu', SUBJECT_NEW, 'Uložit')
