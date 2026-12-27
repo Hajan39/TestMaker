@@ -20,6 +20,8 @@ dělá: nahrávají se materiály, generují otázky, upravují se a vybírají 
   v editoru. Umí vyjít i z dřívějšího vlastního testu („podobný jako poslední,
   ale na téma ptáci"): převezme jeho stavbu, otázky dá jiné. Potřebuje
   nastavený model (`AI_MODELS`).
+- **Úprava testu pomocí AI.** V editoru se napíše, co změnit; vznikne návrh
+  s porovnáním staré a nové otázky a do testu jde jen to, co učitel potvrdí.
 - **Import celé složky.** Text z PDF, prezentací (ODP), dokumentů (ODT, DOCX),
   HTML i prostého textu se vytáhne přímo v prohlížeči. Na server jde jen text,
   ne soubory, takže velikost ani počet nevadí. Import lze spustit ze záložky

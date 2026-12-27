@@ -385,6 +385,16 @@ async function loadBank(scope: Scope, topicIds: string[], likeTestId?: string): 
   return rows.map(toQuestion)
 }
 
+/** Which of the questions stand on a text AI wrote; in a test they carry the "ověř" flag. */
+export async function onAiText(scope: Scope, ids: string[]): Promise<Set<string>> {
+  const rows = await db
+    .select({ id: questions.id })
+    .from(questions)
+    .innerJoin(materials, eq(materials.id, questions.materialId))
+    .where(and(inSchool(scope, questions), inArray(questions.id, ids), matches(materials.relativePath, `${AI_TEXT_PATH}%`)))
+  return new Set(rows.map((row) => row.id))
+}
+
 async function saveTest(
   scope: Scope,
   testId: string,
@@ -397,20 +407,14 @@ async function saveTest(
   }: { topicIds: string[]; templateId: string; variants: 1 | 2; picked: Question[]; like?: typeof tests.$inferSelect },
 ): Promise<void> {
   const ids = picked.map((question) => question.id)
-  const [snapshots, unverified, topicRows] = await Promise.all([
+  const [snapshots, toCheck, topicRows] = await Promise.all([
     buildQuestionSnapshots(scope, ids),
-    // Questions standing on a text AI wrote carry the "ověř" flag.
-    db
-      .select({ id: questions.id })
-      .from(questions)
-      .innerJoin(materials, eq(materials.id, questions.materialId))
-      .where(and(inSchool(scope, questions), inArray(questions.id, ids), matches(materials.relativePath, `${AI_TEXT_PATH}%`))),
+    onAiText(scope, ids),
     db
       .select({ id: topics.id, name: topics.name, gradeId: topics.gradeId })
       .from(topics)
       .where(and(inSchool(scope, topics), inArray(topics.id, topicIds))),
   ])
-  const toCheck = new Set(unverified.map((row) => row.id))
   const ordered = topicIds.flatMap((id) => topicRows.find((row) => row.id === id) ?? [])
   await db.batch([
     db.insert(tests).values({

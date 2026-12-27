@@ -21,6 +21,7 @@ import {
 } from '@testmaker/ui'
 import { newId } from '@/lib/ids'
 import type { Role } from '@/lib/role'
+import type { TestEditChange } from '@/lib/testEditPlan'
 import type { PickerTopic } from '@/lib/questionPicker'
 import { errorMessage, jsonBody, requestJson } from '@/lib/requestJson'
 import { t } from '@testmaker/core/i18n'
@@ -29,6 +30,7 @@ import { PrintMenu } from '@/components/PrintMenu'
 import { QuestionEditor } from '@/components/QuestionEditor'
 import { testPath } from '@/app/tests/paths'
 import { emptyTable } from '@/components/test-builder/WorksheetItems'
+import { AiEditDialog } from '@/components/test-builder/AiEditDialog'
 import { TestVariantMenu } from '@/components/TestVariantMenu'
 import { BankPanel } from '@/components/test-builder/BankPanel'
 import { resolveDraft, TestPage } from '@/components/test-builder/TestPage'
@@ -259,6 +261,35 @@ export function TestBuilder({
     setDraft((current) => {
       const added = questions.map(questionItem)
       return mode === 'replace' ? added : [...current, ...added]
+    })
+  }
+
+  /**
+   * Accepted changes of an AI proposal go into the outline, never into the
+   * saved test. `keys` are the items the proposal was made for, by its index.
+   */
+  function applyProposal(changes: TestEditChange[], keys: string[]) {
+    const before = draft
+    const removed = new Set(changes.flatMap((change) => (change.kind === 'remove' ? [keys[change.index]] : [])))
+    const replaced = new Map(changes.flatMap((change) => (change.kind === 'replace' ? [[keys[change.index], change] as const] : [])))
+    setDraft([
+      ...before
+        .filter((item) => !removed.has(item.key))
+        .map((item) => {
+          const change = replaced.get(item.key)
+          // The points she set for this place in the test stay; the old question's lines do not.
+          return change
+            ? { ...questionItem(change.question), key: item.key, pointsOverride: item.pointsOverride, needsCheck: change.needsCheck }
+            : item
+        }),
+      ...changes.flatMap((change) =>
+        change.kind === 'add' ? [{ ...questionItem(change.question), needsCheck: change.needsCheck }] : [],
+      ),
+    ])
+    toast.success(t('tests:aiEdit.applied'), {
+      testId: 'toast-ai-edit',
+      duration: 10_000,
+      action: { label: t('common:actions.undo'), onClick: () => setDraft(before) },
     })
   }
 
@@ -849,6 +880,9 @@ export function TestBuilder({
               dirty={dirty}
               onDirty={() => toast.error(t('tests:derive.saveFirst'), { testId: 'toast-save-before-variant' })}
             />
+          ) : null}
+          {ai.configured && role !== 'nahled' && !worksheet && !readOnly && questionCount > 0 ? (
+            <AiEditDialog items={draft} onApply={applyProposal} />
           ) : null}
           {/* Random draw and bank belong to a written test — worksheet tasks don't come from the bank. */}
           {readOnly || worksheet ? null : <RandomDialog topics={topics} hasDraft={draft.length > 0} onInsert={insertRandom} />}

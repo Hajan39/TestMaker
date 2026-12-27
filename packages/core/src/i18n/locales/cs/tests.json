@@ -618,5 +618,59 @@
     "none": "Zatím tu žádný tvůj test není.",
     "similar": "Podobný test",
     "similarTo": "Připravit podobný test jako {{title}}"
+  },
+  "aiEdit": {
+    "open": "Upravit pomocí AI",
+    "title": "Upravit test pomocí AI",
+    "intro": "Napiš, co chceš změnit. Uvidíš návrh a vybereš si, co z něj použít.",
+    "label": "Co změnit",
+    "placeholder": "Např. Zjednoduš test pro 4. třídu.",
+    "examples": [
+      "Přidej dvě otázky na porozumění.",
+      "Zkrať test na 5 otázek.",
+      "Zachovej téma, ale vyměň všechny otázky."
+    ],
+    "submit": "Navrhnout změny",
+    "reading": "Čtu, co se má změnit…",
+    "progress": "Připravuji nové otázky: {{done}} z {{total}}",
+    "failed": "Návrh se nepodařilo připravit. Test zůstal beze změny.",
+    "interrupted": "Spojení se přerušilo, návrh se nedokončil. Test zůstal beze změny, zkus to znovu.",
+    "timedOut": "Návrh trval moc dlouho. Test zůstal beze změny, zkus menší úpravu.",
+    "unclear": "Tomuhle nerozumím. Umím otázky odebrat, nahradit nebo přidat; napiš třeba „Otázka 3 je moc lehká“.",
+    "nothing": "Nepodařilo se připravit žádnou použitelnou otázku. Test zůstal beze změny, zkus to napsat jinak.",
+    "noText": "K některým otázkám chybí v tématu materiály, ze kterých by šla napsat nová.",
+    "noQuestions": "Test zatím nemá žádné otázky z banky, takže není co upravovat.",
+    "reviewTitle": "Návrh změn",
+    "reviewIntro": "V testu se zatím nic nezměnilo. Nové otázky zůstanou i v bance tématu.",
+    "skipped_one": "{{count}} změnu se nepodařilo připravit.",
+    "skipped_few": "{{count}} změny se nepodařilo připravit.",
+    "skipped_other": "{{count}} změn se nepodařilo připravit.",
+    "summary": {
+      "replace": "změněné: {{count}}",
+      "add": "přidané: {{count}}",
+      "remove": "odebrané: {{count}}",
+      "total": "otázek v testu: {{from}} → {{to}}"
+    },
+    "change": {
+      "replace": "Změnit otázku {{number}}",
+      "remove": "Odebrat otázku {{number}}",
+      "add": "Přidat otázku"
+    },
+    "facts": {
+      "type": "typ: {{from}} → {{to}}",
+      "difficulty": "obtížnost: {{from}} → {{to}}",
+      "answer": "jiná správná odpověď",
+      "check": "ověř, vychází z textu od AI"
+    },
+    "before": "Teď",
+    "after": "Návrh",
+    "all": "Vybrat vše",
+    "apply_one": "Použít {{count}} změnu",
+    "apply_few": "Použít {{count}} změny",
+    "apply_other": "Použít {{count}} změn",
+    "applyNone": "Použít změny",
+    "reject": "Zahodit návrh",
+    "applied": "Změny jsou v testu. Nezapomeň ho uložit.",
+    "gradeName": "{{grade}}. ročník"
   }
 }

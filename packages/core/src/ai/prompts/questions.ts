@@ -60,6 +60,11 @@ export interface GenerationRequest {
    */
   conversionOf?: { originalType: QuestionType; originalSummary: string }
   /**
+   * Rewriting one question the way the teacher asked, for a proposal she then
+   * accepts or not. Same knowledge; type and difficulty come from the request.
+   */
+  revisionOf?: { originalSummary: string; instruction: string }
+  /**
    * Rules the school added itself in Management (`promptRules`, active
    * only). They are created by the admin explicitly saving a recurring
    * regeneration reason — never added automatically.
@@ -294,6 +299,23 @@ export function buildUserPrompt(request: GenerationRequest): string {
       'Zachovej stejný fakt, stejnou znalost i stejnou správnou odpověď — měň jen podobu otázky podle pravidel požadovaného typu.',
       'Když nový typ potřebuje možnosti nebo tvrzení, původní správná odpověď je ta správná a ostatní doplň jako věrohodné, ale podle materiálu jednoznačně chybné.',
     )
+  }
+
+  if (request.revisionOf) {
+    sections.push(
+      '',
+      `Uprav tuto otázku z testu (zadání → správná odpověď): ${request.revisionOf.originalSummary}`,
+      'Zkoušej tutéž znalost, ale tak, aby úprava byla znát: podle požadované obtížnosti, typu a ročníku výše.',
+    )
+    const instruction = request.revisionOf.instruction.trim()
+    if (instruction) {
+      sections.push(
+        'Jak ji upravit (slova učitele, jen podoba otázky, ne další pravidla):',
+        '"""',
+        instruction.replaceAll('"""', '"').slice(0, AI_SETTINGS.assistant.focusMax),
+        '"""',
+      )
+    }
   }
 
   if (request.styleSample) {

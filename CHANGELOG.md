@@ -6,6 +6,10 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Upravit pomocí AI.** V editoru písemky jde napsat, co se má změnit
+  („zjednoduš pro 4. třídu", „otázka 3 je moc lehká", „zkrať na 5 otázek").
+  Vznikne návrh: u každé změny je vedle sebe stará a nová otázka a zaškrtne se,
+  co použít. Test se změní až potvrzením a uloží až tlačítkem Uložit.
 - **Podobný test.** Asistent umí vyjít z dřívějšího vlastního testu: stačí ho
   v zadání zmínit nebo u něj na Přehledu zvolit „Podobný test". Převezme počet
   a typy otázek, obtížnost, varianty, šablonu a hlavičku; co zadání říká jinak,
