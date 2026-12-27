@@ -185,6 +185,8 @@ export const AI_SETTINGS = {
     maxTopics: 5,
     /** Most topics listed for the model; a bigger library sends those closest to the request. */
     maxListedTopics: 400,
+    /** Own recent tests the request can refer to (like the last one). */
+    maxListedTests: 30,
     topicNameMax: 80,
     focusMax: 200,
     /** How long reading the request may take (ms); the teacher is waiting for it. */

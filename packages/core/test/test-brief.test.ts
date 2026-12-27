@@ -6,6 +6,7 @@ const REQUEST = {
   brief: 'Vytvoř test na ptáky.',
   topics: ['Přírodopis · 7. ročník · Ptáci', 'Přírodopis · 7. ročník · Savci'],
   grades: ['Přírodopis · 7. ročník'],
+  tests: ['Savci · 8 otázek', 'Obojživelníci · 5 otázek'],
 }
 const EMPTY: TestBriefResponse = {
   isTestRequest: true,
@@ -17,23 +18,26 @@ const EMPTY: TestBriefResponse = {
   count: null,
   difficulty: null,
   types: [],
-  twoVariants: false,
+  twoVariants: null,
+  likeTest: false,
+  tests: [],
 }
 const read = (answer: Partial<TestBriefResponse>) =>
   interpretTestBrief(REQUEST, { models: MODELS, callModel: async () => ({ ...EMPTY, ...answer }) })
 
 describe('interpretTestBrief', () => {
-  it('fills defaults into a simple request', async () => {
+  it('leaves what a simple request does not say open', async () => {
     expect(await read({ topics: [1], topicName: 'Ptáci' })).toEqual({
+      tests: null,
       topics: [0],
       useAllTopics: true,
       grade: null,
       topicName: 'Ptáci',
       focus: '',
-      count: AI_SETTINGS.assistant.defaultCount,
-      difficulty: 'mix',
+      count: null,
+      difficulty: null,
       types: [],
-      variants: 1,
+      variants: null,
     })
   })
 
@@ -72,6 +76,14 @@ describe('interpretTestBrief', () => {
     expect(await read({ topics: [1], count: -4 })).toMatchObject({ count: 1 })
   })
 
+  it('finds the earlier tests the new one should be like', async () => {
+    expect(await read({ likeTest: true, tests: [1, 9] })).toMatchObject({ tests: [0], topics: [], topicName: '' })
+    // Mentioned, but there is no such test: an empty list, not silence.
+    expect(await read({ likeTest: true, topicName: 'Ptáci' })).toMatchObject({ tests: [] })
+    // Numbers without the request mentioning any test mean nothing.
+    expect(await read({ topics: [1], tests: [2] })).toMatchObject({ tests: null })
+  })
+
   it('gives null when it is not a request for a test or names nothing', async () => {
     expect(await read({ isTestRequest: false, topics: [1] })).toBeNull()
     expect(await read({})).toBeNull()
@@ -90,6 +102,7 @@ describe('interpretTestBrief', () => {
     )
     expect(seen.match(/"""/g)).toHaveLength(2)
     expect(seen).toContain('1. Přírodopis · 7. ročník · Ptáci')
+    expect(seen).toContain('2. Obojživelníci · 5 otázek')
   })
 })
 

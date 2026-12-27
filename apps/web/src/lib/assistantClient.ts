@@ -5,10 +5,10 @@ import type { AssistantAnswer, AssistantEvent, AssistantPlan } from '@/lib/assis
 import { fetchOrOffline, jsonBody, readJson, requestJson, RequestError, responseError } from '@/lib/requestJson'
 
 /** Has the request read; nothing is made yet. */
-export async function readBrief(text: string): Promise<AssistantAnswer> {
+export async function readBrief(text: string, likeTestId?: string): Promise<AssistantAnswer> {
   const answer = await requestJson<AssistantAnswer>(
     '/api/asistent/zadani',
-    jsonBody('POST', { text }),
+    jsonBody('POST', { text, likeTestId }),
     t('tests:assistant.failed'),
   )
   return answer as AssistantAnswer

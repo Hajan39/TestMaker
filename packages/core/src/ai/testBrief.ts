@@ -25,11 +25,15 @@ export const testBriefResponseSchema = z.object({
   count: z.number().nullable(),
   difficulty: z.enum(['easy', 'medium', 'hard', 'mix']).nullable(),
   types: z.array(z.enum(AI_QUESTION_TYPES)),
-  twoVariants: z.boolean(),
+  twoVariants: z.boolean().nullable(),
+  likeTest: z.boolean(),
+  tests: z.array(z.number()),
 })
 export type TestBriefResponse = z.infer<typeof testBriefResponseSchema>
 
 export interface TestBrief {
+  /** Indices of the earlier tests the new one should be like; `null` = the request mentions none. */
+  tests: number[] | null
   /** Indices into the offered topics, best first. */
   topics: number[]
   /** All `topics` belong into the test; otherwise they are alternatives. */
@@ -38,11 +42,12 @@ export interface TestBrief {
   grade: number | null
   topicName: string
   focus: string
-  count: number
-  difficulty: 1 | 2 | 3 | 'mix'
+  /** `null` in these = the request does not say. */
+  count: number | null
+  difficulty: 1 | 2 | 3 | 'mix' | null
   /** Empty = any type. */
   types: AiQuestionType[]
-  variants: 1 | 2
+  variants: 1 | 2 | null
 }
 
 const DIFFICULTY = { easy: 1, medium: 2, hard: 3, mix: 'mix' } as const
@@ -54,23 +59,25 @@ function indices(numbers: number[], length: number): number[] {
 
 const short = (text: string | null, max: number) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, max).trim()
 
-/** The answer with defaults filled in and values kept in bounds; `null` when it is not a wish for a test. */
-export function readTestBrief(raw: unknown, request: Pick<TestBriefRequest, 'topics' | 'grades'>): TestBrief | null {
+/** The answer with values kept in bounds; `null` when it is not a wish for a test. */
+export function readTestBrief(raw: unknown, request: Pick<TestBriefRequest, 'topics' | 'grades' | 'tests'>): TestBrief | null {
   const answer = testBriefResponseSchema.parse(raw)
   const topics = indices(answer.topics, request.topics.length).slice(0, S.maxTopics)
   const topicName = short(answer.topicName, S.topicNameMax)
-  if (!answer.isTestRequest || (topics.length === 0 && !topicName)) return null
-  const count = answer.count !== null && Number.isFinite(answer.count) ? Math.round(answer.count) : S.defaultCount
+  const tests = answer.likeTest ? indices(answer.tests, request.tests.length).slice(0, S.maxTopics) : null
+  if (!answer.isTestRequest || (topics.length === 0 && !topicName && tests === null)) return null
+  const count = answer.count !== null && Number.isFinite(answer.count) ? Math.round(answer.count) : null
   return {
+    tests,
     topics,
     useAllTopics: answer.useAllTopics || topics.length === 1,
     grade: answer.grade === null ? null : (indices([answer.grade], request.grades.length)[0] ?? null),
     topicName,
     focus: short(answer.focus, S.focusMax),
-    count: Math.min(Math.max(count, 1), S.maxCount),
-    difficulty: answer.difficulty ? DIFFICULTY[answer.difficulty] : 'mix',
+    count: count === null ? null : Math.min(Math.max(count, 1), S.maxCount),
+    difficulty: answer.difficulty && DIFFICULTY[answer.difficulty],
     types: [...new Set(answer.types)],
-    variants: answer.twoVariants ? 2 : 1,
+    variants: answer.twoVariants === null ? null : answer.twoVariants ? 2 : 1,
   }
 }
 

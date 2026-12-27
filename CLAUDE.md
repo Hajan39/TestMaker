@@ -148,7 +148,9 @@ z nabídky a vyplňuje parametry, meze hlídá server. Test pak skládá
 `lib/assistant.ts` z banky a z běžného generování (`generateForTopic`) a uloží
 ho najednou až na konci, soukromý; při chybě žádný test nevznikne. Výklad
 z obecných znalostí smí model napsat jen po souhlasu učitelky a uloží se jako
-materiál, takže i tyto otázky mají citaci; v testu dostanou `needsCheck`. Text
+materiál, takže i tyto otázky mají citaci; v testu dostanou `needsCheck`.
+Z dřívějšího testu (`likeTestId`, jen vlastní, ne sdílený) se přebírá stavba,
+nikdy otázky ani jejich verze. Text
 zadání se nikde neukládá ani neloguje.
 
 **Generuje se ze skupiny, ne ze souboru.** Vstupem generování je téma se všemi

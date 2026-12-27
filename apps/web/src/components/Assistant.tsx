@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
+import { X } from 'lucide-react'
 import { useMutation } from '@tanstack/react-query'
 import {
   BusyButton,
@@ -25,7 +26,6 @@ import {
   lackingTopics,
   type AssistantAnswer,
   type AssistantPlan,
-  type AssistantSettings,
   type AssistantTopic,
 } from '@/lib/assistantPlan'
 import { newId } from '@/lib/ids'
@@ -37,15 +37,17 @@ type Target = Pick<AssistantPlan, 'topicIds' | 'newTopic' | 'writeText'>
 /** What the panel shows below the request. */
 type Step =
   | { kind: 'none' }
-  | { kind: 'unclear' }
+  | { kind: 'unclear'; text: string }
+  | { kind: 'whichTest'; tests: { id: string; label: string }[] }
   | { kind: 'choose'; answer: Understood }
   /** Nothing to make the test from: first offer to prepare questions. */
   | { kind: 'empty'; answer: Understood; topics: AssistantTopic[] }
   | { kind: 'making'; answer: Understood; label: string }
 
 /** The settings as the assistant understood them — one line, so a misreading is noticed at once. */
-function summary(settings: AssistantSettings): string {
+function summary({ settings, likeTest }: Understood): string {
   return [
+    likeTest ? t('tests:assistant.summary.like', { title: likeTest }) : null,
     t('tests:assistant.summary.count', { count: settings.count }),
     t(`tests:assistant.summary.difficulty.${settings.difficulty}`),
     settings.focus ? t('tests:assistant.summary.focus', { focus: settings.focus }) : null,
@@ -64,17 +66,23 @@ export function Assistant({
   ai,
   examples,
   briefMax,
+  like = null,
 }: {
   ai: { configured: boolean; problems: string[] }
   examples: string[]
   briefMax: number
+  /** Earlier test chosen in the list below: the new one will be like it. */
+  like?: { id: string; title: string } | null
 }) {
   const router = useRouter()
   const { register, handleSubmit, setValue, setFocus } = useForm({ defaultValues: { text: '' } })
   const [step, setStep] = useState<Step>({ kind: 'none' })
   const [progress, setProgress] = useState<{ text: string; value: number }>({ text: '', value: 0 })
+  useEffect(() => {
+    if (like) setFocus('text')
+  }, [like, setFocus])
   // One key per request as written: a retry continues the same test, a new text starts another.
-  const key = useRef<{ text: string; id: string } | null>(null)
+  const key = useRef<{ text: string; likeTestId?: string; id: string } | null>(null)
   // Clicks arrive faster than React disables the button.
   const running = useRef(false)
 
@@ -122,14 +130,16 @@ export function Assistant({
   }
 
   const read = useMutation({
-    mutationFn: (text: string) => readBrief(text),
+    mutationFn: ({ text, likeTestId }: { text: string; likeTestId?: string }) => readBrief(text, likeTestId),
     onError: () => {
       running.current = false
     },
     onSuccess: (answer) => {
       // Released first: going on from here starts the making of the test.
       running.current = false
-      if (answer.status === 'unclear') setStep({ kind: 'unclear' })
+      if (answer.status === 'unclear') setStep({ kind: 'unclear', text: t('tests:assistant.unclear') })
+      else if (answer.status === 'noSuchTest') setStep({ kind: 'unclear', text: t('tests:assistant.noSuchTest') })
+      else if (answer.status === 'whichTest') setStep({ kind: 'whichTest', tests: answer.tests })
       else if (answer.choose) setStep({ kind: 'choose', answer })
       else proceed(answer, answer.topics)
     },
@@ -138,14 +148,16 @@ export function Assistant({
   const busy = read.isPending || make.isPending || make.isSuccess
   const error = read.error ?? make.error
 
-  const send = ({ text }: { text: string }) => {
+  const send = ({ text }: { text: string }, likeTestId = like?.id) => {
     const brief = text.trim()
     if (!brief || running.current) return
     running.current = true
-    if (key.current?.text !== brief) key.current = { text: brief, id: newId() }
+    if (key.current?.text !== brief || key.current.likeTestId !== likeTestId) {
+      key.current = { text: brief, likeTestId, id: newId() }
+    }
     make.reset()
     setStep({ kind: 'none' })
-    read.mutate(brief)
+    read.mutate({ text: brief, likeTestId })
   }
 
   if (!ai.configured) {
@@ -170,10 +182,20 @@ export function Assistant({
         {t('tests:assistant.title')}
       </h2>
       <Card className="p-4">
-        <form onSubmit={(event) => void handleSubmit(send)(event)} className="space-y-3">
+        <form onSubmit={(event) => void handleSubmit((values) => send(values))(event)} className="space-y-3">
           <Label htmlFor="assistant-text" className="sr-only">
             {t('tests:assistant.label')}
           </Label>
+          {like ? (
+            <p className="flex items-center justify-between gap-2 rounded-[var(--radius-inner)] bg-surface-muted px-3 py-1.5 text-sm text-fg" data-testid="assistant-like">
+              <span className="min-w-0 break-words">{t('tests:assistant.like.label', { title: like.title })}</span>
+              <Button asChild size="icon-sm" variant="ghost">
+                <Link href="/" replace scroll={false} aria-label={t('tests:assistant.like.remove', { title: like.title })}>
+                  <X className="size-4" aria-hidden />
+                </Link>
+              </Button>
+            </p>
+          ) : null}
           <Textarea
             id="assistant-text"
             defaultValue=""
@@ -181,7 +203,7 @@ export function Assistant({
             maxLength={briefMax}
             readOnly={busy}
             required
-            placeholder={t('tests:assistant.placeholder')}
+            placeholder={like ? t('tests:assistant.like.placeholder') : t('tests:assistant.placeholder')}
             aria-describedby="assistant-hint"
             className="min-h-28 text-base"
             onKeyDown={(event) => {
@@ -217,14 +239,14 @@ export function Assistant({
           {step.kind === 'making' ? (
             <div className="mt-4 space-y-2 border-t border-line-soft pt-4" data-testid="assistant-progress">
               <p className="text-sm font-medium text-fg">{step.label}</p>
-              <p className="text-xs text-fg-muted">{summary(step.answer.settings)}</p>
+              <p className="text-xs text-fg-muted">{summary(step.answer)}</p>
               <Progress value={progress.value} aria-label={t('tests:assistant.making')} />
               <p className="text-sm text-fg-soft">{progress.text}</p>
             </div>
           ) : null}
           {step.kind === 'unclear' ? (
             <p className="mt-4 text-sm text-fg-soft" data-testid="assistant-unclear">
-              {t('tests:assistant.unclear')}
+              {step.text}
             </p>
           ) : null}
         </div>
@@ -235,8 +257,26 @@ export function Assistant({
           </p>
         ) : null}
 
+        {step.kind === 'whichTest' ? (
+          <Offer title={t('tests:assistant.whichTest.title')} testId="assistant-which-test">
+            <ul className="flex flex-col items-start gap-2">
+              {step.tests.map((test) => (
+                <li key={test.id}>
+                  <Button
+                    variant="outline"
+                    className="h-auto max-w-full shrink whitespace-normal py-2 text-left"
+                    onClick={() => send({ text: key.current?.text ?? '' }, test.id)}
+                  >
+                    {test.label}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </Offer>
+        ) : null}
+
         {step.kind === 'choose' ? (
-          <Offer title={t('tests:assistant.choose.title')} note={summary(step.answer.settings)} testId="assistant-choose">
+          <Offer title={t('tests:assistant.choose.title')} note={summary(step.answer)} testId="assistant-choose">
             <ul className="flex flex-col items-start gap-2">
               {step.answer.topics.map((topic) => (
                 <li key={topic.id}>
@@ -293,7 +333,7 @@ export function Assistant({
 }
 
 /** A question back to the teacher. Takes the focus, so the keyboard and a screen reader go on from it. */
-function Offer({ title, note, testId, children }: { title: string; note: string; testId: string; children: ReactNode }) {
+function Offer({ title, note, testId, children }: { title: string; note?: string; testId: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
   return (
@@ -302,7 +342,7 @@ function Offer({ title, note, testId, children }: { title: string; note: string;
         <h3 ref={heading} tabIndex={-1} className="ui-section-title outline-none">
           {title}
         </h3>
-        <p className="text-xs text-fg-muted">{note}</p>
+        {note ? <p className="text-xs text-fg-muted">{note}</p> : null}
       </div>
       {children}
     </div>
@@ -330,7 +370,7 @@ function EmptyOffer({
   return (
     <Offer
       title={ready > 0 ? t('tests:assistant.empty.titleSome') : t('tests:assistant.empty.title')}
-      note={summary(answer.settings)}
+      note={summary(answer)}
       testId="assistant-empty"
     >
       <p className="text-sm text-fg">

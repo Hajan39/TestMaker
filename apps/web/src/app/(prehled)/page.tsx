@@ -8,7 +8,7 @@ import { Button, Card, PageShell, StatRow } from '@testmaker/ui'
 import { Assistant } from '@/components/Assistant'
 import { aiStatus } from '@/lib/ai'
 import { loadLibraryTree, type SubjectNode } from '@/lib/library'
-import { loadOverview, RECENT_DAYS } from '@/lib/overview'
+import { loadOwnTestTitle, loadOverview, RECENT_DAYS } from '@/lib/overview'
 import { roleCanEdit } from '@/lib/role'
 import { pageAccount } from '@/lib/user'
 
@@ -35,15 +35,20 @@ function examples(tree: SubjectNode[]): string[] {
 }
 
 /** Home: write what you need, below it what you have been working on. */
-export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ grade?: string; vse?: string }> }) {
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ grade?: string; vse?: string; vzor?: string }> }) {
   // The library used to live here; its old links and bookmarks still work.
-  const { grade, vse } = await searchParams
+  const { grade, vse, vzor } = await searchParams
   if (grade) redirect(`/tridy/${encodeURIComponent(grade)}`)
   if (vse) redirect('/rocniky')
 
   const account = await pageAccount()
   const canEdit = roleCanEdit(account.role)
-  const [overview, tree] = await Promise.all([loadOverview(account), canEdit ? loadLibraryTree(account) : []])
+  const [overview, tree, likeTitle] = await Promise.all([
+    loadOverview(account),
+    canEdit ? loadLibraryTree(account) : [],
+    vzor ? loadOwnTestTitle(account, vzor) : null,
+  ])
+  const like = vzor && likeTitle ? { id: vzor, title: likeTitle } : null
   const { configured, problems } = aiStatus()
 
   return (
@@ -52,7 +57,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <h1 className={canEdit ? 'sr-only' : 'ui-page-title'}>{t('tests:home.title')}</h1>
 
         {canEdit ? (
-          <Assistant ai={{ configured, problems }} examples={examples(tree)} briefMax={AI_SETTINGS.assistant.briefMax} />
+          <Assistant
+            ai={{ configured, problems }} examples={like ? [t('tests:assistant.like.example')] : examples(tree)}
+            briefMax={AI_SETTINGS.assistant.briefMax}
+            like={like}
+            // Another test chosen starts with an empty panel.
+            key={like?.id}
+          />
         ) : null}
 
         {canEdit ? (
@@ -86,10 +97,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             <Card className="overflow-hidden p-0">
               <ul className="divide-y divide-line-soft" data-testid="recent-tests">
                 {overview.recent.map((test) => (
-                  <li key={test.id}>
+                  <li key={test.id} className="flex items-center gap-1 pr-2">
                     <Link
                       href={`/tests/${test.id}`}
-                      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                      className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-3 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
                       <span className="min-w-0 break-words font-medium text-fg">{test.title}</span>
                       <span className="text-xs text-fg-muted">
@@ -104,6 +115,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                           .join(' · ')}
                       </span>
                     </Link>
+                    {canEdit && configured && test.questionCount > 0 ? (
+                      <Button asChild size="sm" variant="ghost">
+                        <Link href={`/?vzor=${test.id}`} aria-label={t('tests:home.similarTo', { title: test.title })}>
+                          {t('tests:home.similar')}
+                        </Link>
+                      </Button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
