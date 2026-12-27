@@ -103,7 +103,8 @@
       "otazky": "Otázky",
       "hlavolam": "Hlavolamy",
       "list": "Pracovní listy",
-      "prepis": "Přepis fotek"
+      "prepis": "Přepis fotek",
+      "asistent": "Asistent"
     },
     "ladder": "Žebříček modelů",
     "noModels": "V AI_MODELS není žádný model — generování je vypnuté.",
@@ -187,7 +188,8 @@
     "ucet-zalozen": "Účet založen",
     "zmena-hesla": "Změna vlastního hesla",
     "hodnoceni-upraveno": "Tabulka hodnocení změněna",
-    "hodnoceni-vychozi": "Tabulka hodnocení vrácena na výchozí"
+    "hodnoceni-vychozi": "Tabulka hodnocení vrácena na výchozí",
+    "asistent-chyba": "Asistent nevytvořil test"
   },
   "eventDetail": {
     "yes": "ano",

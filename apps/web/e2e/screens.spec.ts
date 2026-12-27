@@ -13,7 +13,8 @@ test.describe('screenshots', () => {
   test.skip(!process.env.SCREENSHOTS, 'runs only with the SCREENSHOTS variable')
 
   const screens = [
-    { path: () => '/', name: 'knihovna' },
+    { path: () => '/', name: 'prehled' },
+    { path: () => '/rocniky', name: 'knihovna' },
     { path: (page: Page) => testGradeQuery(page.request), name: 'rocnik' },
     { path: (page: Page) => testTopicPath(page.request), name: 'tema' },
     { path: () => '/import', name: 'import' },
@@ -75,7 +76,7 @@ test.describe('screenshots', () => {
       await page.setViewportSize({ width, height: 900 })
 
       // 1. Open the class — from home, as the teacher does every morning.
-      await page.goto('/')
+      await page.goto('/rocniky')
       await page.waitForLoadState('networkidle')
       await shot('1-domu')
       await click(page.getByRole('link', { name: /E2E ročník/ }).first())

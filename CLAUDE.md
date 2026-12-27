@@ -142,6 +142,15 @@ parserem `math/expression.ts` — nikdy `eval`, nikdy model.
 v jakém jazyce a s jakými pravidly model píše a jestli se nabízejí výpočty.
 V databázi k tomu nic není.
 
+**Asistent je jen jiný začátek.** Přehled (`/`, knihovna je na `/rocniky`) čte
+větu učitelky přes `interpretTestBrief` — model jen vybírá čísla témat
+z nabídky a vyplňuje parametry, meze hlídá server. Test pak skládá
+`lib/assistant.ts` z banky a z běžného generování (`generateForTopic`) a uloží
+ho najednou až na konci, soukromý; při chybě žádný test nevznikne. Výklad
+z obecných znalostí smí model napsat jen po souhlasu učitelky a uloží se jako
+materiál, takže i tyto otázky mají citaci; v testu dostanou `needsCheck`. Text
+zadání se nikde neukládá ani neloguje.
+
 **Generuje se ze skupiny, ne ze souboru.** Vstupem generování je téma se všemi
 svými materiály. Materiál označený jako duplicitní obsah se vynechává.
 

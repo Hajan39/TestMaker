@@ -76,5 +76,9 @@
   "completion": {
     "broken": "Model vrátil odpovědi, které se do otázky nehodí, a nic se nezměnilo. Zkus to znovu, nebo odpovědi doplň ručně.",
     "noMaterials": "Téma nemá žádné materiály, ve kterých by se odpověď dala najít."
+  },
+  "assistant": {
+    "broken": "AI zadání nepřečetla správně. Zkus to znovu, nebo ho napiš jednodušeji.",
+    "studyTextTooShort": "AI k tématu nenapsala dost textu, ze kterého by šlo udělat otázky. Zkus to znovu, nebo do tématu nahraj vlastní materiál."
   }
 }

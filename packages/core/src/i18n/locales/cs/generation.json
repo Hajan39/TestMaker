@@ -222,5 +222,12 @@
   },
   "userLimit_one": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minutu.",
   "userLimit_few": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minuty.",
-  "userLimit_other": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minut."
+  "userLimit_other": "Za poslední hodinu z tvého účtu odešlo příliš mnoho požadavků na AI. Zkus to znovu za {{count}} minut.",
+  "afterUpload": {
+    "label": "Rovnou vygenerovat otázky",
+    "enqueueFailed": "Materiály jsou uložené, ale generování otázek se nespustilo.",
+    "preparing": "Připravuji generování otázek…",
+    "nothing": "Z nahraných materiálů není z čeho otázky vytvořit, nebo se už k tématu generují.",
+    "keepOpen": "Můžeš přejít jinam v aplikaci, jen nezavírej okno prohlížeče."
+  }
 }

@@ -69,3 +69,20 @@ export async function reportAiFailure(
   }
   return message
 }
+
+/**
+ * The same for the assistant, except that the error object itself is not
+ * printed to the server log: the SDK attaches the whole request to it,
+ * including what the teacher wrote.
+ */
+export async function logAssistantFailure(who: { schoolId: string; userId: string }, error: unknown): Promise<string> {
+  const { message } = describeAiError(error)
+  await writeAudit({
+    schoolId: who.schoolId,
+    userId: who.userId,
+    action: 'asistent-chyba',
+    detail: { message, technicky: technicalDetail(error) },
+    severity: 'chyba',
+  })
+  return message
+}

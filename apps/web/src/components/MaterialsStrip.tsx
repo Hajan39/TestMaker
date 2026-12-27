@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, FileUp, Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useMutation } from '@tanstack/react-query'
@@ -165,8 +165,12 @@ export const MaterialsStrip = forwardRef<
     topicManage: TopicManage
     /** The topic's generation card uses this to disable its button while files upload. */
     onBusyChange?: (busy: boolean) => void
+    /** Shown under the upload button (generating right after the upload). */
+    uploadOption?: ReactNode
+    /** New materials were saved into the topic. */
+    onUploaded?: () => void
   }
->(function MaterialsStrip({ topicId, materials, topicManage, onBusyChange }, ref) {
+>(function MaterialsStrip({ topicId, materials, topicManage, onBusyChange, uploadOption, onUploaded }, ref) {
   const router = useRouter()
   const canEdit = useCanEdit()
   const filesRef = useRef<HTMLInputElement>(null)
@@ -295,6 +299,7 @@ export const MaterialsStrip = forwardRef<
         }
       }
       router.refresh()
+      if (result.imported > 0) onUploaded?.()
     } catch (uploadError) {
       setError(errorMessage(uploadError, t('library:importClient.saveFailed')))
     } finally {
@@ -380,6 +385,7 @@ export const MaterialsStrip = forwardRef<
                 {t('library:materialsStrip.upload')}
               </Button>
               <p className="text-xs text-fg-muted">{t('library:materialsStrip.dropHint')}</p>
+              {uploadOption}
 
               {uploadBusy ? (
                 <div className="w-full max-w-sm space-y-1">
@@ -621,7 +627,7 @@ export function TopicManagePanel({
         </div>
         <div className="sm:col-span-2 flex items-center justify-between gap-2 border-t border-line-soft pt-3">
           <p className="text-xs text-fg-muted">{t('library:materialsStrip.deleteHint')}</p>
-          <DeleteFromLibrary kind="topic" id={topicId} label={t('library:materialsStrip.deleteTopic')} redirectTo="/" />
+          <DeleteFromLibrary kind="topic" id={topicId} label={t('library:materialsStrip.deleteTopic')} redirectTo="/rocniky" />
         </div>
       </div>
     </Card>

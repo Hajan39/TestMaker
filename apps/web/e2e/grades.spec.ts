@@ -57,7 +57,7 @@ test.describe('class hub', () => {
     const GRADE = `5. ročník ${STAMP}`
     const { subjectId, gradeId } = await createGrade(page.request, `E2E TRIDY DLAZDICE ${STAMP}`, GRADE)
     try {
-      await page.goto('/')
+      await page.goto('/rocniky')
       // The same link now also leads from the sidebar, not only from the tile —
       // so look only in the content area, otherwise two elements would match.
       const content = page.getByRole('region', { name: 'Ročníky' })
@@ -84,7 +84,7 @@ test.describe('class hub', () => {
     expect(topic.ok(), 'could not create the test topic').toBe(true)
 
     try {
-      await page.goto('/')
+      await page.goto('/rocniky')
       const sidebar = page.getByRole('complementary', { name: 'Předměty a ročníky' })
       await sidebar.getByRole('link', { name: GRADE, exact: false }).click()
 
@@ -110,10 +110,10 @@ test.describe('class hub', () => {
       await expect.poll(() => page.evaluate(() => Object.values(localStorage))).toContain(gradeId)
 
       // Home stays home — the overview is shown and the class is offered on top of it.
-      await page.goto('/')
+      await page.goto('/rocniky')
       const resume = page.getByTestId('continue-class')
       await expect(resume).toContainText(GRADE)
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/rocniky')
       await expect(page.getByRole('heading', { name: 'Ročníky', level: 1 })).toBeVisible()
       await resume.click()
       await expect(page).toHaveURL(`/tridy/${gradeId}`)
@@ -132,7 +132,7 @@ test.describe('class hub', () => {
 
       // Clicking "Ročníky" in the bar leads to the tile overview, not back into the class.
       await page.getByRole('link', { name: 'Ročníky', exact: true }).click()
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/rocniky')
       await expect(page.getByText(GRADE, { exact: false }).first()).toBeVisible()
     } finally {
       await deleteSubject(page.request, subjectId)
@@ -147,7 +147,7 @@ test.describe('class hub', () => {
       await expect(page.getByRole('heading', { name: GRADE, exact: true })).toBeVisible()
 
       await page.getByRole('link', { name: /Všechny ročníky/ }).click()
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/rocniky')
       await expect(page.getByText(GRADE, { exact: false }).first()).toBeVisible()
     } finally {
       await deleteSubject(page.request, subjectId)
@@ -163,9 +163,9 @@ test.describe('class hub', () => {
     await expect(page.getByRole('heading', { name: GRADE, exact: true })).toBeVisible()
     await deleteSubject(page.request, subjectId)
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     // No link to a 404: the home page drops the forgotten class and shows just the tiles.
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/rocniky')
     await expect(page.locator('a[href^="/tridy/"]').first()).toBeVisible()
     await expect(page.getByTestId('continue-class')).toHaveCount(0)
     await expect(page.getByText(GRADE, { exact: false })).toHaveCount(0)
@@ -180,7 +180,7 @@ test.describe('class hub', () => {
     const back = page.getByRole('link', { name: 'Všechny ročníky' })
     await expect(back).toBeVisible()
     await back.click()
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/rocniky')
   })
 })
 
@@ -255,10 +255,10 @@ test.describe('old addresses', () => {
       await expect(page).toHaveURL(`/topics/${topicId}`)
 
       await page.goto('/questions')
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/rocniky')
 
       await page.goto('/review')
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/rocniky')
     } finally {
       await deleteSubject(page.request, subjectId)
     }

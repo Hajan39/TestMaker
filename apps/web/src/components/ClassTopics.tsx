@@ -23,7 +23,7 @@ export function ClassTopics({
 
   return (
     <div className="space-y-5">
-      <Link href="/" className="text-sm text-fg-muted hover:text-brand">
+      <Link href="/rocniky" className="text-sm text-fg-muted hover:text-brand">
         ← {t('library:grade.allClasses')}
       </Link>
 
@@ -48,7 +48,7 @@ export function ClassTopics({
             scopes={[{ label: t('library:classTopics.generateForClass'), gradeId: classInfo.gradeId }]}
           />
           <NewLibraryItem kind="topic" parentId={classInfo.gradeId} label={t('library:classTopics.addTopic')} />
-          <DeleteFromLibrary kind="grade" id={classInfo.gradeId} redirectTo="/" />
+          <DeleteFromLibrary kind="grade" id={classInfo.gradeId} redirectTo="/rocniky" />
         </div>
       </div>
 

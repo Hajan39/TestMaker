@@ -18,7 +18,7 @@ async function openWithoutScripts(page: Page, path: string): Promise<() => void>
 }
 
 test('a search typed before the scripts arrive is kept and searched', async ({ page }) => {
-  const release = await openWithoutScripts(page, '/')
+  const release = await openWithoutScripts(page, '/rocniky')
   const search = page.getByPlaceholder('Hledat v celé knihovně…')
   await expect(search).toBeVisible()
   await search.pressSequentially('Mollusca')
@@ -30,7 +30,7 @@ test('a search typed before the scripts arrive is kept and searched', async ({ p
 })
 
 test('a search typed while the page is coming alive loses no letter', async ({ page }) => {
-  const release = await openWithoutScripts(page, '/')
+  const release = await openWithoutScripts(page, '/rocniky')
   const search = page.getByPlaceholder('Hledat v celé knihovně…')
   await expect(search).toBeVisible()
   // The scripts arrive somewhere in the middle of the typing.

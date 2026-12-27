@@ -71,7 +71,7 @@ test.describe('generation menu', () => {
       await expect(topicButton).toHaveCount(0)
     }
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     if (configured) await expect(bulkButton).toBeVisible()
     else await expect(bulkButton).toHaveCount(0)
   })

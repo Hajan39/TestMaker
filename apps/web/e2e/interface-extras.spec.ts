@@ -12,7 +12,7 @@ import { testTopicPath } from './fixtures'
 
 test.describe('library-wide search', () => {
   test('finds a topic across grades and links to it', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/rocniky')
 
     // In WebKit `fill()` does not trigger React onChange on this field, so the
     // query is typed character by character like the teacher would.
@@ -30,7 +30,7 @@ test.describe('library-wide search', () => {
   })
 
   test('finds a topic by material name too', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/rocniky')
 
     const search = page.getByPlaceholder('Hledat v celé knihovně…')
     // "Měkkýši" has the material "6.22 Měkkýši (Mollusca)…" — search only by part
@@ -44,7 +44,7 @@ test.describe('library-wide search', () => {
   })
 
   test('a short query searches nothing', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/rocniky')
     const search = page.getByPlaceholder('Hledat v celé knihovně…')
     await expect(search).toBeVisible()
     await search.pressSequentially('a')

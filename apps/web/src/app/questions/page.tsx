@@ -13,5 +13,5 @@ export default async function QuestionsPage({
   searchParams: Promise<{ topicId?: string }>
 }) {
   const { topicId } = await searchParams
-  redirect(topicId ? `/topics/${topicId}` : '/')
+  redirect(topicId ? `/topics/${topicId}` : '/rocniky')
 }

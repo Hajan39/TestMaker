@@ -99,7 +99,7 @@ test.describe('select all', () => {
 
 test.describe('topic tile', () => {
   test('has the name on the first line and the status on the second', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/rocniky')
     // Open the first class so its topic tiles show.
     await page.locator('a[href^="/tridy/"]').first().click()
 
@@ -110,7 +110,7 @@ test.describe('topic tile', () => {
 
 test.describe('theme', () => {
   test('switches to dark and the choice survives a reload', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/rocniky')
 
     await page.getByRole('button', { name: 'Tmavý motiv' }).click()
     await expect(page.locator('html')).toHaveClass(/dark/)

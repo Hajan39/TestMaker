@@ -15,7 +15,7 @@ test.beforeEach(({ baseURL }) => {
 })
 
 test('preview browses the library but creates and deletes nothing in it', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/rocniky')
   await expect(page.getByRole('link', { name: 'Ročníky' })).toBeVisible()
 
   // Import, generation and the question bank are gone from the bar entirely (not only
@@ -298,7 +298,7 @@ test.describe('a teacher deletes topics, but not subjects or grades', () => {
     const subject = await request.post('/api/library', { data: { kind: 'subject', name: subjectName } })
     expect(subject.ok(), 'zkušební předmět se nepodařilo založit').toBe(true)
 
-    await page.goto('/')
+    await page.goto('/rocniky')
     // The subject name is now visible in the side panel too — so the search is
     // limited to the content area, where it is a section heading.
     await expect(page.getByRole('heading', { name: subjectName })).toBeVisible()

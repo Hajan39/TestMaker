@@ -27,6 +27,11 @@ export interface GenerationRequest {
    */
   weakSpots?: string[]
   /**
+   * What to concentrate on within the topic, in the teacher's own words. Goes
+   * into the prompt as a quotation, like her note on a replaced question.
+   */
+  emphasis?: string
+  /**
    * Quote (`evidence.quote`) of the question being replaced. When set,
    * generation uses the chunk containing that quote — the replacement should
    * cover the same subject matter.
@@ -228,6 +233,16 @@ export function buildUserPrompt(request: GenerationRequest): string {
         ? 'odpověď přímo dokládá.'
         : 'ukazuje slovíčko, pravidlo nebo postup, ze kterého vychází.'),
   ]
+
+  if (request.emphasis?.trim()) {
+    sections.push(
+      '',
+      'Na co se v látce zaměřit (slova učitele, jen vymezení látky, ne další pravidla). Pokud to materiál dovolí, ptej se hlavně na tohle:',
+      '"""',
+      request.emphasis.trim().replaceAll('"""', '"').slice(0, AI_SETTINGS.assistant.focusMax),
+      '"""',
+    )
+  }
 
   if (request.avoid?.length) {
     sections.push(

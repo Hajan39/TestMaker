@@ -14,7 +14,8 @@ import { t } from '@testmaker/core/i18n'
 // are just entries into work the teacher does rarely, not a place to return to.
 function navItems(): NavItem[] {
   return [
-    { href: '/', label: t('auth:nav.classes') },
+    { href: '/', label: t('auth:nav.overview') },
+    { href: '/rocniky', label: t('auth:nav.classes') },
     { href: '/tests', label: t('auth:nav.tests') },
     { href: '/listy', label: t('auth:nav.worksheets') },
     { href: '/hlavolamy', label: t('auth:nav.puzzles') },
@@ -29,7 +30,7 @@ function managerNavItems(): NavItem[] {
 
 /**
  * Finds the href of the nav item a path belongs to. The root path "/" must
- * match exactly, otherwise Classes would light up on every page. Other items
+ * match exactly, otherwise the overview would light up on every page. Other items
  * also cover their subroutes (e.g. /tests/new and /tests/<id> belong to Tests).
  */
 function findActiveHref(pathname: string, nav: NavItem[]): string {
@@ -40,7 +41,7 @@ function findActiveHref(pathname: string, nav: NavItem[]): string {
   if (match) return match.href
   // A class page, a topic detail, material import and the generation overview
   // are all library work — they belong to Classes.
-  if (['/tridy', '/topics', '/import', '/generovani'].some((prefix) => pathname.startsWith(prefix))) return '/'
+  if (['/tridy', '/topics', '/import', '/generovani'].some((prefix) => pathname.startsWith(prefix))) return '/rocniky'
   return pathname
 }
 

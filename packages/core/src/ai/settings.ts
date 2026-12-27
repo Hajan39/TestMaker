@@ -173,6 +173,30 @@ export const AI_SETTINGS = {
     /** More items do not fit a worksheet for one lesson; the excess is dropped. */
     maxItems: 20,
   },
+  /** The assistant on the overview page (`testBrief.ts`, `studyText.ts`). */
+  assistant: {
+    /** Longest request the teacher can write (characters). */
+    briefMax: 1_000,
+    /** Questions in a test when the request names no number. */
+    defaultCount: 10,
+    /** Most questions one request may ask for — more would not finish within one request to the server. */
+    maxCount: 30,
+    /** Most library topics put into one test or offered to choose from. */
+    maxTopics: 5,
+    /** Most topics listed for the model; a bigger library sends those closest to the request. */
+    maxListedTopics: 400,
+    topicNameMax: 80,
+    focusMax: 200,
+    /** How long reading the request may take (ms); the teacher is waiting for it. */
+    interpretDeadlineMs: 45_000,
+    /** How long the whole test may take (ms); below the route's `maxDuration`, like a worksheet. */
+    createDeadlineMs: 270_000,
+    /** Length of the explanation asked for when a topic has no material (characters). */
+    studyTextMin: 2_500,
+    studyTextTarget: 5_000,
+    /** A shorter explanation is not worth generating from. */
+    studyTextAccepted: 800,
+  },
   /** Completing the answers of a teacher's own question (`completeAnswers.ts`). */
   answerCompletion: {
     /** Maximum characters of topic material sent with one question; one call, so like a worksheet. */

@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { Button, EmptyState } from '@testmaker/ui'
 import { t } from '@testmaker/core/i18n'
 import { BulkGenerate } from '@/components/BulkGenerate'
@@ -15,22 +14,12 @@ import { pageAccount } from '@/lib/user'
 export const dynamic = 'force-dynamic'
 
 /**
- * Home: a signpost to classes, not the library tree. The last opened class
- * (`RememberClass`) is offered at the top as "continue", above the overview of
- * all classes — the teacher always sees where she is and can go elsewhere.
- * Old links with `?vse=1` (which used to suppress a redirect) simply land here.
+ * The library's front page: a signpost to classes, not the library tree. The
+ * last opened class (`RememberClass`) is offered at the top as "continue",
+ * above the overview of all classes — the teacher always sees where she is
+ * and can go elsewhere.
  */
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ grade?: string }>
-}) {
-  const { grade } = await searchParams
-  // The old library address with the grade in the query (`/?grade=<id>`)
-  // leads to its new class page — otherwise old links from the UI and those
-  // saved in the browser would break. The class page itself checks it exists.
-  if (grade) redirect(`/tridy/${encodeURIComponent(grade)}`)
-
+export default async function ClassesPage() {
   const account = await pageAccount()
   const tree = await loadLibraryTree(account)
   const canEdit = roleCanEdit(account.role)

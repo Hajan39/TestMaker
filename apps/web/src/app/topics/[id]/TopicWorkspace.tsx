@@ -21,6 +21,7 @@ import { announceGeneration } from '@/components/GenerationStatus'
 import { ClaudeCodeImport } from '@/components/ClaudeCodeImport'
 import { InlineName } from '@/components/InlineName'
 import type { GroupMaterial } from '@/components/MaterialRow'
+import { GenerateAfterUpload } from '@/components/GenerateAfterUpload'
 import {
   MaterialsStrip,
   TopicManagePanel,
@@ -117,6 +118,8 @@ export function TopicWorkspace({
   // text that is not ready yet — so the button waits until the strip reports
   // it is idle.
   const [materialsUploading, setMaterialsUploading] = useState(false)
+  // Generate as soon as an upload is saved, with the settings shown in the card.
+  const [generateAfterUpload, setGenerateAfterUpload] = useState(false)
 
   // Generation only runs while the page is open — closing or reloading cuts
   // it off, so the browser asks first.
@@ -238,6 +241,15 @@ export function TopicWorkspace({
     }
   }
 
+  const afterUploadOption =
+    ai.configured && canEdit ? (
+      <GenerateAfterUpload
+        checked={generateAfterUpload}
+        disabled={generating || materialsUploading}
+        onChange={setGenerateAfterUpload}
+      />
+    ) : null
+
   return (
     <div
       className="space-y-5"
@@ -312,7 +324,7 @@ export function TopicWorkspace({
           title={t('library:topicWorkspace.emptyTitle')}
           hint={t('library:topicWorkspace.emptyHint')}
           action={
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <Button
                 onClick={() => {
                   setRevealed(true)
@@ -330,6 +342,7 @@ export function TopicWorkspace({
               >
                 {t('library:topicWorkspace.writeQuestion')}
               </Button>
+              {afterUploadOption ? <div className="flex basis-full justify-center">{afterUploadOption}</div> : null}
             </div>
           }
         />
@@ -427,6 +440,10 @@ export function TopicWorkspace({
           materials={materials}
           topicManage={topicManage}
           onBusyChange={setMaterialsUploading}
+          uploadOption={afterUploadOption}
+          onUploaded={() => {
+            if (generateAfterUpload && ai.configured && !generating && chosenTypes.length > 0) void generate()
+          }}
         />
       </div>
 

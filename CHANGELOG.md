@@ -6,6 +6,16 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Přehled a asistent.** Úvodní stránka je nově Přehled: do pole se napíše,
+  jaký test je potřeba, a asistent ho připraví a otevře v editoru. Bere hotové
+  otázky z banky a dopíše jen ty chybějící; test je soukromý, dokud ho autorka
+  nenasdílí. K tématu bez materiálů nejdřív nabídne připravit otázky: AI napíše
+  výklad, uloží ho do tématu jako materiál a otázky z něj mají v testu štítek
+  „ověř". Pod tím jsou počty vlastní práce a poslední testy. Ročníky se
+  přesunuly na `/rocniky`, staré odkazy fungují dál.
+- **Otázky hned po nahrání.** Při nahrávání materiálu do tématu i při
+  hromadném importu jde zaškrtnout „Rovnou vygenerovat otázky". Použije se
+  běžné nastavení (10 otázek, různá obtížnost); ve výchozím stavu je to vypnuté.
 - **Vzorce v zadání.** Zlomky a odmocniny se tisknou pod sebou a s pruhem
   (zápis `{1}/{2}`, `√{16}`), ve Wordu jako upravitelné rovnice. V editoru
   otázky je lišta „Vzorce a znaky" se znaménky, indexy, řeckými a cizími

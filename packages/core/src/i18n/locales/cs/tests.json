@@ -520,5 +520,90 @@
       "weak": "žáci v ní chybují",
       "easy": "umí ji skoro všichni"
     }
+  },
+  "assistant": {
+    "title": "Co dnes potřebuješ připravit?",
+    "label": "Zadání testu",
+    "placeholder": "Např. Vytvoř test se třemi otázkami na téma ptáci pro 5. třídu. Zaměř se na dravce a pěvce.",
+    "hint": "Zadání čte služba AI, nepiš do něj jména žáků.",
+    "submit": "Vytvořit test",
+    "shortcut": "Ctrl + Enter",
+    "examples": "Zkus třeba:",
+    "example": {
+      "plain": "Vytvoř test s 10 otázkami na téma {{topic}} ({{grade}}).",
+      "short": "Potřebuji krátký test na téma {{topic}} ({{grade}}).",
+      "hard": "Vytvoř náročnější test na téma {{topic}} ({{grade}})."
+    },
+    "reading": "Čtu zadání…",
+    "making": "Připravuji test…",
+    "writingText": "Píšu výklad k tématu…",
+    "progress": "Připravené otázky: {{done}} z {{total}}. Může to trvat i pár minut.",
+    "summary": {
+      "count_one": "{{count}} otázka",
+      "count_few": "{{count}} otázky",
+      "count_other": "{{count}} otázek",
+      "difficulty": {
+        "1": "lehké",
+        "2": "střední",
+        "3": "těžké",
+        "mix": "různá obtížnost"
+      },
+      "variants": "varianty A a B",
+      "focus": "zaměření: {{focus}}"
+    },
+    "unclear": "Ze zadání nejde poznat, čeho se má test týkat. Doplň téma, třeba „test na savce pro 6. třídu“.",
+    "choose": {
+      "title": "Které téma myslíš?",
+      "none": "Žádné z nich, založit téma {{name}}"
+    },
+    "empty": {
+      "title": "K tématu zatím není z čeho test udělat",
+      "titleSome": "Hotových otázek je k tématu málo",
+      "topics": "Chybí text i otázky: {{topics}}.",
+      "newTopic": "Téma {{name}} v knihovně není.",
+      "offer": "Nejdřív můžu připravit otázky: AI napíše krátký výklad z obecných znalostí, uloží ho do tématu a udělá z něj otázky. V testu budou označené „ověř“, ať je zkontroluješ.",
+      "grade": "Kam téma zařadit",
+      "gradePlaceholder": "Vyber ročník",
+      "noGrades": "Nejdřív založ předmět a ročník, ať je kam téma uložit.",
+      "openGrades": "Otevřít Ročníky",
+      "confirm": "Připravit otázky a test",
+      "onlyReady_one": "Použít jen {{count}} hotovou",
+      "onlyReady_few": "Použít jen {{count}} hotové",
+      "onlyReady_other": "Použít jen {{count}} hotových",
+      "upload": "Nahrát vlastní materiál"
+    },
+    "done": "Test je připravený. Než ho použiješ, projdi si ho.",
+    "doneFewer": "Podařilo se připravit jen {{count}} z {{requested}} otázek. Zbytek můžeš doplnit ručně.",
+    "failed": "Test se nepodařilo vytvořit.",
+    "textFileName": "Výklad od AI – ověř ({{id}}).txt",
+    "off": {
+      "title": "Tvorba testu ze zadání není zapnutá",
+      "action": "Sestavit test ručně"
+    },
+    "errors": {
+      "brief": "Napiš zadání dlouhé nejvýš {{max}} znaků.",
+      "running": "Tenhle test se už připravuje. Chvíli počkej, objeví se v seznamu testů.",
+      "timedOut": "AI neodpověděla včas a test nevznikl. Zkus to za chvíli znovu, nebo chtěj méně otázek.",
+      "interrupted": "Spojení se přerušilo. Podívej se do seznamu testů, jestli test nevznikl, nebo to zkus znovu.",
+      "generationStopped": "Asistent nedokončil přípravu testu.",
+      "nothing": "Z materiálů k tématu nevznikla žádná použitelná otázka. Zkus zadání napsat obecněji, nebo do tématu přidej další materiál."
+    }
+  },
+  "home": {
+    "metaTitle": "Přehled – TestMaker",
+    "title": "Přehled",
+    "stats": "Moje práce",
+    "tests": "testů celkem",
+    "testsRecent": "nových testů za {{days}} dní",
+    "editedRecent": "upravených testů za {{days}} dní",
+    "questions": "otázek ode mě",
+    "recent": "Poslední testy",
+    "all": "Všechny testy",
+    "edited": "upraveno {{date}}",
+    "created": "vytvořeno {{date}}",
+    "questionCount_one": "{{count}} otázka",
+    "questionCount_few": "{{count}} otázky",
+    "questionCount_other": "{{count}} otázek",
+    "none": "Zatím tu žádný tvůj test není."
   }
 }

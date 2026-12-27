@@ -190,7 +190,7 @@ export function BankPanel({
               title={t('tests:bank.empty')}
               action={
                 <Button asChild variant="outline">
-                  <Link href="/">{t('tests:bank.openLibrary')}</Link>
+                  <Link href="/rocniky">{t('tests:bank.openLibrary')}</Link>
                 </Button>
               }
             />

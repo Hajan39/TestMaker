@@ -74,6 +74,11 @@ export function wordSimilarity(a: string[], b: string[]): number {
   return (covered(a, b) + covered(b, a)) / 2
 }
 
+/** How many words of `wanted` the text words contain, in any inflected form (both from `contentWords`). */
+export function countSharedWords(wanted: string[], text: string[]): number {
+  return wanted.filter((word) => text.some((other) => sameWord(word, other))).length
+}
+
 /** Set of n-grams (4 words by default) — robust against reordered paragraphs. */
 export function shingles(text: string, size = 4): Set<string> {
   const tokens = tokenize(text)
