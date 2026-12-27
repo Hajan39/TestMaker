@@ -19,12 +19,22 @@ export const deckThemeSchema = z.object({
   bodyFont: z.string().max(60).default('Calibri'),
   /** `data:` address of the logo with its size in pixels. */
   logo: z
-    .object({ data: z.string().regex(/^data:image\/(png|jpeg);base64,/), width: z.number().positive(), height: z.number().positive() })
+    .object({ data: z.string().regex(/^data:image\/(png|jpeg);base64,./), width: z.number().positive(), height: z.number().positive() })
     .nullable()
     .default(null),
 })
 export type DeckTheme = z.infer<typeof deckThemeSchema>
 export type DeckThemeInput = z.input<typeof deckThemeSchema>
+
+/**
+ * How much smaller a font has to be to take the room Calibri takes: the sizes
+ * and length limits of slides are measured with Calibri.
+ */
+const FONT_SCALE: Record<string, number> = { calibri: 1, arial: 0.9, tahoma: 0.88, 'segoe ui': 0.9, 'trebuchet ms': 0.9, verdana: 0.78 }
+
+/** An unknown font is taken for a wide one. */
+export const fontScale = (theme: DeckTheme): number =>
+  Math.min(...[theme.headingFont, theme.bodyFont].map((font) => FONT_SCALE[font.toLowerCase()] ?? 0.8))
 
 /** Until a school has its own: the colours of the app. */
 export const DEFAULT_DECK_THEME: DeckTheme = deckThemeSchema.parse({ name: 'TestMaker', brand: '#0d7355', accent: '#e8a33d' })

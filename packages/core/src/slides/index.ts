@@ -2,10 +2,13 @@ import JSZip from 'jszip'
 import { t } from '../i18n'
 import { defineMasters, drawSlide, HEIGHT, MASTER, PANEL, WIDTH } from './components'
 import { deckSchema, type DeckInput, type Slide } from './schema'
-import { DEFAULT_DECK_THEME, palette, type DeckTheme } from './theme'
+import { DEFAULT_DECK_THEME, fontScale, palette, type DeckTheme } from './theme'
 
 export * from './schema'
 export * from './theme'
+
+/** Pixels per inch below which a logo is visibly blurred on a projector. */
+const LOGO_MIN_DPI = 80
 
 /** A presentation the teacher can keep editing in PowerPoint, as PPTX bytes. */
 export async function renderDeck(input: DeckInput, theme: DeckTheme = DEFAULT_DECK_THEME): Promise<Uint8Array> {
@@ -24,7 +27,8 @@ export async function renderDeck(input: DeckInput, theme: DeckTheme = DEFAULT_DE
   cover.addText(deck.title, { placeholder: 'title' })
   cover.addText([deck.subtitle, deck.school].filter(Boolean).join('  ·  ') || ' ', { placeholder: 'subtitle' })
   if (theme.logo) {
-    const scale = Math.min((PANEL - 1) / theme.logo.width, 3 / theme.logo.height)
+    // A small logo from a website is not blown up until it blurs.
+    const scale = Math.min((PANEL - 1) / theme.logo.width, 3 / theme.logo.height, 1 / LOGO_MIN_DPI)
     const [w, h] = [theme.logo.width * scale, theme.logo.height * scale]
     cover.addImage({ data: theme.logo.data, x: WIDTH - (PANEL + w) / 2, y: (HEIGHT - h) / 2, w, h, altText: deck.school })
   }
@@ -36,7 +40,7 @@ export async function renderDeck(input: DeckInput, theme: DeckTheme = DEFAULT_DE
     const slide = drawSlide(pptx, content, theme, section)
     if (notes) slide.addNotes(notes)
   }
-  return withPalette((await pptx.write({ outputType: 'uint8array' })) as Uint8Array, theme)
+  return withTheme((await pptx.write({ outputType: 'uint8array' })) as Uint8Array, theme)
 }
 
 /** What the teacher says, the answer to a question, and where the slide comes from. */
@@ -55,8 +59,8 @@ function speakerNotes(content: Slide): string {
     .join('\n\n')
 }
 
-/** The library always writes the Office palette; this puts the school's in its place. */
-async function withPalette(file: Uint8Array, theme: DeckTheme): Promise<Uint8Array> {
+/** The library always writes the Office palette; this puts the school's in its place and fits the text to its font. */
+async function withTheme(file: Uint8Array, theme: DeckTheme): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(file)
   const colors = Object.entries({ ...palette(theme), hlink: theme.brand, folHlink: theme.brand })
   const scheme = `<a:clrScheme name="${escapeXml(theme.name)}">${colors
@@ -65,6 +69,13 @@ async function withPalette(file: Uint8Array, theme: DeckTheme): Promise<Uint8Arr
   for (const path of Object.keys(zip.files).filter((name) => /^ppt\/theme\/theme\d+\.xml$/.test(name))) {
     const xml = await zip.file(path)!.async('string')
     zip.file(path, xml.replace(/<a:clrScheme[\s\S]*?<\/a:clrScheme>/, () => scheme))
+  }
+  const scale = fontScale(theme)
+  if (scale !== 1) {
+    for (const path of Object.keys(zip.files).filter((name) => /^ppt\/(slides|slideLayouts)\/[^/]+\.xml$/.test(name))) {
+      const xml = await zip.file(path)!.async('string')
+      zip.file(path, xml.replace(/(<a:(?:rPr|defRPr|endParaRPr)\b[^>]*? sz=")(\d+)"/g, (_, start: string, size: string) => `${start}${Math.round((Number(size) * scale) / 100) * 100}"`))
+    }
   }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
 }

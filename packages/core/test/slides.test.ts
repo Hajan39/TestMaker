@@ -62,6 +62,28 @@ describe('renderDeck', () => {
     }
   })
 
+  it('keeps both the logo and the picture of a slide', async () => {
+    const image = { data: `data:image/png;base64,${PIXEL}`, width: 1, height: 1 }
+    const theme = deckThemeSchema.parse({ name: 'x', brand: '#01608e', accent: '#ed942e', logo: image })
+    const file = await renderDeck({ title: 'Savci', slides: [{ kind: 'points', title: 'Liška', items: ['Šelma'], image: { ...image, alt: 'Liška', credit: 'Foto: škola' } }] }, theme)
+    const zip = await JSZip.loadAsync(file)
+    const pictures = await Promise.all(zip.file(/^ppt\/media\/.+/).map(async (entry) => (await entry.async('uint8array')).length))
+    expect(pictures.filter((size) => size > 0)).toHaveLength(2)
+  })
+
+  it('a wide font is set smaller, so the text still fits', async () => {
+    const sizes = async (bodyFont: string) => {
+      const file = await renderDeck(DECK, deckThemeSchema.parse({ name: 'x', brand: '#01608e', accent: '#ed942e', bodyFont }))
+      const xml = await (await JSZip.loadAsync(file)).file('ppt/slides/slide4.xml')!.async('string')
+      return [...xml.matchAll(/ sz="(\d+)"/g)].map((match) => Number(match[1]))
+    }
+    const calibri = await sizes('Calibri')
+    const scaled = (scale: number) => calibri.map((size) => Math.round((size * scale) / 100) * 100)
+    expect(calibri.length).toBeGreaterThan(0)
+    expect(await sizes('Tahoma')).toEqual(scaled(0.88))
+    expect(await sizes('Neznámé písmo')).toEqual(scaled(0.8))
+  })
+
   it('refuses more than fits a slide', async () => {
     const items = Array.from({ length: 7 }, () => 'Bod')
     const refused = (slide: DeckInput['slides'][number]) => expect(renderDeck({ ...DECK, slides: [slide] })).rejects.toThrow()

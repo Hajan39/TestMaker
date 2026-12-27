@@ -27,7 +27,7 @@ export const slideOriginSchema = z.discriminatedUnion('kind', [
 
 const imageSchema = z.object({
   /** `data:image/png;base64,…` or JPEG */
-  data: z.string().regex(/^data:image\/(png|jpeg);base64,/),
+  data: z.string().regex(/^data:image\/(png|jpeg);base64,./),
   width: z.number().positive(),
   height: z.number().positive(),
   alt: line(200),
