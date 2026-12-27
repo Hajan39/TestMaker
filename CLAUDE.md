@@ -150,7 +150,12 @@ ho najednou až na konci, soukromý; při chybě žádný test nevznikne. Výkla
 z obecných znalostí smí model napsat jen po souhlasu učitelky a uloží se jako
 materiál, takže i tyto otázky mají citaci; v testu dostanou `needsCheck`.
 Z dřívějšího testu (`likeTestId`, jen vlastní, ne sdílený) se přebírá stavba,
-nikdy otázky ani jejich verze. Text
+nikdy otázky ani jejich verze.
+
+**Úprava testu pomocí AI je jen návrh.** `lib/testEdit.ts` test nečte ani
+nezapisuje: dostane id otázek z editoru, vrátí seznam změn a nové otázky uloží
+do banky jako každé generování. Do rozpracovaného testu je vloží až potvrzení
+v `AiEditDialog` a uloží je běžné Uložit se svými kontrolami. Text
 zadání se nikde neukládá ani neloguje.
 
 **Generuje se ze skupiny, ne ze souboru.** Vstupem generování je téma se všemi

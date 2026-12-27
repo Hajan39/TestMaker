@@ -27,7 +27,7 @@ import { inSchool, type Scope } from '@/lib/user'
 import { newId } from '@/lib/ids'
 import { MIN_GENERATE_CHARS } from '@/lib/materials'
 import { loadActivePromptRules } from '@/lib/promptRules'
-import { insertQuestions, loadAvoidPrompts, loadStyleSample, questionPrompt, toQuestion } from './questions'
+import { insertQuestions, loadAvoidPrompts, loadQuestion, loadStyleSample, questionPrompt, toQuestion } from './questions'
 import { expireStaleJobs } from './jobs'
 import { t } from '@testmaker/core/i18n'
 import { loadWeakSpots } from './results'
@@ -211,6 +211,8 @@ export async function generateForTopic(
     onSaved?: (info: { created: number; questions: Question[] }) => void | Promise<void>
     /** What to concentrate on within the topic, in the teacher's words. */
     emphasis?: string
+    /** Writes for another class than the topic's („4. ročník“). */
+    gradeName?: string
     /** Fake generation for tests; the app never passes it. */
     generate?: typeof generateQuestions
     /**
@@ -244,7 +246,7 @@ export async function generateForTopic(
       text: source.text,
       topicName: source.topicName,
       subjectName: source.subjectName,
-      gradeName: source.gradeName || null,
+      gradeName: options.gradeName ?? (source.gradeName || null),
       count: wanted,
       types: params.types,
       difficulty: params.difficulty,
@@ -348,7 +350,11 @@ interface RegenerationContext {
  * rules). Shared by `regenerateQuestion` and `createVariant` so the checks
  * aren't repeated in two places.
  */
-async function loadRegenerationContext(scope: Scope, questionId: string): Promise<RegenerationContext> {
+async function loadRegenerationContext(
+  scope: Scope,
+  questionId: string,
+  { anyType = false }: { anyType?: boolean } = {},
+): Promise<RegenerationContext> {
   const [original] = await db
     .select()
     .from(questions)
@@ -361,7 +367,7 @@ async function loadRegenerationContext(scope: Scope, questionId: string): Promis
   const busy = await isTopicBusy(scope, topicId)
   if (busy) throw new Error(topicBusyMessage(busy.who))
 
-  if (!AI_QUESTION_TYPES.includes(original.type as (typeof AI_QUESTION_TYPES)[number])) {
+  if (!anyType && !AI_QUESTION_TYPES.includes(original.type as (typeof AI_QUESTION_TYPES)[number])) {
     throw new Error(t('generation:generation.typeNotGeneratable'))
   }
 
@@ -649,4 +655,53 @@ export async function convertQuestion(
     .limit(1)
   if (!row) throw new Error(t('generation:generation.replacementSaveFailed'))
   return toQuestion(row)
+}
+
+/**
+ * Writes a changed version of a question for a proposal: same knowledge, other
+ * type, difficulty or wording. The original stays as it is — whether the new
+ * one replaces it in a test is up to the teacher. `null` = the model gave
+ * nothing usable; provider trouble throws.
+ */
+export async function reviseQuestion(
+  scope: Scope,
+  questionId: string,
+  change: { type: AiQuestionType; difficulty: 1 | 2 | 3; instruction: string; gradeName?: string },
+  options: { signal?: AbortSignal } = {},
+): Promise<Question | null> {
+  const { original, topicId, source, avoid, schoolRules } = await loadRegenerationContext(scope, questionId, {
+    // An image to label cannot be written by the model, but it can be turned into another type.
+    anyType: true,
+  })
+  const originalSummary = summaryOf(original)
+  // The same thing is asked on purpose, so the original must not count as a repeat.
+  const result = await generateQuestions(
+    {
+      text: source.text,
+      topicName: source.topicName,
+      subjectName: source.subjectName,
+      gradeName: change.gradeName ?? (source.gradeName || null),
+      count: 1,
+      types: [change.type],
+      difficulty: change.difficulty,
+      avoid: avoid.filter((summary) => summary !== originalSummary),
+      schoolRules,
+      ...(original.sourceQuote?.trim() ? { focus: original.sourceQuote } : {}),
+      revisionOf: { originalSummary, instruction: change.instruction },
+    },
+    { signal: options.signal, onCall: callRecorder(scope, 'otazky') },
+  )
+  const generated = result.questions[0]
+  if (!generated || generated.type !== change.type) return null
+  const revised = { ...generated, difficulty: change.difficulty }
+  // Handed back word for word: that is no proposal.
+  if (questionSummary(revised) === originalSummary && change.difficulty === original.difficulty) return null
+  const [id] = await insertQuestions(scope, [revised], {
+    topicId,
+    source: 'ai',
+    // Only another difficulty makes an easier or harder version of the original.
+    variantOf: change.difficulty === original.difficulty ? null : (original.variantOf ?? original.id),
+  })
+  if (result.models[0]) await db.update(questions).set({ model: result.models[0] }).where(eq(questions.id, id!))
+  return loadQuestion(scope, id!)
 }
