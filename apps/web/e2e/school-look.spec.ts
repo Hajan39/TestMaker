@@ -54,7 +54,8 @@ test('a manager sets colours and a logo, sees them on paper and finds them in a 
   const preview = page.getByTestId('school-look-preview')
   await expect(preview.getByRole('heading', { name: 'Opakování' })).toHaveCSS('color', 'rgb(1, 96, 142)')
   await expect(preview.locator('[data-slot="paper-logo"]')).toBeVisible()
-  await page.getByRole('button', { name: 'Uložit', exact: true }).click()
+  // Enter in a field saves too; the button lies under the badge of the development server here.
+  await brand.press('Enter')
   await expect(page.getByTestId('toast-look-saved')).toBeVisible()
   await expect(page.getByTestId('school-look-status')).toHaveAttribute('data-set', 'true')
 
