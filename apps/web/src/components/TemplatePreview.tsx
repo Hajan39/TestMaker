@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { t } from '@testmaker/core/i18n'
+import type { TemplateConfig } from '@testmaker/core/schema'
 import { Delayed, LoadingPaper, cn } from '@testmaker/ui'
 
 /**
@@ -18,6 +19,7 @@ export function TemplatePreview({
   graded = true,
   className,
   decorative = false,
+  config,
 }: {
   templateId: string
   graded?: boolean
@@ -27,11 +29,16 @@ export function TemplatePreview({
    * button itself says which template it is.
    */
   decorative?: boolean
+  /** The template's settings: once the school's look in them changes, the browser must not show the old picture from its cache. */
+  config: TemplateConfig
 }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const src = `/api/templates/${templateId}/preview${graded ? '' : '?graded=0'}`
+  const { theme, header, schoolLook } = config
+  const version = schoolLook === 'set' ? [theme.accent, theme.accentSoft, header.logo?.assetId].join() : null
+  const query = new URLSearchParams({ ...(graded ? {} : { graded: '0' }), ...(version ? { v: version } : {}) }).toString()
+  const src = `/api/templates/${templateId}/preview${query ? `?${query}` : ''}`
 
   useEffect(() => {
     const wrap = wrapRef.current

@@ -11,7 +11,6 @@ import {
   resolveTestItemQuestion,
   serializeQuestionSnapshot,
   serializePuzzleSnapshot,
-  templateConfigSchema,
   templatesFor,
   type RenderableTest,
   type ResolvedTestItem,
@@ -21,12 +20,10 @@ import {
 } from '@testmaker/core/schema'
 import {
   db,
-  assets,
   grades,
   puzzles,
   questions,
   subjects,
-  templates,
   testItems,
   tests,
   topics,
@@ -48,7 +45,9 @@ import { newId } from './ids'
 import { callRecorder } from './aiUsage'
 import { toQuestion } from './questions'
 import { toPuzzle } from './puzzles'
+import { loadAssetData } from './assets'
 import { loadGradeScale } from './schools'
+import { loadTemplate, loadTemplates, templateImages } from './templates'
 
 /**
  * A test is private: its author sees it and, if she shares it (`visibility`),
@@ -126,21 +125,6 @@ export async function loadTestGradeOptions(scope: Scope, kind: TestKind = 'pisem
     .where(and(visibleTest(scope, tests), eq(tests.kind, kind)))
     .orderBy(asc(subjects.position), asc(subjects.name), asc(grades.position), asc(grades.name))
   return rows.map((row) => ({ id: row.id, label: `${row.subjectName} · ${row.gradeName}` }))
-}
-
-export async function loadTemplates(scope: Scope): Promise<Template[]> {
-  const rows = await db
-    .select()
-    .from(templates)
-    .where(inSchool(scope, templates))
-    .orderBy(asc(templates.position), asc(templates.name))
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    config: templateConfigSchema.parse(row.config),
-    builtIn: row.builtIn,
-  }))
 }
 
 export async function loadTest(scope: Scope, testId: string): Promise<Test | null> {
@@ -473,24 +457,16 @@ export function numberedQuestions(test: Test, items: ResolvedTestItem[]): Number
   }))
 }
 
-/** Images used in the test as data URLs — react-pdf embeds them directly. */
-async function loadAssets(scope: Scope, items: ResolvedTestItem[]): Promise<Record<string, string>> {
-  const ids = new Set<string>()
+/** Images the test prints: those in its questions and the template's own. */
+function printedImages(items: ResolvedTestItem[], template: Template): Set<string> {
+  const ids = new Set(templateImages(template))
   for (const item of items) {
     for (const block of item.question?.blocks ?? []) {
       if (block.kind === 'image') ids.add(block.assetId)
     }
     if (item.question?.type === 'label_image') ids.add(item.question.payload.assetId)
   }
-  if (ids.size === 0) return {}
-
-  const rows = await db
-    .select()
-    .from(assets)
-    .where(and(inSchool(scope, assets), inArray(assets.id, [...ids])))
-  return Object.fromEntries(
-    rows.map((row) => [row.id, `data:${row.mimeType};base64,${Buffer.from(row.data).toString('base64')}`]),
-  )
+  return ids
 }
 
 /**
@@ -537,29 +513,19 @@ export async function loadRenderableTest(
   const test = await loadTest(scope, testId)
   if (!test) return null
 
-  const [templateRow] = await db
-    .select()
-    .from(templates)
-    .where(and(inSchool(scope, templates), eq(templates.id, test.templateId)))
-    .limit(1)
-  if (!templateRow) return null
+  const template = await loadTemplate(scope, test.templateId)
+  if (!template) return null
 
   const items = await loadTestItems(scope, testId, { ownerId: test.ownerId })
 
   return {
     test,
-    template: {
-      id: templateRow.id,
-      name: templateRow.name,
-      description: templateRow.description,
-      config: templateConfigSchema.parse(templateRow.config),
-      builtIn: templateRow.builtIn,
-    },
+    template,
     items,
     variant: options.variant,
     withKey: options.withKey,
     filled: options.filled ?? false,
-    assets: await loadAssets(scope, items),
+    assets: await loadAssetData(scope, printedImages(items, template)),
     gradeScale: (await loadGradeScale(scope)).scale,
   }
 }

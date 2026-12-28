@@ -60,6 +60,8 @@ dělá: nahrávají se materiály, generují otázky, upravují se a vybírají 
 - **Šablony jako nastavení.** Vzhled testu je uložený jako data, ne jako kód.
   Náhled šablony je skutečná stránka PDF z téhož rendereru, který dělá i hotový
   test.
+- **Barvy a logo školy.** Správce je nastaví jednou a použijí je šablony „Barvy
+  školy" pro písemky i pracovní listy.
 
 ## Rychlý start
 

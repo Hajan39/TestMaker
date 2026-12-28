@@ -126,6 +126,8 @@ export interface TableOptions {
   padding?: number
   /** Centre the table (and the text of its cells vertically) — letter grids. */
   centered?: boolean
+  /** Centre the content of the cells vertically only. */
+  middle?: boolean
 }
 
 function cellBorders(frame: NonNullable<Cell['border']>, color: string): string {
@@ -141,7 +143,7 @@ function cellBorders(frame: NonNullable<Cell['border']>, color: string): string 
  * rule exist Word's choice between them is hard to predict.
  */
 export function table(rows: Cell[][], options: TableOptions): string {
-  const { widths, border = 'thin', color = '#666666', rowHeight, exactHeight = false, padding, centered = false } = options
+  const { widths, border = 'thin', color = '#666666', rowHeight, exactHeight = false, padding, centered = false, middle = centered } = options
   const margin = (side: string) => `<w:${side} w:w="${twips(padding ?? 0)}" w:type="dxa"/>`
   const tableProps =
     `<w:tblW w:w="${twips(widths.reduce((sum, width) => sum + width, 0))}" w:type="dxa"/>` +
@@ -164,7 +166,7 @@ export function table(rows: Cell[][], options: TableOptions): string {
           (span > 1 ? `<w:gridSpan w:val="${span}"/>` : '') +
           cellBorders(cell.border ?? border, color) +
           (cell.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${hex(cell.shade)}"/>` : '') +
-          (centered ? '<w:vAlign w:val="center"/>' : '')
+          (middle ? '<w:vAlign w:val="center"/>' : '')
         return `<w:tc><w:tcPr>${cellProps}</w:tcPr>${cell.content || '<w:p/>'}</w:tc>`
       })
       return `<w:tr><w:trPr>${rowProps}</w:trPr>${cells.join('')}</w:tr>`

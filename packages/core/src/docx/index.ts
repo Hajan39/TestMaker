@@ -18,6 +18,8 @@ import {
   cryptogramPhraseCells,
   displayOrder,
   formatPoints,
+  HEADER_LOGO_GAP,
+  headerLogoSize,
   numberedBlanks,
   offeredLabels,
   placedEntries,
@@ -137,6 +139,19 @@ const lineLength = (ctx: Context): number => Math.floor(ctx.width / (ctx.config.
 const writeLine = (ctx: Context, label: string): string =>
   `${label}\u00A0${'_'.repeat(Math.max(10, lineLength(ctx) - label.length - 1))}`
 
+/** The title with the school's logo on its left — a frameless table, the one side-by-side layout every program draws. */
+function besideLogo(ctx: Context, logo: string, logoWidth: number, heading: string): string {
+  const width = logoWidth + HEADER_LOGO_GAP
+  // Under a centred title an empty column of the same width keeps it in the middle of the page.
+  const balance = ctx.config.header.title.align === 'center' ? [width] : []
+  return table([[{ content: paragraph(logo, { line: 1 }) }, { content: heading }, ...balance.map(() => ({}))]], {
+    widths: [width, ctx.width - width * (1 + balance.length), ...balance],
+    border: 'none',
+    padding: 0,
+    middle: true,
+  })
+}
+
 function header(ctx: Context, test: RenderableTest['test'], title: string, total: number): string[] {
   const { header: style, theme } = ctx.config
   const values: Record<string, string> = {
@@ -156,17 +171,19 @@ function header(ctx: Context, test: RenderableTest['test'], title: string, total
     const line = '_'.repeat(Math.max(6, share - field.label.length - 4))
     return `${field.label}:\u00A0${value || line}`
   })
+  const heading = (after: number) =>
+    paragraph(
+      run(style.title.uppercase ? title.toUpperCase() : title, {
+        bold: true,
+        size: style.title.fontSize,
+        color: theme.accent,
+      }),
+      { align: style.title.align, after },
+    )
+  const logo = style.logo ? embed(ctx, style.logo.assetId, () => headerLogoSize(style.logo!.ratio)) : null
   return [
-    style.title.show
-      ? paragraph(
-          run(style.title.uppercase ? title.toUpperCase() : title, {
-            bold: true,
-            size: style.title.fontSize,
-            color: theme.accent,
-          }),
-          { align: style.title.align, after: 8 },
-        )
-      : '',
+    !style.title.show ? '' : logo ? besideLogo(ctx, logo, headerLogoSize(style.logo!.ratio).width, heading(0)) : heading(8),
+    style.title.show && logo ? gap(8) : '',
     style.title.show && style.scoreBox && test.graded
       ? paragraph(run(`${t('pdf:header.points', { total })}    ${t('pdf:header.grade')}`, { size: 8 }), {
           align: 'right',
@@ -268,16 +285,27 @@ function questionView(ctx: Context, item: ResolvedTestItem, question: Question, 
   ]
 }
 
+type Size = { width: number; height: number }
+
+/** Stores an image in the package; `fit` turns its pixels into points. `null` when it cannot be read. */
+function embed(ctx: Context, assetId: string, fit: (pixels: Size) => Size): string | null {
+  const source = /^data:image\/(png|jpeg|gif);base64,(.+)$/.exec(ctx.assets[assetId] ?? '')
+  const pixels = source ? imageSize(Buffer.from(source[2]!, 'base64')) : null
+  if (!source || !pixels) return null
+  ctx.media.push({ extension: source[1]!, base64: source[2]! })
+  const { width, height } = fit(pixels)
+  return image(ctx.media.length, width, height)
+}
+
 /** An image `widthPercent` of the column wide, or a visible notice when it cannot be shown. */
 function picture(ctx: Context, assetId: string, widthPercent: number): string {
-  const source = /^data:image\/(png|jpeg|gif);base64,(.+)$/.exec(ctx.assets[assetId] ?? '')
-  const size = source ? imageSize(Buffer.from(source[2]!, 'base64')) : null
-  if (!source || !size) {
-    return paragraph(run(t('pdf:question.imageMissing'), { size: SMALL, color: '#aa3333' }), { before: 6 })
-  }
-  const scale = Math.min((ctx.width * widthPercent) / 100 / size.width, IMAGE_MAX_HEIGHT / size.height)
-  ctx.media.push({ extension: source[1]!, base64: source[2]! })
-  return paragraph(image(ctx.media.length, size.width * scale, size.height * scale), { before: 6, line: 1 })
+  const embedded = embed(ctx, assetId, (pixels) => {
+    const scale = Math.min((ctx.width * widthPercent) / 100 / pixels.width, IMAGE_MAX_HEIGHT / pixels.height)
+    return { width: pixels.width * scale, height: pixels.height * scale }
+  })
+  return embedded
+    ? paragraph(embedded, { before: 6, line: 1 })
+    : paragraph(run(t('pdf:question.imageMissing'), { size: SMALL, color: '#aa3333' }), { before: 6 })
 }
 
 /** Image or table between the prompt and the answer space. */

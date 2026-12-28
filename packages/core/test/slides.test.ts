@@ -4,7 +4,8 @@ import JSZip from 'jszip'
 import { JSDOM } from 'jsdom'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { extractPptx } from '../src/extract'
-import { contrast, deckSchema, deckThemeSchema, DEFAULT_DECK_THEME, droppedSlides, palette, renderDeck, textOn, type DeckInput } from '../src/slides'
+import { contrast } from '../src/schema/colors'
+import { deckSchema, deckThemeSchema, DEFAULT_DECK_THEME, droppedSlides, palette, renderDeck, textOn, type DeckInput } from '../src/slides'
 
 beforeAll(() => {
   globalThis.DOMParser = new JSDOM().window.DOMParser

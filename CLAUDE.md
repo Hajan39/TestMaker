@@ -97,6 +97,15 @@ dekorace okrajů). Výchozí `theme` je černobílá písemka; barvy tématu jso
 data šablony a tisknou se, proto smějí být na papíře i v náhledu přímo.
 Dekorace kreslí PDF i náhled z jednoho seznamu `pdf/decorations.ts`.
 
+**Vzhled školy je nastavení, ne nová šablona.** Dvě barvy a logo zadá správce ve
+Správě → Vzhled (`schools.look`, tvar `schoolLookSchema`). Do šablon označených
+`schoolLook` je dosadí jedině `applySchoolLook()` při načtení v `lib/templates.ts`,
+takže PDF, Word i náhled dostanou hotový `config` a o škole nevědí. Dokud škola
+vzhled nemá, šablony se nenabízejí; test, který je už používá, se vytiskne
+černobíle. Ovládání aplikace barvy školy nepřebírá: značková zelená znamená
+i správnou odpověď. Logo je v tabulce `assets` a hlídá ho i denní úklid
+nepoužitých obrázků.
+
 **Vykreslení PDF patří do core.** `renderTestToBuffer` v `packages/core/src/pdf/node.ts`
 provádí registraci fontů i render nad touž instancí `@react-pdf/renderer`.
 Volat `renderToBuffer` z aplikace znamená druhou instanci a nenačtené fonty.

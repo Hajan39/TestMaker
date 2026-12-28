@@ -17,6 +17,7 @@ function playfulWorksheet(input: {
   description: string
   theme: Pick<TemplateTheme, 'accent' | 'accentSoft' | 'border' | 'radius' | 'decoration'>
   funFactLabel: string
+  schoolLook?: TemplateConfig['schoolLook']
 }): BuiltInTemplate {
   return {
     slug: input.slug,
@@ -24,6 +25,7 @@ function playfulWorksheet(input: {
     description: input.description,
     config: templateConfigSchema.parse({
       kind: 'pracovni_list',
+      schoolLook: input.schoolLook,
       theme: { ...input.theme, sectionBanner: true, numberBadge: true },
       page: { fontSize: 11.5, lineHeight: 1.5, marginTopMm: 18, marginBottomMm: 18, marginLeftMm: 18, marginRightMm: 18 },
       header: {
@@ -161,4 +163,37 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
       questionStyles: { true_false: { boxed: false }, table_fill: { boxed: false } },
     }),
   },
+  // The two in the school's colours come last: they are offered only once the
+  // school has its look, and the default template must not change with it.
+  {
+    slug: 'skola',
+    name: 'Barvy školy',
+    description: 'Klasická písemka v barvách školy, s logem v hlavičce a čísly v kolečkách.',
+    config: templateConfigSchema.parse({
+      schoolLook: 'unset',
+      theme: { radius: 4, numberBadge: true },
+      page: { fontSize: 10.5, marginTopMm: 15, marginBottomMm: 15, marginLeftMm: 18, marginRightMm: 15 },
+      header: {
+        show: true,
+        title: { show: true, fontSize: 18, align: 'left', uppercase: false },
+        fields: STANDARD_FIELDS,
+        scoreBox: true,
+        rule: true,
+      },
+      numbering: 'decimal',
+      showPoints: true,
+      footer: true,
+      sectionStyle: { fontSize: 12, rule: true, spacingBefore: 16 },
+      questionDefaults: { spacingBefore: 10, optionColumns: 1, answerLineHeight: 20, boxed: false },
+      questionStyles: {},
+    }),
+  },
+  playfulWorksheet({
+    slug: 'list-skola',
+    name: 'Barvy školy',
+    description: 'Pracovní list v barvách školy, s logem v hlavičce, vlnkami a barevnými nadpisy částí.',
+    schoolLook: 'unset',
+    theme: { accent: '#111111', accentSoft: '#f0f0f0', border: '#999999', radius: 8, decoration: 'waves' },
+    funFactLabel: 'Věděli jste?',
+  }),
 ]

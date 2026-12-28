@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { assets, db, questions, testItems, tests } from '@/db'
+import { assets, db, questions, schools, testItems, tests } from '@/db'
 import { newId } from '@/lib/ids'
 import { cleanupUnusedImages } from '@/lib/editionMaintenance'
 import { deleteQuestionsWithAssets, insertQuestions, loadQuestion } from '@/lib/questions'
@@ -89,7 +89,15 @@ describe('question images', () => {
     )
     const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString()
     for (const id of [unused, used]) await db.update(assets).set({ createdAt: old }).where(eq(assets.id, id))
+    // The logo of a school is used too, though no question knows about it.
+    const logo = await image()
+    await db.update(assets).set({ createdAt: old }).where(eq(assets.id, logo))
+    await db.update(schools).set({ look: { brand: '#01608e', accent: '#ed942e', logo: { assetId: logo, ratio: 1 } } })
     await cleanupUnusedImages()
+    expect(await exists(logo)).toBe(true)
+    await db.update(schools).set({ look: null })
+    await cleanupUnusedImages()
+    expect(await exists(logo)).toBe(false)
     expect(await Promise.all([unused, used, fresh].map(exists))).toEqual([false, true, true])
     await db.delete(questions).where(eq(questions.topicId, topicId))
   })

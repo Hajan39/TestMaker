@@ -12,6 +12,7 @@ import {
   WORKSHEET_LAYOUT,
   LABEL_IMAGE_WIDTH,
   RECORD_LINES,
+  headerLogoSize,
   imageHeight,
 } from './layout'
 import { mm } from './styles'
@@ -59,8 +60,9 @@ function estimateHeaderHeight(config: TemplateConfig, heading?: PrintHeading): n
   // marginBottom of the whole header (`View` in `Header`).
   let height = 12
   if (config.header.title.show) {
-    // Title line + marginBottom below it.
-    height += config.header.title.fontSize + 8
+    // Title line (or the logo beside it, if taller) + marginBottom below it.
+    const logo = config.header.logo ? headerLogoSize(config.header.logo.ratio).height : 0
+    height += Math.max(config.header.title.fontSize, logo) + 8
   }
   const description = heading?.description?.trim()
   if (description) {

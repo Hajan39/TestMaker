@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { assets, db } from '@/db'
 import type { AssetType } from './assetRules'
 import { newId } from './ids'
@@ -33,4 +33,17 @@ export async function loadAsset(scope: Scope, id: string): Promise<{ mimeType: s
     .where(and(inSchool(scope, assets), eq(assets.id, id)))
     .limit(1)
   return row ? { mimeType: row.mimeType, data: Buffer.from(row.data) } : null
+}
+
+/** Images as data URLs — what the PDF and Word renderers embed. */
+export async function loadAssetData(scope: Scope, ids: Iterable<string>): Promise<Record<string, string>> {
+  const wanted = [...new Set(ids)]
+  if (wanted.length === 0) return {}
+  const rows = await db
+    .select()
+    .from(assets)
+    .where(and(inSchool(scope, assets), inArray(assets.id, wanted)))
+  return Object.fromEntries(
+    rows.map((row) => [row.id, `data:${row.mimeType};base64,${Buffer.from(row.data).toString('base64')}`]),
+  )
 }

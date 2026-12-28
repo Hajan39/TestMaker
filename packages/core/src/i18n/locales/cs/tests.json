@@ -25,7 +25,9 @@
       "title": "Zatím tu není žádná šablona",
       "hint": "Bez šablony nejde test vytisknout. Dej vědět správci, ať ji přidá."
     },
-    "builtIn": "vestavěná"
+    "builtIn": "vestavěná",
+    "lookHint": "Šablony můžou mít i barvy a logo školy.",
+    "lookLink": "Nastavit vzhled školy"
   },
   "api": {
     "templateNotFound": "Šablona nenalezena",

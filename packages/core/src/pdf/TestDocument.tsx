@@ -1,4 +1,4 @@
-import { Circle, Document, Page, Path, Svg, Text, View } from '@react-pdf/renderer'
+import { Circle, Document, Image, Page, Path, Svg, Text, View } from '@react-pdf/renderer'
 import type { ReactNode } from 'react'
 import { t } from '../i18n'
 import type { Question } from '../schema/question'
@@ -8,7 +8,7 @@ import type { RenderableTest, ResolvedTestItem } from '../schema/test'
 import { adjustRenderable, numberedItems } from './adjust'
 import { formatAcceptedAnswers, formatAnswer, formatGradeBoundaries, formatPartialScoring } from './answerKey'
 import { puzzleHeadShown, puzzleKeepsTogether } from './estimate'
-import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT, PAGE_WIDTH, printedItems } from './layout'
+import { decorationColor, decorationShapes, formatPoints, HEADER_LOGO_GAP, headerLogoSize, PAGE_HEIGHT, PAGE_WIDTH, printedItems } from './layout'
 import { MATH_FONT } from './fonts'
 import { hasMath } from '../math/rich'
 import { MathText } from './MathText'
@@ -123,7 +123,7 @@ function TestPages(renderable: RenderableTest) {
         {protectionLayer}
         <PageDecoration theme={config.theme} />
         {config.header.show ? (
-          <Header test={test} title={title} config={config} totalPoints={total} />
+          <Header test={test} title={title} config={config} totalPoints={total} logo={assets[config.header.logo?.assetId ?? '']} />
         ) : null}
 
         {numbered.map(({ item, index: questionIndex }, index) => {
@@ -250,13 +250,17 @@ function Header({
   title,
   config,
   totalPoints,
+  logo,
 }: {
   test: RenderableTest['test']
   /** Title with the variant letter when the test has two variants. */
   title: string
   config: TemplateConfig
   totalPoints: number
+  /** Data URL of the school's logo; without it the title simply stands alone. */
+  logo?: string
 }) {
+  const logoSize = logo && config.header.logo ? headerLogoSize(config.header.logo.ratio) : null
   const showScore = config.header.scoreBox && test.graded
   const values: Record<string, string> = {
     school: test.header.school,
@@ -271,7 +275,8 @@ function Header({
   return (
     <View style={{ marginBottom: 12 }} wrap={false}>
       {config.header.title.show ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: logoSize ? 'center' : 'flex-start', marginBottom: 8 }}>
+          {logoSize ? <Image src={logo!} style={{ ...logoSize, marginRight: HEADER_LOGO_GAP }} /> : null}
           <Text
             style={{
               flex: 1,
@@ -288,6 +293,9 @@ function Header({
               <Text style={{ fontSize: 8 }}>{t('pdf:header.points', { total: totalPoints })}</Text>
               <Text style={{ fontSize: 8, marginTop: 4 }}>{t('pdf:header.grade')}</Text>
             </View>
+          ) : logoSize && config.header.title.align === 'center' ? (
+            // The same space on the other side keeps the title in the middle of the page.
+            <View style={{ width: logoSize.width + HEADER_LOGO_GAP }} />
           ) : null}
         </View>
       ) : null}

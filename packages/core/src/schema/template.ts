@@ -46,6 +46,8 @@ export const headerStyleSchema = z.object({
   scoreBox: z.boolean().default(true),
   /** Horizontal rule below the header. */
   rule: z.boolean().default(true),
+  /** Logo beside the title (`assets`); only `applySchoolLook` fills it in. */
+  logo: z.object({ assetId: z.string().min(1), ratio: z.number().positive() }).nullable().default(null),
 })
 
 export const questionStyleSchema = z.object({
@@ -63,7 +65,7 @@ export const questionStyleSchema = z.object({
 export const TEMPLATE_KINDS = ['pisemka', 'pracovni_list'] as const
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number]
 
-const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
+export const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
 
 /** Page decorations drawn in the margins (`pdf/decorations.ts`). */
 export const DECORATIONS = ['none', 'dots', 'waves', 'stars'] as const
@@ -97,6 +99,12 @@ export const templateConfigSchema = z.object({
   /** Which documents the template is for. Older templates are for written tests. */
   kind: z.enum(TEMPLATE_KINDS).default('pisemka'),
   theme: templateThemeSchema.prefault({}),
+  /**
+   * Whether the template prints in the school's colours (`applySchoolLook`):
+   * stored as `unset`, `set` once the school's look has been filled in. An
+   * `unset` one is not offered for new documents.
+   */
+  schoolLook: z.enum(['none', 'unset', 'set']).default('none'),
   page: pageStyleSchema.prefault({}),
   header: headerStyleSchema.prefault({}),
   /** Question numbering style. */
@@ -151,8 +159,9 @@ export function templatesFor<T extends Pick<Template, 'id' | 'config'>>(
   kind: TemplateKind,
   currentId?: string | null,
 ): T[] {
-  const matching = templates.filter((template) => template.config.kind === kind || template.id === currentId)
-  return matching.some((template) => template.config.kind === kind) ? matching : templates
+  const ready = templates.filter((template) => template.config.schoolLook !== 'unset' || template.id === currentId)
+  const matching = ready.filter((template) => template.config.kind === kind || template.id === currentId)
+  return matching.some((template) => template.config.kind === kind) ? matching : ready
 }
 
 /** Returns the effective style for the given question type (default + override). */

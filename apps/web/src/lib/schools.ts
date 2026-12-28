@@ -2,9 +2,10 @@ import 'server-only'
 import { and, asc, count, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { t } from '@testmaker/core/i18n'
-import { DEFAULT_GRADE_SCALE, gradeScaleSchema, type GradeScale } from '@testmaker/core/schema'
+import { DEFAULT_GRADE_SCALE, gradeScaleSchema, schoolLookSchema, type GradeScale, type SchoolLook } from '@testmaker/core/schema'
 import { db, schools, users } from '@/db'
 import { seedTemplates } from '@/db/templates'
+import { loadAsset } from '@/lib/assets'
 import { newId } from '@/lib/ids'
 import { isAdministratorRole, roleCanManage } from '@/lib/role'
 import { normalizeDomain, slugFromName } from '@/lib/schoolText'
@@ -217,5 +218,21 @@ export async function loadGradeScale(scope: Scope): Promise<{ scale: GradeScale;
 export async function saveGradeScale(scope: Scope, scale: GradeScale | null): Promise<SchoolResult> {
   if (!roleCanManage(scope.role)) return notFound()
   await db.update(schools).set({ gradeScale: scale }).where(eq(schools.id, scope.schoolId))
+  return { ok: true, id: scope.schoolId }
+}
+
+/** Colours and logo of the school; `null` when it has none, or when a stored one no longer passes the schema. */
+export async function loadSchoolLook(scope: Pick<Scope, 'schoolId'>): Promise<SchoolLook | null> {
+  const [row] = await db.select({ look: schools.look }).from(schools).where(eq(schools.id, scope.schoolId)).limit(1)
+  return schoolLookSchema.safeParse(row?.look).data ?? null
+}
+
+/** Stores the school's look; `null` removes it. Manager of that school only, with a logo of that school only. */
+export async function saveSchoolLook(scope: Scope, look: SchoolLook | null): Promise<SchoolResult> {
+  if (!roleCanManage(scope.role)) return notFound()
+  if (look?.logo && !(await loadAsset(scope, look.logo.assetId))) {
+    return { ok: false, error: t('admin:management.look.logoMissing'), status: 400 }
+  }
+  await db.update(schools).set({ look }).where(eq(schools.id, scope.schoolId))
   return { ok: true, id: scope.schoolId }
 }

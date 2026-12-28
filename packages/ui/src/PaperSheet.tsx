@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { TemplateConfig, TestHeaderConfig } from '@testmaker/core/schema'
-import { decorationColor, decorationShapes, formatPoints, PAGE_HEIGHT } from '@testmaker/core/pdf/layout'
+import { decorationColor, decorationShapes, formatPoints, HEADER_LOGO_GAP, headerLogoSize, PAGE_HEIGHT } from '@testmaker/core/pdf/layout'
 import { t } from '@testmaker/core/i18n'
 import { cn } from './cn'
 
@@ -122,6 +122,7 @@ export function PaperHeader({
   config,
   graded,
   totalPoints,
+  assetUrl,
 }: {
   title: string
   description?: string | null
@@ -129,7 +130,11 @@ export function PaperHeader({
   config: TemplateConfig
   graded: boolean
   totalPoints: number
+  /** Address of a stored image; without it the logo of a school template is left out. */
+  assetUrl?: (assetId: string) => string
 }) {
+  const logo = assetUrl ? config.header.logo : null
+  const logoSize = logo ? headerLogoSize(logo.ratio) : null
   if (!config.header.show) return null
   const pt = (value: number) => `calc(${value} * var(--paper-pt, 1.3333px))`
   const showScore = config.header.scoreBox && graded
@@ -146,7 +151,17 @@ export function PaperHeader({
   return (
     <div data-slot="paper-header" style={{ marginBottom: pt(12) }}>
       {config.header.title.show ? (
-        <div className="flex items-start" style={{ marginBottom: pt(8) }}>
+        <div className={cn('flex', logoSize ? 'items-center' : 'items-start')} style={{ marginBottom: pt(8) }}>
+          {logo && logoSize ? (
+            // Decorative: the paper's title right beside it says what the sheet is.
+            <img
+              src={assetUrl!(logo.assetId)}
+              alt=""
+              data-slot="paper-logo"
+              className="shrink-0"
+              style={{ width: pt(logoSize.width), height: pt(logoSize.height), marginRight: pt(HEADER_LOGO_GAP) }}
+            />
+          ) : null}
           <h3
             className={cn('flex-1 font-bold break-words', !title && 'opacity-60')}
             style={{
@@ -170,6 +185,8 @@ export function PaperHeader({
               <p>{t('ui:paper.header.points', { total: formatPoints(totalPoints) })}</p>
               <p style={{ marginTop: pt(4) }}>{t('ui:paper.header.grade')}</p>
             </div>
+          ) : logoSize && config.header.title.align === 'center' ? (
+            <div className="shrink-0" style={{ width: pt(logoSize.width + HEADER_LOGO_GAP) }} />
           ) : null}
         </div>
       ) : null}

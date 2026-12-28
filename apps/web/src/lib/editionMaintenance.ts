@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, lt, sql } from 'drizzle-orm'
-import { assets, db, pdfEditionEvents, pdfEditions, questions, rateLimits, testItems } from '@/db'
+import { assets, db, pdfEditionEvents, pdfEditions, questions, rateLimits, schools, testItems } from '@/db'
 
 /**
  * Settings and housekeeping of the edition access log (`lib/editionAccess.ts`).
@@ -77,7 +77,8 @@ export async function cleanupRateLimits(now: number = Date.now()): Promise<void>
 /**
  * Removes images nothing refers to: uploaded into a question that was never
  * saved, or replaced by another one. Ids are looked for in the stored text of
- * the bank questions and of the copies frozen in tests, whatever the type.
+ * the bank questions and of the copies frozen in tests, whatever the type,
+ * and in the look of the schools (their logo).
  * It reads whole tables, so only the daily script runs it, never a request.
  */
 export async function cleanupUnusedImages(now: number = Date.now()): Promise<number> {
@@ -89,6 +90,7 @@ export async function cleanupUnusedImages(now: number = Date.now()): Promise<num
         lt(assets.createdAt, cutoff),
         sql`not exists (select 1 from ${questions} where instr(${questions.payload}, ${assets.id}) > 0 or instr(coalesce(${questions.blocks}, ''), ${assets.id}) > 0)`,
         sql`not exists (select 1 from ${testItems} where instr(coalesce(${testItems.questionSnapshot}, ''), ${assets.id}) > 0)`,
+        sql`not exists (select 1 from ${schools} where instr(coalesce(${schools.look}, ''), ${assets.id}) > 0)`,
       ),
     )
     .returning({ id: assets.id })

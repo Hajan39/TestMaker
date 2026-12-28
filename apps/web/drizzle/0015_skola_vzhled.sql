@@ -1,0 +1,1 @@
+ALTER TABLE `schools` ADD `look` text;

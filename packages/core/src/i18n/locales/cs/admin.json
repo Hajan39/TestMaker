@@ -189,7 +189,9 @@
     "zmena-hesla": "Změna vlastního hesla",
     "hodnoceni-upraveno": "Tabulka hodnocení změněna",
     "hodnoceni-vychozi": "Tabulka hodnocení vrácena na výchozí",
-    "asistent-chyba": "Asistent nevytvořil test"
+    "asistent-chyba": "Asistent nevytvořil test",
+    "vzhled-upraven": "Barvy a logo školy změněny",
+    "vzhled-odebran": "Barvy a logo školy odebrány"
   },
   "eventDetail": {
     "yes": "ano",
@@ -225,7 +227,8 @@
       "events": "Události a chyby",
       "operations": "Provoz",
       "aiQuality": "AI kvalita",
-      "grades": "Hodnocení"
+      "grades": "Hodnocení",
+      "look": "Vzhled"
     },
     "accounts": {
       "emailInvalid": "Zadej platný e-mail, třeba jmeno@skola.cz.",
@@ -343,6 +346,39 @@
       "resetConfirm": "Vrátit výchozí",
       "resetDone": "Platí zase výchozí tabulka.",
       "remove": "Odebrat"
+    },
+    "look": {
+      "intro": "Barvy a logo se použijí v šablonách „Barvy školy“ pro písemky i pracovní listy, logo i v horní liště. Ostatní šablony a ovládání aplikace se nemění.",
+      "set": "Škola má vlastní barvy.",
+      "unset": "Barvy školy zatím nejsou nastavené, šablony „Barvy školy“ se proto nenabízejí.",
+      "colors": "Barvy",
+      "brand": "Hlavní barva",
+      "brandHint": "Nadpisy a čísla úloh.",
+      "accent": "Doplňková barva",
+      "accentHint": "Světlý podklad tabulek a rámečků.",
+      "pickBrand": "Vybrat hlavní barvu",
+      "pickAccent": "Vybrat doplňkovou barvu",
+      "colorInvalid": "Napiš barvu jako křížek a šest znaků, třeba #0d7355.",
+      "darkened": "Tahle barva by se na bílém papíře špatně četla, nadpisy se proto vytisknou tmavší.",
+      "logo": "Logo",
+      "logoHint": "Nejlíp vypadá obrázek na bílém pozadí. Vytiskne se vlevo vedle názvu.",
+      "logoAlt": "Logo školy",
+      "addLogo": "Vložit logo",
+      "replaceLogo": "Vyměnit logo",
+      "removeLogo": "Odebrat logo",
+      "logoMissing": "Logo se nenašlo. Vlož ho prosím znovu.",
+      "preview": "Náhled",
+      "sampleTitle": "Opakování",
+      "samplePrompt": "Rozhodni, zda jsou tvrzení pravdivá.",
+      "sampleTrue": "Voda vře při sto stupních Celsia.",
+      "sampleFalse": "Led je těžší než voda.",
+      "saved": "Vzhled školy je uložený.",
+      "saveFailed": "Vzhled školy se nepodařilo uložit.",
+      "remove": "Zrušit barvy školy",
+      "removing": "Ruším…",
+      "removed": "Barvy školy jsou zrušené.",
+      "removeTitle": "Zrušit barvy a logo školy?",
+      "removeDescription": "Šablony „Barvy školy“ se přestanou nabízet. Testy a listy, které je používají, zůstanou a vytisknou se černobíle a bez loga."
     }
   }
 }
