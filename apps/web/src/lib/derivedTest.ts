@@ -6,7 +6,8 @@ import { serializeQuestionSnapshot, templatesFor, type Question, type ResolvedTe
 import { db, questions, testItems, tests } from '@/db'
 import { newId } from './ids'
 import { toQuestion } from './questions'
-import { copyTest, loadTemplates, loadTest, loadTestItems } from './tests'
+import { loadTemplates } from './templates'
+import { copyTest, loadTest, loadTestItems } from './tests'
 import { inSchool, type Scope } from './user'
 
 /** `retest` = make-up test, `practice` = worksheet to practise on before (or after) the test. */

@@ -573,7 +573,7 @@
     "title": "Vložit obrázek",
     "file": "Soubor s obrázkem",
     "pickHint": "Vyber obrázek, fotku, stránku PDF nebo dokument Word či PowerPoint, ze kterého si obrázek vybereš. Obrázek jde i vložit ze schránky (Ctrl+V) nebo sem přetáhnout.",
-    "chooseHint": "Vyber obrázek, který chceš do otázky.",
+    "chooseHint": "Vyber obrázek, který chceš použít.",
     "cropHint": "Když chceš jen část, táhni přes ni myší nebo prstem.",
     "pick": "Vybrat soubor",
     "pickOther": "Vybrat jiný soubor",

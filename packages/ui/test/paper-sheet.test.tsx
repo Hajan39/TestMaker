@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { BUILT_IN_TEMPLATES, templateConfigSchema } from '@testmaker/core/schema'
+import { applySchoolLook, BUILT_IN_TEMPLATES, templateConfigSchema } from '@testmaker/core/schema'
 import { PaperHeader, PaperSheet } from '../src'
 
 /**
@@ -89,5 +89,16 @@ describe('PaperHeader', () => {
       />,
     )
     expect(container.querySelector('[data-slot="paper-header"]')).toBeNull()
+  })
+
+  it('shows the logo of a school template beside the title', () => {
+    const look = { brand: '#01608e', accent: '#ed942e', logo: { assetId: 'logo', ratio: 2 } }
+    const school = applySchoolLook(BUILT_IN_TEMPLATES.find(({ slug }) => slug === 'skola')!.config, look)
+    const props = { title: 'Opakování', header, config: school, graded: true, totalPoints: 1 }
+    const { container, rerender } = render(<PaperHeader {...props} assetUrl={(id) => `/obrazek/${id}`} />)
+    expect(container.querySelector('[data-slot="paper-logo"]')).toHaveAttribute('src', '/obrazek/logo')
+    expect(screen.getByRole('heading')).toHaveStyle({ color: '#01608e' })
+    rerender(<PaperHeader {...props} config={applySchoolLook(school, { ...look, logo: null })} />)
+    expect(container.querySelector('[data-slot="paper-logo"]')).toBeNull()
   })
 })

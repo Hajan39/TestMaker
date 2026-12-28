@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { MainNav, type NavAccount } from '@/components/MainNav'
+import { MainNav, type NavAccount, type SchoolLogo } from '@/components/MainNav'
 import { PermissionsProvider } from '@/components/Permissions'
 import { QuestionCartProvider } from '@/components/QuestionCart'
 import { QueryProvider } from '@/lib/query'
@@ -21,10 +21,12 @@ const NO_NAVIGATION = ['/login', '/zmena-hesla']
 export function AppChrome({
   children,
   account,
+  schoolLogo,
 }: {
   children: React.ReactNode
   /** The signed-in person; `null` without sign-in (local run). */
   account: NavAccount | null
+  schoolLogo: SchoolLogo | null
 }) {
   const pathname = usePathname()
   // Without sign-in (local run) work happens as a manager, i.e. with full rights.
@@ -41,7 +43,7 @@ export function AppChrome({
       <PermissionsProvider canEdit={canEdit} canManage={canManage}>
         {/* The cart is per person and school — questions of another school's bank can't get into a test here. */}
         <QuestionCartProvider userId={account ? `${account.email}:${account.school.id}` : null}>
-          <MainNav account={account}>{children}</MainNav>
+          <MainNav account={account} schoolLogo={schoolLogo}>{children}</MainNav>
         </QuestionCartProvider>
       </PermissionsProvider>
     </QueryProvider>

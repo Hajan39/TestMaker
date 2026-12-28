@@ -12,6 +12,7 @@ import {
 import type {
   Block,
   GradeScale,
+  SchoolLook,
   PuzzleContent,
   PuzzleEntry,
   QuestionContent,
@@ -61,6 +62,8 @@ export const schools = sqliteTable(
     principal: text('principal'),
     /** The school's grade scale for the key (`GradeScale`); empty means the built-in one. */
     gradeScale: text('grade_scale', { mode: 'json' }).$type<GradeScale>(),
+    /** Colours and logo for the printed templates (`SchoolLook`); empty until the manager fills them in. */
+    look: text('look', { mode: 'json' }).$type<SchoolLook>(),
     /**
      * Protection layers on printed tests (watermark, background, microtext,
      * QR, edition id — `lib/editions.ts`). The manager turns it on for the

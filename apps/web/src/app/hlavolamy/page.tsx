@@ -3,7 +3,7 @@ import { t } from '@testmaker/core/i18n'
 import { PageShell } from '@testmaker/ui'
 import { aiStatus } from '@/lib/ai'
 import { loadPuzzleList, loadPuzzleTopics } from '@/lib/puzzles'
-import { loadTemplates } from '@/lib/tests'
+import { loadTemplates } from '@/lib/templates'
 import { PuzzleWorkshop } from './PuzzleWorkshop'
 import { pageAccount } from '@/lib/user'
 

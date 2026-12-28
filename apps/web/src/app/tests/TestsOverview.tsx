@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import Link from 'next/link'
 import type { TestKind } from '@testmaker/core/schema'
 import { t } from '@testmaker/core/i18n'
 import { Button, Card, EmptyState, PageShell } from '@testmaker/ui'
+import { templatesFor } from '@testmaker/core/schema'
+import { loadTemplates } from '@/lib/templates'
 import { db, grades, questions, subjects, templates, testItems, tests, topics } from '@/db'
 import { loadTestGradeOptions, testConditions } from '@/lib/tests'
-import { inSchool, pageAccount } from '@/lib/user'
+import { pageAccount } from '@/lib/user'
 import { pdfProtectionState } from '@/lib/editions'
 import { TestsTable } from './TestsTable'
 import { TestsFilters } from './TestsFilters'
@@ -68,7 +70,7 @@ export async function TestsOverview({ kind, params }: { kind: TestKind; params: 
   })
   const where = conditions.length > 0 ? and(...conditions) : undefined
 
-  const [rows, [totalRow], templateRows] = await Promise.all([
+  const [rows, [totalRow], allTemplates] = await Promise.all([
     db
       .select({
         id: tests.id,
@@ -125,19 +127,12 @@ export async function TestsOverview({ kind, params }: { kind: TestKind; params: 
       .from(tests)
       .innerJoin(templates, eq(templates.id, tests.templateId))
       .where(where),
-    db
-      .select({ id: templates.id, name: templates.name, config: templates.config })
-      .from(templates)
-      .where(inSchool(account, templates))
-      .orderBy(asc(templates.name)),
+    loadTemplates(account),
   ])
 
   // Only templates of this overview's kind — a worksheet template means nothing
   // in the test filter. A template picked earlier (from a link) stays on offer.
-  // Older stored configs have no `kind`; the schema reads them as a test.
-  const templateOptions = templateRows
-    .filter((row) => (row.config.kind ?? 'pisemka') === kind || row.id === templateId)
-    .map(({ id, name }) => ({ id, name }))
+  const templateOptions = templatesFor(allTemplates, kind, templateId).map(({ id, name }) => ({ id, name }))
 
   const total = Number(totalRow?.value ?? 0)
   const filtered = Boolean(search.trim()) || Boolean(templateId) || Boolean(grade)

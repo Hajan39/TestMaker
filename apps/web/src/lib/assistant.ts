@@ -18,7 +18,8 @@ import { ensureTopicIn, loadLibraryTree } from './library'
 import { MIN_GENERATE_CHARS } from './materials'
 import { questionText, toQuestion } from './questions'
 import { takeFromSharedLimit } from './sharedRateLimit'
-import { buildQuestionSnapshots, loadTemplates, testIdFromKey } from './tests'
+import { loadTemplates } from './templates'
+import { buildQuestionSnapshots, testIdFromKey } from './tests'
 import { inSchool, type Scope } from './user'
 
 /**

@@ -277,6 +277,7 @@ export function TestPage({
                         config={template.config}
                         graded={graded}
                         totalPoints={totalPoints}
+                        assetUrl={assetUrl}
                       />
                     ) : null}
                     {pageIndex === 0 && items.length === 0 ? (

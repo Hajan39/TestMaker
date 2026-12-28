@@ -1,10 +1,13 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { t } from '@testmaker/core/i18n'
 import { Badge, Card, EmptyState, PageShell } from '@testmaker/ui'
 import { TEMPLATE_KINDS } from '@testmaker/core/schema'
 import { KindMark } from '@/components/KindMark'
 import { TemplatePreview } from '@/components/TemplatePreview'
-import { loadTemplates } from '@/lib/tests'
+import { loadTemplates } from '@/lib/templates'
+import { roleCanManage } from '@/lib/role'
+import { TAB_PARAM } from '@/lib/tabs'
 import { pageAccount } from '@/lib/user'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +17,10 @@ export function generateMetadata(): Metadata {
 
 export default async function TemplatesPage() {
   const account = await pageAccount()
-  const templates = await loadTemplates(account)
+  const all = await loadTemplates(account)
+  // The templates in the school's colours show up once there are some.
+  const templates = all.filter((template) => template.config.schoolLook !== 'unset')
+  const look = all.some((template) => template.config.schoolLook === 'set')
 
   return (
     <PageShell scrollLabel={t('tests:templates.title')}>
@@ -25,6 +31,14 @@ export default async function TemplatesPage() {
             <p className="mt-1 max-w-3xl text-sm text-fg-soft">
               {t('tests:templates.intro')}
             </p>
+            {!look && roleCanManage(account.role) ? (
+              <p className="mt-1 max-w-3xl text-sm text-fg-soft">
+                {t('tests:templates.lookHint')}{' '}
+                <Link className="text-brand underline underline-offset-2" href={`/sprava?${TAB_PARAM}=vzhled`}>
+                  {t('tests:templates.lookLink')}
+                </Link>
+              </p>
+            ) : null}
           </div>
           <p className="text-sm text-fg-muted">{t('tests:templates.count', { count: templates.length })}</p>
         </div>
@@ -48,6 +62,7 @@ export default async function TemplatesPage() {
                       <TemplatePreview
                         templateId={template.id}
                         graded={template.config.showPoints}
+                        config={template.config}
                         className="rounded-none border-0 border-b border-line"
                       />
                       <div className="p-4">

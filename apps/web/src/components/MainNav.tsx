@@ -6,6 +6,7 @@ import { AppShell, type NavItem } from '@testmaker/ui'
 import { GenerationStatus } from '@/components/GenerationStatus'
 import { SchoolSwitcher } from '@/components/SchoolSwitcher'
 import { UserMenu } from '@/components/UserMenu'
+import { assetUrl } from '@/lib/assetRules'
 import { isAdministratorRole, roleCanManage, type Role } from '@/lib/role'
 import { t } from '@testmaker/core/i18n'
 
@@ -59,14 +60,22 @@ export interface NavAccount {
   schools: { id: string; name: string }[]
 }
 
+/** Logo from the school's look; the name is what it says to a screen reader. */
+export interface SchoolLogo {
+  assetId: string
+  school: string
+}
+
 /** Client app shell: picks the active nav item from the current path. */
 export function MainNav({
   children,
   account,
+  schoolLogo,
 }: {
   children: React.ReactNode
   /** Without sign-in (local run) no name is shown in the bar. */
   account: NavAccount | null
+  schoolLogo: SchoolLogo | null
 }) {
   const pathname = usePathname()
   const nav = account && roleCanManage(account.role) ? [...navItems(), ...managerNavItems()] : navItems()
@@ -76,6 +85,18 @@ export function MainNav({
     <AppShell
       nav={nav}
       activeHref={activeHref}
+      schoolMark={
+        // On paper white in both modes: school logos are drawn for a white page.
+        schoolLogo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={assetUrl(schoolLogo.assetId)}
+            alt={schoolLogo.school}
+            title={schoolLogo.school}
+            className="h-7 max-w-24 rounded-[var(--radius-inner)] bg-paper object-contain p-0.5"
+          />
+        ) : null
+      }
       // Generation runs in the background even after leaving the topic page;
       // this is the only place where it is visible from anywhere.
       status={

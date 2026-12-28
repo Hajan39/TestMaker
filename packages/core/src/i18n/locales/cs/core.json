@@ -82,5 +82,13 @@
     "gap": "Mezi známkou {{better}} a {{grade}} chybí body – známka {{grade}} má začínat na {{expected}}.",
     "overlap": "Známka {{grade}} smí začínat nejvýš tam, kde končí známka {{better}} ({{max}}).",
     "duplicateTotal": "Řádek pro {{total}} bodů je v tabulce dvakrát."
+  },
+  "slides": {
+    "fact": "Zajímavost",
+    "question": "Otázka pro třídu",
+    "answer": "Odpověď: {{answer}}",
+    "kept": "Z původní prezentace, snímek {{slides}}.",
+    "updated": "Z původní prezentace, snímek {{slides}}. Aktualizováno: {{change}} Zdroj: {{source}}",
+    "added": "Nově doplněno, před hodinou ověř. Zdroj: {{source}}"
   }
 }

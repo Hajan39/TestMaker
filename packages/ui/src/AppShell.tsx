@@ -23,12 +23,15 @@ export function AppShell({
   nav,
   activeHref,
   renderLink,
+  schoolMark,
   status,
   children,
 }: {
   nav: NavItem[]
   activeHref: string
   renderLink: (item: NavItem, active: boolean) => ReactNode
+  /** The school's own logo beside the app's; nothing when it has none. */
+  schoolMark?: ReactNode
   /**
    * A quiet indicator on the right of the bar, next to the theme toggle — e.g.
    * that questions are being generated in the background. The app renders it;
@@ -49,6 +52,14 @@ export function AppShell({
         <span className="flex items-center gap-2 text-sm font-bold tracking-tight text-fg">
           <Mark />
           TestMaker
+          {schoolMark ? (
+            // On a phone the nav has its own row, on a wide screen there is room;
+            // in between the mark would push the toggle onto a second row.
+            <span data-slot="school-mark" className="ml-1 flex items-center gap-2 sm:max-xl:hidden">
+              <span aria-hidden="true" className="h-5 w-px bg-line" />
+              {schoolMark}
+            </span>
+          ) : null}
         </span>
         {/* On a phone the nav takes its own scrolling second row, so the logo
             and the toggle/user stay together on the first one. The right edge

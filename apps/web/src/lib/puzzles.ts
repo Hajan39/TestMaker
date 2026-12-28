@@ -6,7 +6,6 @@ import {
   puzzleContentSchema,
   puzzleInstructions,
   serializePuzzleSnapshot,
-  templateConfigSchema,
   toPuzzleSnapshot,
   type Puzzle,
   type PuzzleContent,
@@ -16,11 +15,13 @@ import {
   type ResolvedTestItem,
 } from '@testmaker/core/schema'
 import { t } from '@testmaker/core/i18n'
-import { db, grades, materials, puzzleWordDrafts, puzzles, subjects, templates, topics } from '@/db'
+import { db, grades, materials, puzzleWordDrafts, puzzles, subjects, topics } from '@/db'
 import type { PuzzleRow } from '@/db'
 import { callRecorder } from '@/lib/aiUsage'
 import { inSchool, ownedBy, type Scope } from '@/lib/user'
+import { loadAssetData } from '@/lib/assets'
 import { newId } from '@/lib/ids'
+import { loadTemplate, loadTemplates, templateImages } from '@/lib/templates'
 
 /**
  * A puzzle is private just like a test: only its author sees, edits and
@@ -285,19 +286,10 @@ export async function loadRenderablePuzzle(
   const puzzle = await loadPuzzle(scope, id)
   if (!puzzle) return null
 
-  const [templateRow] = options.templateId
-    ? await db
-        .select()
-        .from(templates)
-        .where(and(inSchool(scope, templates), eq(templates.id, options.templateId)))
-        .limit(1)
-    : await db
-        .select()
-        .from(templates)
-        .where(inSchool(scope, templates))
-        .orderBy(asc(templates.position), asc(templates.name))
-        .limit(1)
-  if (!templateRow) return null
+  const template = options.templateId
+    ? await loadTemplate(scope, options.templateId)
+    : (await loadTemplates(scope))[0]
+  if (!template) return null
 
   // Metadata (id, topic, timestamps) does not belong in the content — the schema drops it.
   const content = toPuzzleSnapshot(puzzle)
@@ -329,7 +321,7 @@ export async function loadRenderablePuzzle(
       description: puzzleInstructions(puzzle),
       // A puzzle is not graded: a points box or a grade has no place on it.
       graded: false,
-      templateId: templateRow.id,
+      templateId: template.id,
       gradeId: null,
       header: { school: '', subject: '', className: '', teacher: '', date: '', note: '' },
       variants: 1,
@@ -337,17 +329,11 @@ export async function loadRenderablePuzzle(
       createdAt: puzzle.createdAt || now,
       updatedAt: puzzle.updatedAt || now,
     },
-    template: {
-      id: templateRow.id,
-      name: templateRow.name,
-      description: templateRow.description,
-      config: templateConfigSchema.parse(templateRow.config),
-      builtIn: templateRow.builtIn,
-    },
+    template,
     items: [item],
     variant: 'A',
     withKey: options.withKey,
-    assets: {},
+    assets: await loadAssetData(scope, templateImages(template)),
   }
 }
 

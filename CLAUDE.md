@@ -97,6 +97,15 @@ dekorace okrajů). Výchozí `theme` je černobílá písemka; barvy tématu jso
 data šablony a tisknou se, proto smějí být na papíře i v náhledu přímo.
 Dekorace kreslí PDF i náhled z jednoho seznamu `pdf/decorations.ts`.
 
+**Vzhled školy je nastavení, ne nová šablona.** Dvě barvy a logo zadá správce ve
+Správě → Vzhled (`schools.look`, tvar `schoolLookSchema`). Do šablon označených
+`schoolLook` je dosadí jedině `applySchoolLook()` při načtení v `lib/templates.ts`,
+takže PDF, Word i náhled dostanou hotový `config` a o škole nevědí. Dokud škola
+vzhled nemá, šablony se nenabízejí; test, který je už používá, se vytiskne
+černobíle. Ovládání aplikace barvy školy nepřebírá: značková zelená znamená
+i správnou odpověď. Logo je v tabulce `assets` a hlídá ho i denní úklid
+nepoužitých obrázků.
+
 **Vykreslení PDF patří do core.** `renderTestToBuffer` v `packages/core/src/pdf/node.ts`
 provádí registraci fontů i render nad touž instancí `@react-pdf/renderer`.
 Volat `renderToBuffer` z aplikace znamená druhou instanci a nenačtené fonty.
@@ -106,6 +115,14 @@ staví ze zadání pro žáky upravitelný dokument (odstavce a tabulky, žádn�
 stránky) přímo nad `jszip`, bez další knihovny. Pořadí položek, číslování
 a rozměry bere z `pdf/layout.ts` stejně jako PDF — co se změní na papíře, musí se
 změnit i tam. Vyplněná verze, klíč, dekorace okrajů a patička ve Wordu nejsou.
+
+**Prezentace skládají komponenty nad daty.** `renderDeck` v `packages/core/src/slides`
+bere obsah (`schema.ts`, bez vzhledu, s limity délky podle místa na snímku)
+a vzhled školy (`DeckTheme`: barvy, písma, logo). Nová škola je nové nastavení,
+ne nová komponenta; komponenty barvy jen jmenují z palety souboru, aby je šlo
+změnit i v PowerPointu. Každý snímek nese `origin` (převzatý, aktualizovaný,
+doplněný se zdrojem) a `droppedSlides()` hlídá, že se z původní prezentace nic
+neztratilo. Zatím jen v core, aplikace je nenabízí.
 
 **Extrakce textu běží v prohlížeči.** Na server se posílá jen text. Nikdy
 neposílej originální soubory — jsou velké a limit požadavku na Vercelu je 4,5 MB.

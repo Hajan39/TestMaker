@@ -45,9 +45,10 @@ import {
   Textarea,
   toast,
 } from '@testmaker/ui'
-import { REGENERATE_REASONS, type GradeScale, type RegenerateReason } from '@testmaker/core/schema'
+import { REGENERATE_REASONS, type GradeScale, type RegenerateReason, type SchoolLook } from '@testmaker/core/schema'
 import { SchoolForm, type SchoolSettings } from '@/components/SchoolForm'
 import { GradeScaleForm } from './GradeScaleForm'
+import { SchoolLookForm } from './SchoolLookForm'
 import type { SchoolDetails } from '@/lib/schoolDetails'
 import type { AiQuality } from '@/lib/aiQuality'
 import type { PromptRule } from '@/lib/promptRules'
@@ -152,6 +153,7 @@ export function ManagementScreen({
   rules,
   maxRules,
   gradeScale,
+  look,
 }: {
   /** Tab from `?karta=` — a reload returns to the tab that was open. */
   initialTab?: ManagementTab
@@ -175,6 +177,8 @@ export function ManagementScreen({
   maxRules: number
   /** The school's grade scale (`loadGradeScale`); `custom: false` while it is the built-in one. */
   gradeScale: { scale: GradeScale; custom: boolean }
+  /** Colours and logo for the printed templates; `null` until filled in. */
+  look: SchoolLook | null
 }) {
   const router = useRouter()
   const [tab, setTab] = useUrlTab(MANAGEMENT_TABS, initialTab)
@@ -289,6 +293,7 @@ export function ManagementScreen({
           <TabsTrigger value="provoz">{t('admin:management.tabs.operations')}</TabsTrigger>
           <TabsTrigger value="ai-kvalita">{t('admin:management.tabs.aiQuality')}</TabsTrigger>
           <TabsTrigger value="hodnoceni">{t('admin:management.tabs.grades')}</TabsTrigger>
+          <TabsTrigger value="vzhled">{t('admin:management.tabs.look')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ucty" className="space-y-4">
@@ -771,6 +776,10 @@ export function ManagementScreen({
 
         <TabsContent value="hodnoceni">
           <GradeScaleForm initial={gradeScale.scale} custom={gradeScale.custom} />
+        </TabsContent>
+
+        <TabsContent value="vzhled">
+          <SchoolLookForm look={look} school={school} />
         </TabsContent>
       </Tabs>
     </div>

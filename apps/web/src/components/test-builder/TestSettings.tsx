@@ -145,7 +145,7 @@ export function TestSettings({
                       (selected ? 'border-brand bg-brand-bg' : 'border-line hover:border-fg-muted')
                     }
                   >
-                    <TemplatePreview templateId={template.id} graded={value.graded} decorative />
+                    <TemplatePreview templateId={template.id} config={template.config} graded={value.graded} decorative />
                     <span className="mt-1.5 flex items-center gap-1 px-1 text-sm font-medium text-fg-soft">
                       {selected ? <Check aria-hidden="true" className="size-4 shrink-0 text-brand" /> : null}
                       {template.name}

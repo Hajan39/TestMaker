@@ -24,6 +24,16 @@ export function formatPoints(points: number): string {
   return Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',')
 }
 
+/** Largest box of the logo beside the title, in points, and the space between them. */
+const HEADER_LOGO = { height: 42, width: 96 } as const
+export const HEADER_LOGO_GAP = 12
+
+/** Printed size of the header logo; the same for PDF, Word, the preview and the height estimate. */
+export function headerLogoSize(ratio: number): { width: number; height: number } {
+  const width = Math.min(HEADER_LOGO.width, HEADER_LOGO.height * ratio)
+  return { width, height: width / ratio }
+}
+
 /**
  * Worksheet item dimensions in points. Read by the PDF renderer
  * (`WorksheetBlocks.tsx`) and the height estimate (`estimate.ts`) so the

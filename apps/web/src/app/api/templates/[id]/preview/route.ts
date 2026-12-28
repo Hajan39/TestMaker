@@ -1,11 +1,10 @@
-import { and, eq } from 'drizzle-orm'
-import { templateConfigSchema } from '@testmaker/core/schema'
 import { sampleRenderableTest } from '@testmaker/core/pdf'
 import { renderTestToBuffer } from '@testmaker/core/pdf/node'
 import { t } from '@testmaker/core/i18n'
-import { db, templates } from '@/db'
+import { loadAssetData } from '@/lib/assets'
 import { loadGradeScale } from '@/lib/schools'
-import { inSchool, withScope } from '@/lib/user'
+import { loadTemplate, templateImages } from '@/lib/templates'
+import { withScope } from '@/lib/user'
 
 export const runtime = 'nodejs'
 
@@ -15,26 +14,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params
   const graded = new URL(request.url).searchParams.get('graded') !== '0'
 
-  const [row] = await db
-    .select()
-    .from(templates)
-    .where(and(inSchool(account, templates), eq(templates.id, id)))
-    .limit(1)
-  if (!row) return new Response(t('tests:api.templateNotFound'), { status: 404 })
+  const template = await loadTemplate(account, id)
+  if (!template) return new Response(t('tests:api.templateNotFound'), { status: 404 })
 
   // The key of the sample prints the school's own grade scale, as a real test would.
   const { scale: gradeScale } = await loadGradeScale(account)
   const buffer = await renderTestToBuffer({
-    ...sampleRenderableTest(
-      {
-        id: row.id,
-        name: row.name,
-        description: row.description,
-        config: templateConfigSchema.parse(row.config),
-        builtIn: row.builtIn,
-      },
-      graded,
-    ),
+    ...sampleRenderableTest(template, graded),
+    assets: await loadAssetData(account, templateImages(template)),
     gradeScale,
   })
 
@@ -42,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     headers: {
       'content-type': 'application/pdf',
       'content-disposition': 'inline',
-      // The preview only changes with the template; saving it adds a version to the URL.
+      // The preview only changes with the template; `TemplatePreview` adds a version to the URL.
       'cache-control': 'private, max-age=60',
     },
   })

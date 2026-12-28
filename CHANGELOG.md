@@ -6,6 +6,13 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 
 ### Přidáno
 
+- **Barvy a logo školy.** Správce je zadá ve Správě → Vzhled a hned vidí, jak
+  bude papír vypadat. Přibyly dvě šablony „Barvy školy", pro písemky a pro
+  pracovní listy, v PDF i ve Wordu. Logo se ukáže i v horní liště. Moc světlá
+  barva se pro tisk sama ztmaví. Výchozí šablony zůstávají stejné a dokud škola
+  barvy nemá, nové šablony se nenabízejí.
+- **Základ pro prezentace** (jen v `packages/core`, v aplikaci zatím není):
+  upravitelný PowerPoint z obsahu a vzhledu školy.
 - **Test z přiloženého podkladu.** K zadání na Přehledu jde přidat až tři
   soubory (PDF, DOCX, PPTX, ODT, ODP, TXT…). Asistent navrhne, do kterého tématu
   patří, po potvrzení je uloží jako materiál a otázky udělá jen z nich, vždy
